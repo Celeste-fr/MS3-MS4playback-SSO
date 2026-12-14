@@ -7956,7 +7956,7 @@ void MidiRenderer::updateState()
       {
       const QString modes = score->masterScore()->metaTag(PartPlaybackModes::metaTag);
       const QString automation = score->masterScore()->metaTag(Automation::metaTag);
-      const QString settings = score->masterScore()->metaTag(Playback::metaTag);
+      const QString settings = Playback::scoreOverrides(score->masterScore());
       const QString delays = score->masterScore()->metaTag(TrackDelays::metaTag);
       if (delays != trackDelaysTag)
             needUpdate = true;

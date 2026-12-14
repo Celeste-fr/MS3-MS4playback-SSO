@@ -11,7 +11,6 @@
 #include "playbacksettingswidget.h"
 #include "musescore.h"
 #include "libmscore/playbacksettings.h"
-#include "libmscore/score.h"
 #include "libmscore/soundlibrary.h"
 
 #include <algorithm>
@@ -22,6 +21,7 @@
 #include <QDoubleSpinBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QStandardItemModel>
 #include <QPushButton>
@@ -63,9 +63,8 @@ static QStringList valueNames(const Playback::Definition& d)
       return names;
       }
 
-PlaybackSettingsWidget::PlaybackSettingsWidget(MasterScore* score, std::shared_ptr<const SoundLib::Library> library,
-                                               std::function<void(const char*, const QString&)> setMetaTag, QWidget* parent)
-   : QWidget(parent), _score(score), _library(library), _setMetaTag(setMetaTag)
+PlaybackSettingsWidget::PlaybackSettingsWidget(std::shared_ptr<const SoundLib::Library> library, QWidget* parent)
+   : QWidget(parent), _library(library)
       {
       QVBoxLayout* v = new QVBoxLayout(this);
       v->setContentsMargins(0, 0, 0, 0);
@@ -86,18 +85,18 @@ PlaybackSettingsWidget::PlaybackSettingsWidget(MasterScore* score, std::shared_p
       v->addWidget(_tree);
       QHBoxLayout* h = new QHBoxLayout;
       QPushButton* reset = new QPushButton(tr("Reset"), this);
-      reset->setToolTip(tr("Use your settings or the defaults for the selected settings in this score"));
+      reset->setToolTip(tr("Sets the selected settings to their defaults in your settings file"));
       QPushButton* open = new QPushButton(tr("Open Settings File"), this);
       open->setToolTip(Playback::iniPath());
       QPushButton* reload = new QPushButton(tr("Reload Settings File"), this);
       reload->setToolTip(tr("Reads your settings file again"));
-      QPushButton* clear = new QPushButton(tr("Reset All"), this);
-      clear->setToolTip(tr("Use your settings or the defaults for every setting in this score"));
       h->addWidget(reset);
-      h->addWidget(clear);
       h->addStretch();
       h->addWidget(open);
       h->addWidget(reload);
+      // (in a dialog every button is an auto default: Return in a value's box would press Reset and undo the edit)
+      for (QPushButton* b : { reset, open, reload })
+            b->setAutoDefault(false);
       v->addLayout(h);
       _info = new QLabel(this);
       _info->setWordWrap(true);
@@ -117,24 +116,25 @@ PlaybackSettingsWidget::PlaybackSettingsWidget(MasterScore* score, std::shared_p
             emit changed();
             });
       connect(reset, &QPushButton::clicked, this, [this]() {
+            QList<QByteArray> ids;
             for (QTreeWidgetItem* it : _tree->selectedItems()) {
                   QList<QTreeWidgetItem*> items { it };
                   for (int c = 0; c < it->childCount(); ++c)
                         items << it->child(c);
                   for (QTreeWidgetItem* i : items) {
                         const QByteArray id = i->data(0, Qt::UserRole).toByteArray();
-                        if (!id.isEmpty())
-                              setScoreValue(id.constData(), 0, true);
+                        if (!id.isEmpty() && !ids.contains(id))
+                              ids << id;
                         }
                   }
-            refresh();
-            emit changed();
-            });
-      connect(clear, &QPushButton::clicked, this, [this]() {
-            for (const Playback::Definition& d : Playback::definitions()) {
-                  if (d.perScore && Playback::source(d.id, _score.data(), mapValue(d.id)) == Playback::Source::SCORE)
-                        setScoreValue(d.id, 0, true);
-                  }
+            if (ids.isEmpty())
+                  return;
+            for (const QByteArray& id : ids)
+                  Playback::setIniValue(id.constData(), 0, true);
+            if (mscore)
+                  mscore->reloadPlaybackSettings();
+            else
+                  Playback::reload();
             refresh();
             emit changed();
             });
@@ -168,35 +168,35 @@ double PlaybackSettingsWidget::mapValue(const char* id) const
       return -1;
       }
 
-// the score's own value: the older metaTags for theirs, else metaTag playbackSettings
-void PlaybackSettingsWidget::setScoreValue(const char* id, double value, bool remove)
+// a value written into playback.ini (reset: its default), then read again: every open score plays it
+void PlaybackSettingsWidget::setValue(const char* id, double value, bool reset)
       {
-      if (!_score || !_setMetaTag)
-            return;
-      const QString s = id;
-      if (s == "heldNotes/early") {
-            _setMetaTag(SoundLib::onsetEarlyMetaTag,
-                        remove ? QString() : QString::number(int(std::lround(value))));
+      if (!Playback::setIniValue(id, value, reset)) {
+            _info->setText(tr("Could not save the playback settings"));
+            _info->setToolTip(Playback::iniPath());
+            _info->setVisible(true);
             return;
             }
-      if (Playback::hasOwnMetaTag(id) && _library) {
-            SoundLib::LaneSettings ls = SoundLib::laneSettings(_score, *_library);
-            const SoundLib::LaneSettings lib = SoundLib::libraryLaneSettings(*_library);
-            if (s == "tuning/tolerance")
-                  ls.tolerance = remove ? lib.tolerance : value;
-            else if (s == "tuning/tail")
-                  ls.tail = remove ? lib.tail : value;
-            else
-                  ls.maxLanes = remove ? lib.maxLanes : int(std::lround(value));
-            _setMetaTag(SoundLib::laneSettingsMetaTag, SoundLib::writeLaneSettings(ls, *_library));
-            return;
-            }
-      std::map<QString, double> values = Playback::scoreValues(_score);
-      if (remove)
-            values.erase(s);
+      if (mscore)
+            mscore->reloadPlaybackSettings();
       else
-            values[s] = value;
-      _setMetaTag(Playback::metaTag, Playback::writeScoreValues(values));
+            Playback::reload();
+      }
+
+// Return / Enter in a value's box: the value taken, the key kept from the dialog (it would press the dialog's default
+// button: Reset or Import Automation from Live Set)
+bool PlaybackSettingsWidget::eventFilter(QObject* watched, QEvent* event)
+      {
+      if (event->type() == QEvent::KeyPress) {
+            const int key = static_cast<QKeyEvent*>(event)->key();
+            if (key == Qt::Key_Return || key == Qt::Key_Enter) {
+                  if (QAbstractSpinBox* box = qobject_cast<QAbstractSpinBox*>(watched)) {
+                        box->interpretText();
+                        return true;
+                        }
+                  }
+            }
+      return QWidget::eventFilter(watched, event);
       }
 
 // the Preset box: both presets, and Custom, not selectable, only when the ini matches neither
@@ -213,10 +213,7 @@ void PlaybackSettingsWidget::fillPreset()
                   m->item(_preset->count() - 1)->setFlags(Qt::NoItemFlags);
             }
       _preset->setCurrentIndex(now.isEmpty() ? _preset->count() - 1 : _preset->findData(now));
-      QStringList over;
-      for (const QString& id : Playback::presetKeysOverriddenBy(_score.data()))
-            over << labelOf(id);
-      _presetInfo->setText(over.isEmpty() ? QString() : tr("Set in this score: %1").arg(over.join(", ")));
+      _presetInfo->clear();
       }
 
 void PlaybackSettingsWidget::refresh()
@@ -262,8 +259,8 @@ void PlaybackSettingsWidget::refresh()
                   const QString id = d.id;
                   const Playback::Display* disp = Playback::display(d.id);
                   const double map = mapValue(d.id);
-                  const double v = Playback::value(d.id, d.perScore ? _score.data() : nullptr, map);
-                  const Playback::Source src = Playback::source(d.id, d.perScore ? _score.data() : nullptr, map);
+                  const double v = Playback::value(d.id, nullptr, map);
+                  const Playback::Source src = Playback::source(d.id, nullptr, map);
                   QTreeWidgetItem* it = new QTreeWidgetItem(g, { labelOf(id), QString(), Playback::sourceName(src) });
                   it->setData(0, Qt::UserRole, id);
                   // (the ini name ends the tooltip, to find the setting in playback.ini)
@@ -273,7 +270,7 @@ void PlaybackSettingsWidget::refresh()
                   if (id == selected)
                         it->setSelected(true);
                   QFont f = _tree->font();
-                  f.setBold(src == Playback::Source::SCORE);
+                  f.setBold(src == Playback::Source::INI);
                   const QByteArray key = id.toUtf8();
                   QWidget* editor = nullptr;
                   const QStringList names = valueNames(d);
@@ -292,7 +289,7 @@ void PlaybackSettingsWidget::refresh()
                         connect(combo, QOverload<int>::of(&QComboBox::activated), this, [this, key, combo](int i) {
                               if (_filling)
                                     return;
-                              setScoreValue(key.constData(), combo->itemData(i).toDouble(), false);
+                              setValue(key.constData(), combo->itemData(i).toDouble(), false);
                               // (after the box's signal: refresh deletes the box)
                               QTimer::singleShot(0, this, [this]() {
                                     refresh();
@@ -315,17 +312,18 @@ void PlaybackSettingsWidget::refresh()
                               box->setSpecialValueText(tx(disp->special));
                         // (computed when the map gives none: tuning tail per note; copies: no maximum, as the music needs; the map's
                         // maxLanes is 0 when it gives none)
-                        if ((id == "tuning/tail" ? map < 0 : map <= 0) && src != Playback::Source::SCORE && src != Playback::Source::INI
+                        if ((id == "tuning/tail" ? map < 0 : map <= 0) && src != Playback::Source::INI
                             && (id == "tuning/tail" || id == "tuning/maxLanes")) {
                               box->setMinimum(d.min - 1);
                               box->setSpecialValueText(id == "tuning/tail" ? tr("Measured release") : tr("No maximum"));
                               box->setValue(d.min - 1);
                               }
                         box->setKeyboardTracking(false);
+                        box->installEventFilter(this);      // (Return: the value only, eventFilter)
                         connect(box, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, [this, key](double x) {
                               if (_filling)
                                     return;
-                              setScoreValue(key.constData(), x, false);
+                              setValue(key.constData(), x, false);
                               // (after the box's signal: refresh deletes the box)
                               QTimer::singleShot(0, this, [this]() {
                                     refresh();
@@ -334,7 +332,6 @@ void PlaybackSettingsWidget::refresh()
                               });
                         editor = box;
                         }
-                  editor->setEnabled(d.perScore && _score);
                   editor->setToolTip(tip);
                   editor->setFont(f);
                   _tree->setItemWidget(it, 1, editor);

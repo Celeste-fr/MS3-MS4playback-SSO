@@ -22,9 +22,14 @@
 //        %LOCALAPPDATA%\MuseScore\MuseScore3Evo\playback.ini), written with every key, its default and a
 //        comment when missing; never overwritten. Read at start and by reload() (Edit › Reload Playback
 //        Settings, Mixer › Advanced Options…): a reload renders again
-//     3. the score: metaTag "playbackSettings" ("legato/keepMs=60;shorts/staccato=40"), and the two
-//        older per-score metaTags (soundLibraryOnsetEarly, soundLibraryLanes; soundLibraryLegatoEarly ignored since 2026-10-07),
-//        which stay where they were. A score without overrides has no such metaTag (unchanged files)
+//     3. the score's own values, for tools and tests only: setScoreOverrides (in memory, never saved), and the two
+//        older per-score metaTags (soundLibraryOnsetEarly, soundLibraryLanes; soundLibraryLegatoEarly ignored since
+//        2026-10-07), still read from a score that has them, no longer written by any panel. The score metaTag
+//        "playbackSettings" is ignored since 2026-12-14 (the owner: "playback adjustments in advanced options should have
+//        NO score specific settings"); a score keeps it untouched (MuseScore 3.6 round trip), and no panel writes it.
+//        Per-score playback choices are edited where the score is: a part's players in Staff/Part Properties
+//        (partplayers.h), phrase marks, lanes
+//   MS_PLAYBACK_SETTINGS ("id=value;..." or "@<file>"): values over the ini for the whole process (tools' variants)
 //   Per-patch tables (map data: legato delays, onsets, shorts' from=) can be overridden in the ini only,
 //   by patch name: [legato.delay], [heldNotes.onset], [shorts.from] (see the generated file).
 //---------------------------------------------------------
@@ -38,6 +43,7 @@
 namespace Ms {
 
 class Score;
+class MasterScore;
 
 namespace Playback {
 
@@ -71,7 +77,7 @@ const Display* display(const char* id);               // nullptr: none (the pane
 enum class Source : signed char { DEFAULT, MAP, INI, SCORE };
 QString sourceName(Source s);
 
-// the effective value: the score's, else the ini's, else mapValue when the default is the map's (and the map
+// the effective value: the score's overrides (tools, tests), else the ini's, else mapValue when the default is the map's (and the map
 // gives one: >= 0), else the built-in default
 double value(const char* id, const Score* score = nullptr, double mapValue = -1);
 bool on(const char* id, const Score* score = nullptr);
@@ -110,10 +116,17 @@ QStringList presetKeysOverriddenBy(const Score* score);
 QString patchEntry(const char* table, const QString& patch, const QString& articulation = QString());
 double adjust(const char* table, const QString& patch, const QString& articulation, int key, double mapValue);
 
-// the score layer
-extern const char* metaTag;                     // "playbackSettings"
+// the score layer: values of a score's own for tools and tests (MS_DUMP_SETTINGS, the even levels' job's renders), in
+// memory only, never saved ("id=value;...", as the old metaTag; "": none). forgetScore: the score is deleted
+extern const char* metaTag;                     // "playbackSettings": the old score metaTag, ignored since 2026-12-14
+void setScoreOverrides(const Score* score, const QString& text);
+QString scoreOverrides(const Score* score);
+void forgetScore(const MasterScore* score);
 std::map<QString, double> scoreValues(const Score* score);
 QString writeScoreValues(const std::map<QString, double>& values);   // "" when none
+// a setting written into playback.ini (path: the ini read now), its other lines kept; reset: the key at its default (a
+// map default: no value). Does not reload. false when it can't be written
+bool setIniValue(const char* id, double value, bool reset = false, const QString& path = QString());
 // the older per-score metaTags that are this layer for their settings (legato/early, heldNotes/early,
 // tuning/tolerance, tuning/tail, tuning/maxLanes)
 bool hasOwnMetaTag(const char* id);

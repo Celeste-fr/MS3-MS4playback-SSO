@@ -22,25 +22,24 @@ class QTreeWidget;
 
 namespace Ms {
 
-class MasterScore;
 namespace SoundLib { class Library; }
 
 //---------------------------------------------------------
 //   PlaybackSettingsWidget
 //    Mixer › Advanced Options… › Playback adjustments: every setting of libmscore/playbacksettings.h by its
 //    Playback::display() (group, label, named values in a combo box, else a spin box; the ini name at the end of the
-//    tooltip), its effective value for the score and where it comes from (Default, Sound library, Your settings
-//    = playback.ini, This score); editing a value sets it for this score (metaTag, through setMetaTag: undoable),
-//    Reset / Reset All take the score's own values away; Open / Reload Settings File (playback.ini); the Preset box
-//    (Recommended / Library default) edits playback.ini and reloads
+//    tooltip), its value and where it comes from (Default, Sound library, Your settings = playback.ini). Global only
+//    (the owner, 2026-12-14: "playback adjustments in advanced options should have NO score specific settings"): editing
+//    a value writes it into playback.ini and reloads (every open score plays it), Reset sets the selected settings to
+//    their defaults there; Open / Reload Settings File (playback.ini); the Preset box (Recommended / Library default)
+//    rewrites playback.ini and reloads. No score's metaTag is read or written here; a score's own playback choices are
+//    edited on the score (a part's players: Staff/Part Properties, partplayers.h)
 //---------------------------------------------------------
 
 class PlaybackSettingsWidget : public QWidget {
       Q_OBJECT
 
-      QPointer<MasterScore> _score;
       std::shared_ptr<const SoundLib::Library> _library;
-      std::function<void(const char*, const QString&)> _setMetaTag;
       QTreeWidget* _tree { nullptr };
       QLabel* _info { nullptr };
       QComboBox* _preset { nullptr };
@@ -48,15 +47,17 @@ class PlaybackSettingsWidget : public QWidget {
       bool _filling { false };
 
       double mapValue(const char* id) const;
-      void setScoreValue(const char* id, double value, bool remove);
+      void setValue(const char* id, double value, bool reset);
       void fillPreset();
+
+   protected:
+      bool eventFilter(QObject* watched, QEvent* event) override;
 
    signals:
       void changed();
 
    public:
-      PlaybackSettingsWidget(MasterScore* score, std::shared_ptr<const SoundLib::Library> library,
-                             std::function<void(const char*, const QString&)> setMetaTag, QWidget* parent = nullptr);
+      PlaybackSettingsWidget(std::shared_ptr<const SoundLib::Library> library, QWidget* parent = nullptr);
       void refresh();
       };
 

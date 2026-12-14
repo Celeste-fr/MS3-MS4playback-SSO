@@ -242,7 +242,7 @@ void renderEvents(MasterScore* score, bool evenOn, EventMap* events, std::vector
       {
       std::map<QString, double> v = Playback::scoreValues(score);
       v["levels/evenLevels"] = evenOn ? 1.0 : 0.0;
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues(v));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues(v));
       std::unique_ptr<MasterSynthesizer> probe(synthesizerFactory());
       probe->init();
       const SynthesizerState state = probe->state();
@@ -402,7 +402,7 @@ QString EvenLevelsJob::run(const Options& options, std::function<void(const QStr
             return QString();
             }
       score->rebuildMidiMapping();
-      const QString originalSettings = score->metaTag(Playback::metaTag);
+      const QString originalSettings = Playback::scoreOverrides(score.get());
       const QString name = QFileInfo(options.score).completeBaseName();
       // the bars
       int fromTick = options.fromTick, toTick = options.toTick;
@@ -484,7 +484,7 @@ QString EvenLevelsJob::run(const Options& options, std::function<void(const QStr
           .arg((leftTwice ? QString(" (%1 left out: a note played twice, a repeat or an ornament)").arg(leftTwice) : QString())
                + (leftSlow ? QString(" (%1 slow passage(s) skipped: every interval >= %2 ms needs no correction)").arg(leftSlow).arg(int(EvenLevels::SLOW_IOI_S * 1000)) : QString())));
       if (passages.empty()) {
-            score->setMetaTag(Playback::metaTag, originalSettings);
+            Playback::setScoreOverrides(score.get(), originalSettings);
             log("nothing to measure: no passage of three or more joined notes on a Performance legato patch in the chosen parts and bars");
             return QString();
             }
@@ -589,7 +589,7 @@ QString EvenLevelsJob::run(const Options& options, std::function<void(const QStr
             return true;
             };
       auto failed = [&]() {
-            score->setMetaTag(Playback::metaTag, originalSettings);
+            Playback::setScoreOverrides(score.get(), originalSettings);
             return QString();
             };
       auto setValues = [&](int round) {
@@ -775,18 +775,18 @@ QString EvenLevelsJob::run(const Options& options, std::function<void(const QStr
       j.close();
 
       // the score with the values (its own settings), and with the setting on
-      score->setMetaTag(Playback::metaTag, originalSettings);
+      Playback::setScoreOverrides(score.get(), originalSettings);
       QFileInfo fi(folder + "/" + name + " even.mscz");
       if (!score->Score::saveCompressedFile(fi, false, false))
             log("could not save " + QDir::toNativeSeparators(fi.filePath()));
       if (options.playCopy) {
             std::map<QString, double> v = Playback::scoreValues(score.get());
             v["levels/evenLevels"] = 1.0;
-            score->setMetaTag(Playback::metaTag, Playback::writeScoreValues(v));
+            Playback::setScoreOverrides(score.get(), Playback::writeScoreValues(v));
             QFileInfo on(folder + "/" + name + " even (on).mscz");
             if (!score->Score::saveCompressedFile(on, false, false))
                   log("could not save " + QDir::toNativeSeparators(on.filePath()));
-            score->setMetaTag(Playback::metaTag, originalSettings);
+            Playback::setScoreOverrides(score.get(), originalSettings);
             }
       vst.reset();
       log(QString("%1: done in %2 s; %3").arg(name).arg(clock.elapsed() / 1000.0, 0, 'f', 0).arg(QDir::toNativeSeparators(folder)));

@@ -4389,12 +4389,11 @@ SoundLibraryOptions::SoundLibraryOptions(MasterScore* score, QWidget* parent)
             return;
             }
 
-      // every playback adjustment (libmscore/playbacksettings.h): default, playback.ini, this score
+      // every playback adjustment (libmscore/playbacksettings.h): default, playback.ini; global only (2026-12-14)
       QGroupBox* adjustBox = new QGroupBox(tr("Playback adjustments"), this);
-      adjustBox->setToolTip(tr("Settings for this score come first, then yours, then the defaults"));
+      adjustBox->setToolTip(tr("Your settings for every score (playback.ini), else the defaults"));
       QVBoxLayout* adjust = new QVBoxLayout(adjustBox);
-      PlaybackSettingsWidget* adjustments = new PlaybackSettingsWidget(score, _library,
-            [this](const char* tag, const QString& value) { setMetaTag(tag, value); }, adjustBox);
+      PlaybackSettingsWidget* adjustments = new PlaybackSettingsWidget(_library, adjustBox);
       adjust->addWidget(adjustments);
       connect(adjustments, &PlaybackSettingsWidget::changed, this, [this]() { load(); });
       layout->addWidget(adjustBox);
@@ -4528,26 +4527,6 @@ void SoundLibraryOptions::load()
             _liveClips->setVisible(link->isOn());
             _liveClipsStatus->setVisible(link->isOn());
             }
-      }
-
-// a score metaTag as an undoable change, then played again
-void SoundLibraryOptions::setMetaTag(const char* tag, const QString& value)
-      {
-      if (!_score)
-            return;
-      QMap<QString, QString> tags = _score->metaTags();
-      if (value.isEmpty())
-            tags.remove(tag);
-      else
-            tags.insert(tag, value);
-      if (tags == _score->metaTags())
-            return;
-      const GoOnPlaying goOn;                       // (other copies may load: at the start again)
-      _score->startCmd();
-      _score->undo(new ChangeMetaTags(_score, tags));
-      _score->endCmd();
-      _score->setPlaylistDirty();
-      SoundLibraryHost::routesMayChange();          // (the copies it needs load at the next play)
       }
 
 } // namespace Ms

@@ -16,9 +16,10 @@ wrong model passes it: it reported ARRIVAL 0 fail while Whence's Violas slurs (a
                                                      <wavs> is MuseScore's --verify-playback folder (MS_VERIFY_ROUTES=1:
                                                      "<score> route <code>.wav", its events.tsv)
   heard_check.py score <in.mscz|.mscx> <out> <preset or metaTag> [--part name]
-                                                     the export renderer's copy of the score: its playbackSettings
-                                                     metaTag set as the dump plays it (settings_tag); --part: only that
-                                                     part on the library (partPlayback metaTag)
+                                                     the export renderer's copy of the score (--part: only that part
+                                                     on the library, partPlayback metaTag); prints the settings the dump
+                                                     plays (settings_tag), which the export gets as MS_PLAYBACK_SETTINGS
+                                                     (a score's playbackSettings metaTag is ignored since 2026-12-14)
   heard_check.py parts <score> <dump>                the library parts, one per line (HC_SPLIT=parts)
 
 Inputs (PlaybackAudit::writeHeardInputs): per route "<route> museScore.txt" (seconds = score time + the start lead),
@@ -203,10 +204,11 @@ def preset_values(preset, root=os.path.join(HERE, "..", "..")):
     return ["%s=%s" % kv for kv in re.findall(r'\{\s*"([^"]+)",\s*(-?[0-9.]+)', m.group(1))]
 
 
-def settings_tag(settings, own):
-    """the playbackSettings metaTag the export copy carries, so that it plays as the dump renders (tst_playbackaudit
-    auditScore): a metaTag string replaces the score's own; a preset id is the preset's values (the dump's ini) with the
-    score's own metaTag over them"""
+def settings_tag(settings, own=""):
+    """the settings the export plays (MS_PLAYBACK_SETTINGS on the VM), so that it plays as the dump renders
+    (tst_playbackaudit auditScore): a settings string "id=v;..." as it is; a preset id the preset's values (the dump's ini).
+    own: an older score's playbackSettings metaTag, over them (since 2026-12-14 MuseScore ignores that metaTag: callers
+    pass none)"""
     if "=" in settings:
         return settings
     items = dict(i.split("=", 1) for i in preset_values(settings))
@@ -251,25 +253,26 @@ def score_parts(src):
 
 
 def make_score(src, out, settings, part=None):
-    """a copy of a .mscz / .mscx (out: the same kind) with the playbackSettings metaTag of settings_tag (and with part:
-    only that part on the library, only_part)"""
+    """a copy of a .mscz / .mscx (out: the same kind; with part: only that part on the library, only_part); returns the
+    settings the export plays (settings_tag), for MS_PLAYBACK_SETTINGS (a score's playbackSettings metaTag is no longer
+    read, 2026-12-14: the copy carries none of its own)"""
+    value = settings_tag(settings)
     if src.endswith(".mscx"):
-        text, value = set_settings(_read(src), settings)
+        text = _read(src)
         if part:
             text = only_part(text, part)
         _write(out, text)
         return value
-    value = None
+    found = False
     with zipfile.ZipFile(src) as z, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as o:
         for info in z.infolist():
             data = z.read(info.filename)
             if info.filename.endswith(".mscx"):
-                text, value = set_settings(data.decode("utf-8"), settings)
+                found = True
                 if part:
-                    text = only_part(text, part)
-                data = text.encode("utf-8")
+                    data = only_part(data.decode("utf-8"), part).encode("utf-8")
             o.writestr(info, data)
-    assert value is not None, "no .mscx in " + src
+    assert found, "no .mscx in " + src
     return value
 
 

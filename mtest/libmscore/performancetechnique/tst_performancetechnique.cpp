@@ -83,7 +83,7 @@ class TestPerformanceTechnique : public QObject, public MTest
                   s->endCmd();
                   }
             else        // the All techniques patch: [slurs] performance (on by default since 2026-10-10) off
-                  s->setMetaTag(Playback::metaTag, "slurs/performance=0");
+                  Playback::setScoreOverrides(s, "slurs/performance=0");
             return s;
             }
       static std::vector<Note*> notes(Score* score)
@@ -756,7 +756,7 @@ void TestPerformanceTechnique::avoidBadSamples()
       set({ n[1] }, Pid::LIBRARY_VELOCITY, 110);
       QCOMPARE(render(s, lib)[74].velocity, 110);
       set({ n[1] }, Pid::LIBRARY_VELOCITY, 0);
-      s->setMetaTag(Playback::metaTag, "notes/avoidBadSamples=0");
+      Playback::setScoreOverrides(s, "notes/avoidBadSamples=0");
       QCOMPARE(render(s, lib)[74].velocity, 106);
       delete s;
       }
@@ -773,7 +773,7 @@ void TestPerformanceTechnique::onPerformancePatch()
       auto lib = sso();
       MasterScore* s = score(false);
       QVERIFY(lib && s);
-      s->setMetaTag(Playback::metaTag, QString());       // the defaults
+      Playback::setScoreOverrides(s, QString());       // the defaults
       std::vector<Note*> n = notes(s);
       QCOMPARE(int(n.size()), 7);
       const std::vector<const Note*> all(n.begin(), n.end());
@@ -810,7 +810,7 @@ void TestPerformanceTechnique::onPerformancePatch()
       QCOMPARE(int(NoteLane::onPerformancePatch({ pn[0], pn[2] }).size()), 1);
       QVERIFY(NoteLane::onPerformancePatch({ pn[2] }).count(pn[2]));
 
-      s->setMetaTag(Playback::metaTag, "slurs/performance=0");
+      Playback::setScoreOverrides(s, "slurs/performance=0");
       QVERIFY(NoteLane::onPerformancePatch(all).empty());
       delete s;
       }
@@ -828,7 +828,7 @@ void TestPerformanceTechnique::ownTechnique()
       auto lib = sso();
       MasterScore* s = score(false);
       QVERIFY(lib && s);
-      s->setMetaTag(Playback::metaTag, QString());       // the defaults
+      Playback::setScoreOverrides(s, QString());       // the defaults
       std::vector<Note*> n = notes(s);
       QVERIFY(SoundLib::ownTechniques(n[0]).empty());    // (no library)
       SoundLib::setCurrent(lib);
@@ -1249,7 +1249,7 @@ void TestPerformanceTechnique::slurTransitions()
       for (int on : { 1, 0 }) {
             MasterScore* s = score(true, "slurs.musicxml");
             QVERIFY(s);
-            s->setMetaTag(Playback::metaTag, on ? QString() : QString("slurs/transitions=0"));
+            Playback::setScoreOverrides(s, on ? QString() : QString("slurs/transitions=0"));
             std::map<int, Key> k = render(s, lib);
             QVERIFY(k.count(72) && k.count(88));
             QCOMPARE(k[72].velocity, 5);          // (smooth after silence: [slurs] smoothStart)
@@ -1293,7 +1293,7 @@ void TestPerformanceTechnique::slurTransitions()
       for (int plainAuto : { 2, 1, 0 }) {
             MasterScore* ps = score(false, "slurs.musicxml");
             QVERIFY(ps);
-            ps->setMetaTag(Playback::metaTag, QString("slurs/plainPerformance=1;slurs/plainAuto=%1").arg(plainAuto));
+            Playback::setScoreOverrides(ps, QString("slurs/plainPerformance=1;slurs/plainAuto=%1").arg(plainAuto));
             std::map<int, Key> k = render(ps, lib);
             QVERIFY(k.count(72) && k.count(74) && k.count(79));
             bowedGap[plainAuto] = ms(k[79].on - k[77].on);
@@ -1322,7 +1322,7 @@ void TestPerformanceTechnique::slurTransitions()
             for (Spanner* sp : slurs)
                   ps->undoRemoveElement(sp);
             ps->endCmd();
-            ps->setMetaTag(Playback::metaTag, QString("slurs/plainPerformance=1;slurs/plainAuto=%1").arg(plainAuto));
+            Playback::setScoreOverrides(ps, QString("slurs/plainPerformance=1;slurs/plainAuto=%1").arg(plainAuto));
             std::map<int, Key> k = render(ps, lib);
             QVERIFY(k.count(72) && k.count(74));
             QCOMPARE(k[72].velocity, plainAuto ? 5 : MidiRenderer::PLAIN_VELOCITY);
@@ -1366,7 +1366,7 @@ void TestPerformanceTechnique::evenLevelsPlain()
       QVERIFY(lib);
       MasterScore* s = score(false, "slurs.musicxml");
       QVERIFY(s);
-      s->setMetaTag(Playback::metaTag, "slurs/plainPerformance=1");
+      Playback::setScoreOverrides(s, "slurs/plainPerformance=1");
       SoundLib::setCurrent(lib);
       SoundLib::setOutput(SoundLib::Output::PLUGIN);
       MidiRenderer midi(s);

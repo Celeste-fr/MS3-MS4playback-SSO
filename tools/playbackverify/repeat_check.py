@@ -16,7 +16,7 @@ take, 59/23/10 in another, the Linux dump 63/18/10/1: OPEN_ITEMS.md item 1); thi
       memory the tuning / voice copies count, SoundLib::memoryMaxLanes: OPEN_ITEMS item 1's cause) in both modes.
   repeat_check.py vm <score.mscz|.mscx> [--settings ...] [--part "Violins 1"] [--n 3] [--fixed-transitions]
                   [--exe C:\\claude\\bpt\\ms\\bin\\MuseScore3Evo.exe] [--library "Spitfire Symphony Orchestra"] -o <dir>
-      the score's export copy (heard_check.py score: its playbackSettings as the dump plays them; --part: only that part
+      the score's export copy (heard_check.py score: the settings the dump plays, as MS_PLAYBACK_SETTINGS; --part: only that part
       on the library) rendered N times on the VM in one locked job (tools/vm/vmjob.py: --verify-playback --verify-wav,
       MS_VERIFY_ROUTES=1, each route alone as File > Export audio renders it), each WAV's SHA-256 taken on the VM and
       the WAVs deleted there; fetched: each run's events.tsv and summary. Compared: note-ons per slot, the event lists,
@@ -130,14 +130,17 @@ def cmd_vm(a):
     settings = a.settings
     if a.fixed_transitions:
         settings = expand(settings) + ";slurs/fixedTransitions=1"
-    H.make_score(a.score, os.path.join(job, "score.mscz"), settings, a.part)
+    played = H.make_score(a.score, os.path.join(job, "score.mscz"), settings, a.part)
+    for c in ('"', "%", "&", "|", "<", ">", "^"):
+        if c in played:
+            raise SystemExit("bad character %r in the settings" % c)
     for c in ('"', "%", "&", "|", "<", ">", "^"):
         if c in a.exe or c in a.library:
             raise SystemExit("bad character %r in --exe / --library" % c)
     with open(os.path.join(job, "repeat_vm.cmd"), "w", newline="") as f:
         mem = "set MS_FREE_MEMORY_MB=%d\n" % a.free_memory_mb if a.free_memory_mb else ""
         f.write(VM_CMD.replace("{n}", str(a.n)).replace("{exe}", a.exe).replace("{library}", a.library)
-                .replace("{memory}", mem).replace("\n", "\r\n"))
+                .replace("{memory}", mem + 'set "MS_PLAYBACK_SETTINGS=%s"\n' % played).replace("\n", "\r\n"))
     import re
     name = a.name or ("repeat-" + re.sub(r"[^A-Za-z0-9_.-]", "", os.path.basename(os.path.abspath(a.out))))[:64]
     argv = ["--name", name, "--vmdir", "repeatcheck", "--out", os.path.join(a.out, "fetched"), "--fetch", "out", "--fetch",

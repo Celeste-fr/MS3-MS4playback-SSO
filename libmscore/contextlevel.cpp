@@ -9,6 +9,7 @@
 //=============================================================================
 
 #include "contextlevel.h"
+#include "partplayers.h"
 #include "chord.h"
 #include "ms4playback.h"
 #include "note.h"
@@ -70,6 +71,7 @@ QString untrackedInputs(const MasterScore* score)
       if (score)
             for (auto i = score->metaTags().cbegin(); i != score->metaTags().cend(); ++i)
                   tags = tags * 31u + (qHash(i.key()) ^ (qHash(i.value()) * 7u));
+      tags = tags * 31u + qHash(Playback::scoreOverrides(score));     // (tools' and tests' own values, playbacksettings.h)
       return QString("%1|%2|%3|%4|%5|%6|%7|%8|%9").arg(EvenLevels::generation()).arg(tags)
              .arg(quintptr(SoundLib::current().get())).arg(SoundLib::routesGeneration()).arg(Playback::generation())
              .arg(int(SoundLib::output())).arg(int(SoundLib::active())).arg(int(PartPlaybackModes::libraryDefault()))
@@ -91,26 +93,6 @@ bool sectionBalance(const Score* score)
 int sectionBalanceMode(const Score* score)
       {
       return qBound(0, int(Playback::value("levels/sectionBalance", score) + 0.5), 2);
-      }
-
-int stringSections(const Score* score)
-      {
-      return qBound(0, int(Playback::value("levels/stringSections", score) + 0.5), 1);
-      }
-
-int chamberPlayers(int section)
-      {
-      // (the Spheres dataset's K. 550 orchestra, one real ensemble: 6 violins (3 / 3: an assumption), 4 violas, 3 celli,
-      // 2 basses)
-      static const int players[] = { 0, 3, 3, 4, 3, 2 };
-      return section >= 1 && section <= 5 ? players[section] : 0;
-      }
-
-double stringSectionDb(const SoundLib::LibInstrument& patch, int size)
-      {
-      if (size != 1 || patch.players <= 0 || chamberPlayers(patch.stringSection) <= 0)
-            return 0.0;
-      return 10.0 * std::log10(double(chamberPlayers(patch.stringSection)) / patch.players);
       }
 
 bool realRange(const Score* score)
@@ -417,7 +399,8 @@ double gain(const SoundLib::Articulation& a, const Chord* chord, const Ms4::Dyna
       }
 
 static std::map<const Part*, Volumes> compute(const MasterScore* score, const SoundLib::Library& library, bool context, int sectionMode,
-                                              const std::map<const Part*, double>& ranges, bool mics, int strings);
+                                              const std::map<const Part*, double>& ranges, bool mics,
+                                              const std::map<const Part*, int>& players);
 
 // (realRangeTops renders the score, and the renderer reads the volumes: inside it, the volumes without the real range)
 static thread_local int rangePass = 0;
@@ -550,7 +533,7 @@ struct VolumesCall {
       bool section { false };
       bool real { false };
       bool mics { false };
-      int strings { 0 };                // [levels] stringSections
+      std::map<const Part*, int> players;     // the parts' own players (partplayers.h)
       bool any { false };
       QString key;
       };
@@ -568,16 +551,16 @@ static VolumesCall volumesCall(const MasterScore* score, const SoundLib::Library
             for (const std::shared_ptr<const SoundLib::Library>& l : SoundLib::scoreLibraries(score))
                   micLaws = micLaws || !l->micFader.empty();
       v.mics = micCompensation(score) && micLaws;
-      v.strings = stringSections(score);
-      v.any = v.context || v.section || v.real || v.mics || v.strings;
+      v.players = PartPlayers::read(score);
+      v.any = v.context || v.section || v.real || v.mics || !v.players.empty();
       if (!v.any)
             return v;
       const UndoStack* undo = score->undoStack();
       v.key = QString("%1|%2|%3|%4|%5|%6|%7").arg(quintptr(&library)).arg(SoundLib::routesGeneration())
               .arg(Playback::generation()).arg(undo ? undo->getCurIdx() : -1).arg(undo ? undo->state() : -1)
-              .arg(score->metaTag(Playback::metaTag)).arg(score->metaTag(PartPlaybackModes::metaTag))
+              .arg(Playback::scoreOverrides(score)).arg(score->metaTag(PartPlaybackModes::metaTag))
               + QString("|%1|%2|%3%4").arg(score->parts().isEmpty() ? 0 : quintptr(score->parts().first())).arg(score->nstaves())
-              .arg(int(v.context)).arg(v.sectionMode) + QString("|%1|%2|%3").arg(int(v.real)).arg(int(v.mics)).arg(v.strings)
+              .arg(int(v.context)).arg(v.sectionMode) + QString("|%1|%2|").arg(int(v.real)).arg(int(v.mics)) + score->metaTag(PartPlayers::metaTag)
               + (v.mics ? "|" + score->metaTag(Automation::metaTag) : QString());
       return v;
       }
@@ -609,13 +592,13 @@ std::map<const Part*, Volumes> volumes(const MasterScore* score)
       const QString untracked = untrackedInputs(score);         // (as they were when computed)
       // (the real range's headroom renders the score, which reads the volumes again: not under the lock)
       const std::map<const Part*, double> ranges = vc.real ? rangeTopsFor(score, key, untracked) : std::map<const Part*, double>();
-      if (!vc.context && !vc.section && ranges.empty() && !vc.mics && !vc.strings)
+      if (!vc.context && !vc.section && ranges.empty() && !vc.mics && vc.players.empty())
             return std::map<const Part*, Volumes>();
       QMutexLocker lock(&volumesMutex);
       if (volumesCache.size() > 16)
             volumesCache.clear();
       LagProbe::Scope probe("ContextLevel::volumes compute");
-      std::map<const Part*, Volumes> out = compute(score, *library, vc.context, vc.sectionMode, ranges, vc.mics, vc.strings);
+      std::map<const Part*, Volumes> out = compute(score, *library, vc.context, vc.sectionMode, ranges, vc.mics, vc.players);
       volumesCache[score].put(key, untracked, out);
       return out;
       }
@@ -659,7 +642,8 @@ static std::map<const Part*, std::map<const SoundLib::LibInstrument*, double>> m
       }
 
 static std::map<const Part*, Volumes> compute(const MasterScore* score, const SoundLib::Library& library, bool context, int sectionMode,
-                                              const std::map<const Part*, double>& ranges, bool mics, int strings)
+                                              const std::map<const Part*, double>& ranges, bool mics,
+                                              const std::map<const Part*, int>& players)
       {
       std::map<const Part*, Volumes> out;
       // (several libraries: every one's parts, each patch by its own map's measurements; a map without them, Vial's, none)
@@ -675,11 +659,15 @@ static std::map<const Part*, Volumes> compute(const MasterScore* score, const So
             for (const SoundLib::LibInstrument* p : pp.second)
                   levels = levels || p->sectionLevelFor(sectionMode) != 0.0;
       const bool section = sectionMode > 0 && levels;
-      // ([levels] stringSections: chamber on a string section's patches, contextlevel.h › String section size)
+      // (a part's own players on its string section's patches, contextlevel.h › Players per part)
+      auto playersOf = [&players](const Part* part) {
+            auto n = players.find(part);
+            return n == players.end() ? 0 : n->second;
+            };
       bool sized = false;
       for (const auto& pp : patches)
             for (const SoundLib::LibInstrument* p : pp.second)
-                  sized = sized || stringSectionDb(*p, strings) != 0.0;
+                  sized = sized || PartPlayers::db(playersOf(pp.first), *p) != 0.0;
       const bool real = !ranges.empty();
       const std::map<const Part*, std::map<const SoundLib::LibInstrument*, double>> micC
             = mics ? micTops(score, library, patches) : std::map<const Part*, std::map<const SoundLib::LibInstrument*, double>>();
@@ -766,9 +754,9 @@ static std::map<const Part*, Volumes> compute(const MasterScore* score, const So
             auto c = m->second.find(p);
             return c == m->second.end() ? 0.0 : c->second;
             };
-      // ([levels] stringSections: a string section's size with its level, as one more section level)
-      auto levelOf = [section, sectionMode, strings](const SoundLib::LibInstrument* p) {
-            return (section ? p->sectionLevelFor(sectionMode) : 0.0) + stringSectionDb(*p, strings);
+      // (a part's own players with its section level, as one more section level)
+      auto levelOf = [section, sectionMode, &playersOf](const Part* part, const SoundLib::LibInstrument* p) {
+            return (section ? p->sectionLevelFor(sectionMode) : 0.0) + PartPlayers::db(playersOf(part), *p);
             };
       auto rangeOf = [&ranges](const Part* part) {
             auto r = ranges.find(part);
@@ -778,7 +766,7 @@ static std::map<const Part*, Volumes> compute(const MasterScore* score, const So
       for (const auto& pp : patches) {
             auto t = partTop.find(pp.first);
             for (const SoundLib::LibInstrument* p : pp.second)
-                  loudest = std::max(loudest, levelOf(p) + micOf(pp.first, p) + rangeOf(pp.first) + (t != partTop.end() && has(p) ? t->second : 0.0));
+                  loudest = std::max(loudest, levelOf(pp.first, p) + micOf(pp.first, p) + rangeOf(pp.first) + (t != partTop.end() && has(p) ? t->second : 0.0));
             }
       const double s = std::max(0.0, loudest - TrackDelays::MAX_DB);
       for (const auto& pp : patches) {
@@ -788,9 +776,9 @@ static std::map<const Part*, Volumes> compute(const MasterScore* score, const So
             const bool rule = ruled.count(pp.first);
             for (const SoundLib::LibInstrument* p : pp.second)
                   if (rule && has(p))
-                        v.top = std::min(partTop.empty() ? 1e9 : top, s + TrackDelays::MAX_DB - levelOf(p) - micOf(pp.first, p) - v.range);
+                        v.top = std::min(partTop.empty() ? 1e9 : top, s + TrackDelays::MAX_DB - levelOf(pp.first, p) - micOf(pp.first, p) - v.range);
             for (const SoundLib::LibInstrument* p : pp.second) {
-                  v.patchDb[p->name] = levelOf(p) + micOf(pp.first, p) + v.range + (rule && has(p) ? v.top : 0.0);
+                  v.patchDb[p->name] = levelOf(pp.first, p) + micOf(pp.first, p) + v.range + (rule && has(p) ? v.top : 0.0);
                   if (micOf(pp.first, p) != 0.0)
                         v.micTop[p->name] = micOf(pp.first, p);
                   }
@@ -1032,7 +1020,7 @@ static bool trimCall(const MasterScore* score, const SoundLib::Library& library,
       *key = QString("%1|%2|%3|%4|%5|%6|%7").arg(quintptr(&library)).arg(SoundLib::routesGeneration())
              .arg(Playback::generation()).arg(undo ? undo->getCurIdx() : -1).arg(undo ? undo->state() : -1)
              .arg(quintptr(SoundLib::dynamicsCalibration().get())).arg(int(SoundLib::output()))
-             + "|" + score->metaTag(Playback::metaTag) + "|" + score->metaTag(PartPlaybackModes::metaTag)
+             + "|" + Playback::scoreOverrides(score) + "|" + score->metaTag(PartPlaybackModes::metaTag)
              + QString("|%1|%2").arg(score->parts().isEmpty() ? 0 : quintptr(score->parts().first())).arg(score->nstaves());
       bool gains = false;
       for (const auto& pd : *delays) {

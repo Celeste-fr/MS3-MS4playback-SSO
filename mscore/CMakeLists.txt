@@ -211,7 +211,7 @@ add_library(mscoreapp STATIC
       bendcanvas.h breaksdialog.h
       chordview.h click.h clickableLabel.h continuouspanel.h barruler.h automationlanes.h notelanes.h debuglog.h downloadUtils.h
       drumroll.h drumtools.h drumview.h easeinoutcanvas.h editdrumset.h
-      editinstrument.h editpitch.h editraster.h editstaff.h
+      editinstrument.h editpitch.h editraster.h editstaff.h playersspinbox.h
       editstafftype.h editstringdata.h editstyle.h enableplayforwidget.h
       exampleview.h excerptsdialog.h exportdialog.h
       file.h fotomode.h fretcanvas.h greendotbutton.h

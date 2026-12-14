@@ -454,11 +454,11 @@ def scriptAttributes(patch):
 # Violas C3 131 -> 100, Celli C2 65.4 -> 50; the Basses 25, a compromise (C1 32.7 of the extension -0.5 dB, E1 41.2
 # -0.08 dB; 25-40 Hz of the bursts stays). Measured on the run-bends A/B clips: docs/PLAYBACK_SETTINGS.md › Low cut
 LOW_CUT = {'Violins 1': 150, 'Violins 2': 150, 'Violas': 100, 'Celli': 50, 'Basses': 25}
-# [levels] stringSections (2026-11-16, the owner: "Yes, per-score setting (Recommended)", a score says full / chamber
-# strings): the five string sections' main patches say which section they are and how many players SSO recorded
+# Players per part (partplayers.h; 2026-12-14, the owner: set on the staff, Staff/Part Properties › Players; it replaced
+# 2026-11-16's per-score Full / Chamber): the five string sections' main patches say which section they are and how many players SSO recorded
 # (<Instrument strings players>; the extras take them): 16 / 14 / 12 / 10 / 8, Spitfire's product page (the section sizes
-# section_balance_cl.py and SECTION_FADERS already use). contextlevel.h › String section size plays a chamber section
-# 10 log10(n_chamber / players) dB softer
+# section_balance_cl.py and SECTION_FADERS already use). contextlevel.h › Players per part plays a part with n
+# players 10 log10(n / players) dB
 STRING_SECTIONS = {'Violins 1': ('violins1', 16), 'Violins 2': ('violins2', 14), 'Violas': ('violas', 12),
                    'Celli': ('celli', 10), 'Basses': ('basses', 8)}
 def stringSectionAttributes(patch):

@@ -21,6 +21,12 @@
 
 #include "editpitch.h"
 #include "editstaff.h"
+#include "soundlibraryhost.h"
+#include "libmscore/partplayback.h"
+#include "libmscore/partplayers.h"
+#include "libmscore/select.h"
+
+#include <algorithm>
 #include "editstafftype.h"
 #include "editstringdata.h"
 #include "icons.h"
@@ -137,6 +143,7 @@ void EditStaff::setStaff(Staff* s, const Fraction& tick)
       hideSystemBarLine->setChecked(staff->hideSystemBarLine());
       mergeMatchingRests->setChecked(staff->mergeMatchingRests());
       mag->setValue(stt->userMag() * 100.0);
+      updatePlayers();
       updateStaffType();
       updateInstrument();
       updateNextPreviousButtons();
@@ -427,9 +434,82 @@ void EditStaff::apply()
             score->undo(new ChangeStaffType(orgStaff, *staff->staffType(Fraction(0,1))));
             }
 
+      // Players (libmscore/partplayers.h): only when changed here, so that OK leaves different numbers of several parts alone
+      if (playersFrame->isVisible() && !_playersParts.empty() && players->value() != _playersShown) {
+            PartPlayers::undoSet(score->masterScore(), _playersParts, players->value());
+            _playersShown = players->value();
+            SoundLibraryHost::routesMayChange();      // (played again with the new levels)
+            }
+
       score->update();
       score->masterScore()->updateChannel();
       staff->score()->masterScore()->rebuildAndUpdateExpressive(MuseScore::synthesizer("Fluid"));
+      }
+
+//---------------------------------------------------------
+//   updatePlayers
+//    Players (libmscore/partplayers.h): shown for a part on a sound library's string section. With several parts
+//    selected (a range over their staves, or elements of theirs) and this staff's part among them, a change applies to
+//    every selected part on a string section, as the Inspector applies a change to every selected element; the dialog
+//    names them. The value shown is this staff's part's
+//---------------------------------------------------------
+
+void EditStaff::updatePlayers()
+      {
+      _playersParts.clear();
+      const Part* own = PartPlaybackModes::masterPart(orgStaff->part());
+      const int library = PartPlayers::libraryPlayers(own);
+      playersFrame->setVisible(library > 0);
+      playersInfo->setVisible(false);
+      if (library <= 0)
+            return;
+      // the selected parts on a string section
+      std::vector<const Part*> selected;
+      const Score* score = orgStaff->score();
+      const Selection& sel = score->selection();
+      auto add = [&selected](const Part* p) {
+            const Part* m = PartPlaybackModes::masterPart(p);
+            if (m && std::find(selected.begin(), selected.end(), m) == selected.end() && PartPlayers::libraryPlayers(m) > 0)
+                  selected.push_back(m);
+            };
+      if (sel.isRange()) {
+            for (int i = sel.staffStart(); i < sel.staffEnd(); ++i)
+                  if (const Staff* st = score->staff(i))
+                        add(st->part());
+            }
+      else if (sel.isList()) {
+            for (const Element* e : sel.elements())
+                  if (e->staff())
+                        add(e->staff()->part());
+            }
+      if (selected.size() > 1 && std::find(selected.begin(), selected.end(), own) != selected.end()) {
+            // (in score order)
+            const QList<Part*>& order = own->score()->masterScore()->parts();
+            std::sort(selected.begin(), selected.end(), [&order](const Part* a, const Part* b) { return order.indexOf(const_cast<Part*>(a)) < order.indexOf(const_cast<Part*>(b)); });
+            _playersParts = selected;
+            }
+      else
+            _playersParts = { own };
+
+      players->setLibraryPlayers(library);
+      players->setRange(0, PartPlayers::MAX_PLAYERS);
+      players->setSpecialValueText(tr("%1 (sound library)").arg(library));
+      _playersShown = PartPlayers::of(own);
+      players->setValue(_playersShown);
+      // (rich text: the tooltip wraps)
+      players->setToolTip(QString("<p>%1</p>").arg(tr("Plays the section as if this many players played: 3 dB per doubling (an assumption "
+                             "from physics, about ±1.5 dB; no measured data). The lowest value plays the section as the sound library recorded it.").toHtmlEscaped()));
+      if (_playersParts.size() > 1) {
+            QStringList names;
+            for (const Part* p : _playersParts)
+                  names << p->partName();
+            playersInfo->setText(tr("Applies to the %1 selected string sections: %2").arg(_playersParts.size()).arg(names.join(", ")));
+            playersInfo->setVisible(true);
+            }
+      else {
+            playersInfo->clear();
+            playersInfo->setVisible(false);
+            }
       }
 
 //---------------------------------------------------------

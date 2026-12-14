@@ -611,7 +611,7 @@ void TestPlaybackAudit::transitionArrival()
       QVERIFY(!QDir(dir.path()).entryList({ "* museScore.txt" }).isEmpty());
       // [slurs] transitionsEarly (2026-10-14): each transition sent its arrival (120 ms) early arrives on its beat: no
       // ARRIVAL, none capped (500 ms apart), none DROPPED, none CAPPED by the onset
-      score->setMetaTag(Playback::metaTag, "slurs/transitionsEarly=1");
+      Playback::setScoreOverrides(score, "slurs/transitionsEarly=1");
       EventMap early;
       std::vector<MidiRenderer::LibTrace> earlyTrace;
       PlaybackAudit::render(score, &early, &earlyTrace);
@@ -627,7 +627,7 @@ void TestPlaybackAudit::transitionArrival()
       QVERIFY2(earlyText.contains("[slurs] transitionsEarly 1: 5 transitions started early"), qPrintable(earlyText));
       QVERIFY(e.transitionsFallback.empty());
       // mode 2 (heard on the beat) on a patch without a measured glide (no bendGlide): mode 1's arrival, the patch listed
-      score->setMetaTag(Playback::metaTag, "slurs/transitionsEarly=2");
+      Playback::setScoreOverrides(score, "slurs/transitionsEarly=2");
       EventMap two;
       std::vector<MidiRenderer::LibTrace> twoTrace;
       PlaybackAudit::render(score, &two, &twoTrace);
@@ -637,7 +637,7 @@ void TestPlaybackAudit::transitionArrival()
             QVERIFY2(std::fabs(shift - 120) < 1.5, qPrintable(QString::number(shift)));
       QVERIFY(r2.transitionsFallback.count("Violin - Performance"));
       QVERIFY2(r2.text().contains("fell back to the arrival): Violin - Performance"), qPrintable(r2.text()));
-      score->setMetaTag(Playback::metaTag, "");
+      Playback::setScoreOverrides(score, "");
       delete score;
       }
 
@@ -742,7 +742,7 @@ void TestPlaybackAudit::auditScore()
       QVERIFY(score);
       score->rebuildMidiMapping();
       if (settings.contains('='))
-            score->setMetaTag(Playback::metaTag, settings);
+            Playback::setScoreOverrides(score, settings);
       else {
             bool found = false;
             std::map<QString, QString> values;

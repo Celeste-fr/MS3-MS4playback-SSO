@@ -225,7 +225,7 @@ void TestMarcatoLevel::defaultUnchanged()
       // and the level settings that came later (section balance, real range, mic compensation, context, even levels) off: this is
       // the score without levels, as it was rendered then
       // (shorts/staccatoLength, 1 by default since 2026-10-24, pinned off: the reference is the staccatos at MS4.7.5's length)
-      s->setMetaTag(Playback::metaTag, "heldNotes/byPitch=1;shorts/staccatoLength=0;" + noLevelSettings());
+      Playback::setScoreOverrides(s, "heldNotes/byPitch=1;shorts/staccatoLength=0;" + noLevelSettings());
       QStringList all;
       all << "# built-in" << events(s, nullptr) << "# SSO" << events(s, lib);
       const QString text = all.join('\n') + '\n';
@@ -482,15 +482,15 @@ void TestMarcatoLevel::velocityPath()
       cal->setCurve("Trumpet Solo", 52, c);
       SoundLib::setDynamicsCalibration(cal);
       // ([levels] calibrated 1 without the held note's curve, and 0: the marcato at the plain level, the Inspector's on top)
-      s->setMetaTag(Playback::metaTag, "levels/calibrated=1");
+      Playback::setScoreOverrides(s, "levels/calibrated=1");
       QCOMPARE(noteOn(render(s, lib, 0, 1), 72), 56);
       // 2 (the default) likewise: without the held note's curve there is no match and no D
-      s->setMetaTag(Playback::metaTag, QString());
+      Playback::setScoreOverrides(s, QString());
       QCOMPARE(noteOn(render(s, lib, 0, 1), 72), 56);
-      s->setMetaTag(Playback::metaTag, "levels/calibrated=1");
+      Playback::setScoreOverrides(s, "levels/calibrated=1");
       setLevel(marcato(s, 1, 0), 6);
       QCOMPARE(noteOn(render(s, lib, 0, 1), 72), 99);      // -27.1 dB
-      s->setMetaTag(Playback::metaTag, QString());
+      Playback::setScoreOverrides(s, QString());
       delete s;
       }
 
@@ -508,7 +508,7 @@ void TestMarcatoLevel::controllerPath()
       MasterScore* s = score();
       QVERIFY(s);
       QCOMPARE(s->parts().at(0)->instrument()->getId(), QString("strings"));        // (SSO: Strings Ensemble)
-      s->setMetaTag(Playback::metaTag, noLevelSettings());
+      Playback::setScoreOverrides(s, noLevelSettings());
       const std::vector<Ev> before = render(s, lib, 0, 0);
 
       setLevel(marcato(s, 0, 0), -6);                   // G4, beat 1
@@ -662,7 +662,7 @@ void TestMarcatoLevel::calibrated()
       marc.points = { { 32, -30 }, { 80, -20 }, { 127, -10 } };
       cal->setCurve("Trumpet Solo", 52, marc);
       SoundLib::setDynamicsCalibration(cal);
-      s->setMetaTag(Playback::metaTag, "levels/calibrated=1");
+      Playback::setScoreOverrides(s, "levels/calibrated=1");
 
       // -30 dB + 4.39 dB = -25.61 dB: velocity 32 + 4.39 * 4.8 = 53.1
       const int expected = int(std::lround(32 + 40 * std::log10(103.0 / 80) * 4.8));
@@ -691,9 +691,9 @@ void TestMarcatoLevel::calibrated()
       setLevel(marcato(s, 1, 0), 0);
 
       // off (Library default): mf's 80, as before
-      s->setMetaTag(Playback::metaTag, "levels/calibrated=0");
+      Playback::setScoreOverrides(s, "levels/calibrated=0");
       QCOMPARE(noteOn(render(s, lib, 0, 1), 72), 80);
-      s->setMetaTag(Playback::metaTag, "levels/calibrated=1");
+      Playback::setScoreOverrides(s, "levels/calibrated=1");
 
       // the shipped measurements (share/soundlibraries/..dynamics.json, tools/soundlibraries/
       // calibration_from_sound_dynamics.py): Trumpet Solo's Long and Marcato are there
@@ -710,7 +710,7 @@ void TestMarcatoLevel::calibrated()
       // 2 (the default since 2026-10-15, option B: matched + the recorded loud-end difference D): a Marcato not parallel to
       // the Long: -40 / -25 / -10 at 32 / 80 / 127, D = -10 - (-20) = +10; mf: the Long's -30 + 10 + 4.39 = -15.61 dB,
       // between 80 and 127 on the Marcato: 80 + 9.39 * 47 / 15 = 109.4 (1: -25.61 at 78; A, its own curve from 80: 94)
-      s->setMetaTag(Playback::metaTag, QString());
+      Playback::setScoreOverrides(s, QString());
       held.perceived.clear();
       marc.perceived.clear();
       marc.points = { { 32, -40 }, { 80, -25 }, { 127, -10 } };
@@ -725,11 +725,11 @@ void TestMarcatoLevel::calibrated()
       const int b = int(std::lround(80 + (10 + ms4 - 5) * 47 / 15.0));
       QVERIFY(b == 109 || b == 110);
       QCOMPARE(noteOn(render(s, lib, 0, 1), 72), b);
-      s->setMetaTag(Playback::metaTag, "levels/calibrated=2");
+      Playback::setScoreOverrides(s, "levels/calibrated=2");
       QCOMPARE(noteOn(render(s, lib, 0, 1), 72), b);
-      s->setMetaTag(Playback::metaTag, "levels/calibrated=1");
+      Playback::setScoreOverrides(s, "levels/calibrated=1");
       QCOMPARE(noteOn(render(s, lib, 0, 1), 72), int(std::lround(32 + (ms4 + 10) * 48 / 15.0)));
-      s->setMetaTag(Playback::metaTag, QString());
+      Playback::setScoreOverrides(s, QString());
       // a held note 20 dB softer everywhere changes nothing: D takes it back (1 would follow it)
       SoundLib::DynamicsCurve soft = held;
       soft.points = { { 32, -60 }, { 80, -50 }, { 127, -40 } };
@@ -756,7 +756,7 @@ void TestMarcatoLevel::calibrated()
       marc.points = { { 64, -70 }, { 127, -67 } };
       cal->setCurve("Trumpet Solo", 1, held);
       cal->setCurve("Trumpet Solo", 52, marc);
-      s->setMetaTag(Playback::metaTag, QString(noLevelSettings()).replace("levels/calibrated=0", "levels/calibrated=2"));
+      Playback::setScoreOverrides(s, QString(noLevelSettings()).replace("levels/calibrated=0", "levels/calibrated=2"));
       {
       size_t at = 0;
       const std::vector<Ev> ev = render(s, lib, 0, 1);
@@ -765,21 +765,21 @@ void TestMarcatoLevel::calibrated()
       QVERIFY2(std::abs(controllerBefore(ev, at, 11) - expect) <= 1, qPrintable(QString("%1, %2").arg(controllerBefore(ev, at, 11)).arg(expect)));
       }
       // its own curve unmeasured: as 0, the marcato at the plain 80 (the library's marcato is its accent)
-      s->setMetaTag(Playback::metaTag, "levels/calibrated=2");
+      Playback::setScoreOverrides(s, "levels/calibrated=2");
       auto heldOnly = std::make_shared<SoundLib::DynamicsCalibration>();
       heldOnly->setCurve("Trumpet Solo", 1, held);
       SoundLib::setDynamicsCalibration(heldOnly);
       QCOMPARE(noteOn(render(s, lib, 0, 1), 72), 80);
-      s->setMetaTag(Playback::metaTag, "levels/calibrated=0");
+      Playback::setScoreOverrides(s, "levels/calibrated=0");
       QCOMPARE(noteOn(render(s, lib, 0, 1), 72), 80);
       // the shipped measurements: the match plus Trumpet Solo Marcato's D, by ear where measured
-      s->setMetaTag(Playback::metaTag, "levels/calibrated=2");
+      Playback::setScoreOverrides(s, "levels/calibrated=2");
       SoundLib::setDynamicsCalibration(std::make_shared<SoundLib::DynamicsCalibration>(shipped));
       const double d = SoundLib::loudEndDb(shipped, "Trumpet Solo", 52, "Trumpet Solo", 1, 72);
       QVERIFY(!std::isnan(d));
       QCOMPARE(noteOn(render(s, lib, 0, 1), 72),
                qBound(1, SoundLib::calibratedVelocity(shipped, "Trumpet Solo", 52, "Trumpet Solo", 1, 80, d + ms4, 72), 127));
-      s->setMetaTag(Playback::metaTag, QString());
+      Playback::setScoreOverrides(s, QString());
       delete s;
       }
 

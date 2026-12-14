@@ -125,7 +125,7 @@ static std::map<const Part*, std::map<QString, double>> leadingLevels(const Mast
       const QString key = QString("%1|%2|%3|%4|%5|%6|").arg(quintptr(library.get())).arg(SoundLib::routesGeneration())
                           .arg(Playback::generation()).arg(undo ? undo->getCurIdx() : -1).arg(undo ? undo->state() : -1)
                           .arg(int(SoundLib::output()))
-                          + lanes + "|" + score->metaTag(Playback::metaTag) + "|" + score->metaTag(PartPlaybackModes::metaTag)
+                          + lanes + "|" + Playback::scoreOverrides(score) + "|" + score->metaTag(PartPlaybackModes::metaTag)
                           + QString("|%1|%2").arg(score->parts().isEmpty() ? 0 : quintptr(score->parts().first())).arg(score->nstaves());
       {
             QMutexLocker lock(&leadingMutex);

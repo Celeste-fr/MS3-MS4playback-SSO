@@ -24,9 +24,12 @@
 #include "libmscore/instrument.h"
 #include "libmscore/stafftype.h"
 
+#include <vector>
+
 namespace Ms {
 
 class Staff;
+class Part;
 class InstrumentTemplate;
 
 //---------------------------------------------------------
@@ -42,6 +45,10 @@ class EditStaff : public QDialog, private Ui::EditStaffBase {
       Instrument  instrument;
       int         _minPitchA, _maxPitchA, _minPitchP, _maxPitchP;
       Fraction    _tickStart, _tickEnd;
+      // Players (libmscore/partplayers.h): the parts a change applies to (this staff's part, or every selected part on a
+      // string section when it is one of them), and the value shown when the dialog opened
+      std::vector<const Part*> _playersParts;
+      int _playersShown { 0 };
 
       virtual void hideEvent(QHideEvent*);
       void apply();
@@ -50,6 +57,7 @@ class EditStaff : public QDialog, private Ui::EditStaffBase {
       void updateStaffType();
       void updateInstrument();
       void updateNextPreviousButtons();
+      void updatePlayers();
 
    protected:
       QString midiCodeToStr(int midiCode);

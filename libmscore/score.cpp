@@ -72,6 +72,7 @@
 #include "utils.h"
 #include "volta.h"
 #include "xml.h"
+#include "playbacksettings.h"
 
 #ifdef OMR
 #include "omr/omr.h"
@@ -5332,6 +5333,7 @@ MasterScore::MasterScore(const MStyle& s)
 
 MasterScore::~MasterScore()
       {
+      Playback::forgetScore(this);        // (its in-memory playback overrides, playbacksettings.h)
       delete _revisions;
       delete _repeatList;
       delete _repeatList2;

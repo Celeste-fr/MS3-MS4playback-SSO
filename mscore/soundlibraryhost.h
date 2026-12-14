@@ -496,7 +496,6 @@ class SoundLibraryOptions : public QDialog {
       QLabel* _liveClipsStatus { nullptr };
 
       void load();
-      void setMetaTag(const char* tag, const QString& value);
 
    public:
       SoundLibraryOptions(MasterScore* score, QWidget* parent = nullptr);

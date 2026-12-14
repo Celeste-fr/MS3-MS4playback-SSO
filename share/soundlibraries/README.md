@@ -391,10 +391,10 @@ switch value of each articulation. For example:
     (`tools/soundlibraries/section_balance_cl.py` -> `sso_cl_section_balance.json` -> `gen_spitfire_sso.py`).
   - `strings` and `players` on an `Instrument` (the main patch; its `with` patches take them): which of the five
     string sections the patch plays (`violins1`, `violins2`, `violas`, `celli`, `basses`) and how many players its
-    recording has. With playback setting `[levels] stringSections` 1 (Chamber, set per score: the composer's choice)
-    every patch of the section plays 10 log10(chamber players / `players`) dB softer by its gain stage
-    (`libmscore/contextlevel.h` › String section size; the chamber counts 3 / 3 / 4 / 3 / 2 are one real ensemble's,
-    an assumption). SSO: 16 / 14 / 12 / 10 / 8 (Spitfire's product page, `gen_spitfire_sso.py` STRING_SECTIONS); Vial
+    recording has. A part with its own number of players n (Staff/Part Properties › Players: the composer's choice,
+    metaTag `partPlayers`) plays every patch of the section 10 log10(n / `players`) dB by its gain stage
+    (`libmscore/partplayers.h`, `contextlevel.h` › Players per part; the power sum an assumption); the Players field
+    shows only for a part whose patch has both. SSO: 16 / 14 / 12 / 10 / 8 (Spitfire's product page, `gen_spitfire_sso.py` STRING_SECTIONS); Vial
     Instrumental's SSO imitations take SSO's (`gen_vial.py`).
   - `leadingLevel` on an `Instrument` (dB, 0-24): how much louder a note of the patch plays while its part's Leading lane
     is On, with `[levels] leading` 1 (libmscore/leadinglane.h); without it the setting `[levels] leadingDb`. No shipped

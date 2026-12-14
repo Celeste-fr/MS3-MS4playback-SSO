@@ -1231,7 +1231,7 @@ std::shared_ptr<Library> Library::load(const QString& path, QString* error)
                   li.sectionLevelDb = a.value("sectionLevel").toDouble();
                   li.hasSectionLevel2 = a.hasAttribute("sectionLevel2");
                   li.sectionLevel2Db = a.value("sectionLevel2").toDouble();
-                  // strings="violins1|violins2|violas|celli|basses" players="N" ([levels] stringSections)
+                  // strings="violins1|violins2|violas|celli|basses" players="N" (partplayers.h)
                   if (a.hasAttribute("strings")) {
                         static const QStringList sections { "violins1", "violins2", "violas", "celli", "basses" };
                         li.stringSection = sections.indexOf(a.value("strings").toString()) + 1;

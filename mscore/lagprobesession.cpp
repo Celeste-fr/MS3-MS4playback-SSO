@@ -760,10 +760,10 @@ class Probe : public QObject {
             MasterScore* ms = s->masterScore();
             std::map<QString, double> v = Playback::scoreValues(ms);
             if (on)
-                  ms->setMetaTag(Playback::metaTag, _origScoreSettings);
+                  Playback::setScoreOverrides(ms, _origScoreSettings);
             else {
                   v["levels/evenLevels"] = 0;
-                  ms->setMetaTag(Playback::metaTag, Playback::writeScoreValues(v));
+                  Playback::setScoreOverrides(ms, Playback::writeScoreValues(v));
                   }
             ms->setPlaylistDirty();
             emit ms->playlistChanged();
@@ -884,7 +884,7 @@ class Probe : public QObject {
             _drain.start();
             Score* s = cs();
             if (s)
-                  _origScoreSettings = s->masterScore()->metaTag(Playback::metaTag);
+                  _origScoreSettings = Playback::scoreOverrides(s->masterScore());
             _origLibrary = preferences.getString(PREF_IO_SOUNDLIBRARY);
             _origLibraryLast = preferences.getString(PREF_IO_SOUNDLIBRARY_LAST);
             _inspectorWasVisible = mscore->inspector() && mscore->inspector()->isVisible();
@@ -1050,7 +1050,7 @@ class Probe : public QObject {
             {
             EvenAutoMeasurer::instance()->setProbePaused(false);
             if (Score* s = cs())
-                  s->masterScore()->setMetaTag(Playback::metaTag, _origScoreSettings);
+                  Playback::setScoreOverrides(s->masterScore(), _origScoreSettings);
             preferences.setPreference(PREF_IO_SOUNDLIBRARY, _origLibrary);
             preferences.setPreference(PREF_IO_SOUNDLIBRARY_LAST, _origLibraryLast);
             QJsonObject o;

@@ -600,9 +600,9 @@ void TestPhraseMark::defaultsUnchanged()
       const QStringList swelled = all();
       QVERIFY(swelled != plain);
       // the removed settings: ignored
-      score->setMetaTag(Playback::metaTag, "phrasing/shapeAmount=0;phrasing/endingBroad=50;phrasing/endingLength=4");
+      Playback::setScoreOverrides(score, "phrasing/shapeAmount=0;phrasing/endingBroad=50;phrasing/endingLength=4");
       QCOMPARE(all(), swelled);
-      score->setMetaTag(Playback::metaTag, QString());
+      Playback::setScoreOverrides(score, QString());
       setSwell(o, 0.0);
       QCOMPARE(all(), plain);
       delete score;
@@ -741,7 +741,7 @@ void TestPhraseMark::swellLibrary()
       const QString off = "levels/sectionBalance=0;levels/micCompensation=0;levels/context=0;levels/evenLevels=0;levels/calibrated=0;"
                           "levels/attackLevels=0;slurs/plainPerformance=0;heldNotes/early=0;slurs/smoothStart=0;";
       for (const QString& range : { QString("levels/realRange=0"), QString("levels/realRange=2") }) {
-            score->setMetaTag(Playback::metaTag, off + range);
+            Playback::setScoreOverrides(score, off + range);
             setSwell(o, 0.0);
             const std::vector<std::pair<int, int>> before = curve(render(score, lib), 1);
             QVERIFY2(!before.empty(), qPrintable(range));
@@ -766,7 +766,7 @@ void TestPhraseMark::swellLibrary()
             setSwell(o, 0.0);
             QCOMPARE(curve(render(score, lib), 1), before);
             }
-      score->setMetaTag(Playback::metaTag, QString());
+      Playback::setScoreOverrides(score, QString());
       delete score;
       }
 

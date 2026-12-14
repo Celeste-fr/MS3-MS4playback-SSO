@@ -52,6 +52,7 @@
 #include "libmscore/playbackaudit.h"
 #include "libmscore/notepreview.h"
 #include "libmscore/partplayback.h"
+#include "libmscore/partplayers.h"
 #include "libmscore/tuning.h"
 #include "libmscore/trackdelays.h"
 #include "libmscore/evenlevels.h"
@@ -199,7 +200,8 @@ class TestSoundLibrary : public QObject, public MTest
       void plainAccents();
       void staccatoLength();
       void levelSectionBalance();
-      void levelStringSections();
+      void levelPartPlayers();
+      void scoreSettingsIgnored();
       void levelTechniqueBalance();
       void levelMicCompensation();
       void gainStage();
@@ -2075,8 +2077,6 @@ void TestSoundLibrary::playbackPresets()
       QCOMPARE(Playback::detectPreset({ { "slurs/plainAuto", 3 } }), QString("recommended"));
       QCOMPARE(Playback::detectPreset({ { "slurs/plainAuto", 1 } }), QString());
       QCOMPARE(Playback::detectPreset({ { "slurs/plainAuto", 0 } }), QString());
-      // stringSections: in neither preset, so either value leaves the preset as it is
-      QCOMPARE(Playback::detectPreset({ { "levels/stringSections", 1 } }), QString("recommended"));
       // staccatoLength likewise (1 by default since 2026-10-24, Recommended's)
       QCOMPARE(Playback::detectPreset({ { "shorts/staccatoLength", 1 } }), QString("recommended"));
       QCOMPARE(Playback::detectPreset({ { "levels/attackLevels", 1 } }), QString());
@@ -2165,7 +2165,7 @@ void TestSoundLibrary::playbackSettingsLayers()
       MasterScore* score = readScore(DIR + "legato-early.musicxml");
       QVERIFY(score);
       score->rebuildMidiMapping();
-      QVERIFY(score->metaTag(Playback::metaTag).isEmpty());
+      QVERIFY(Playback::scoreOverrides(score).isEmpty());
       struct N { int on; int off; int pitch; };
       auto render = [score]() {
             score->setPlaylistDirty();
@@ -2205,16 +2205,16 @@ void TestSoundLibrary::playbackSettingsLayers()
       QVERIFY2(qAbs(n[4].on - (4 * Q - 29)) <= 1, qPrintable(QString::number(n[4].on)));
       score->setMetaTag(SoundLib::onsetEarlyMetaTag, "");
       // byPitch 1 (the score's): G5's own onset, 100 ms (48 ticks), not the patch's median 120
-      score->setMetaTag(Playback::metaTag, "heldNotes/byPitch=1");
+      Playback::setScoreOverrides(score, "heldNotes/byPitch=1");
       n = render();
       QVERIFY2(qAbs(n[4].on - (4 * Q - 48)) <= 1, qPrintable(QString::number(n[4].on)));
       QCOMPARE(n[1].on, Q);
-      score->setMetaTag(Playback::metaTag, "");
+      Playback::setScoreOverrides(score, "");
       // settings removed 2026-10-07, in the score (the older soundLibraryLegatoEarly too) or the ini: ignored
       const std::vector<N> plain = render();
       Playback::setIniValuesForTest({ { "heldNotes/early", "100" }, { "legato/overlapTicks", "60" }, { "legato/early", "100" },
                                       { "legato/fastTechnique", "1" }, { "legato/velocity", "90" } });
-      score->setMetaTag(Playback::metaTag, "legato/overlapTicks=90;legato/phraseGapMs=80;pedal/upAfterMs=40");
+      Playback::setScoreOverrides(score, "legato/overlapTicks=90;legato/phraseGapMs=80;pedal/upAfterMs=40");
       score->setMetaTag("soundLibraryLegatoEarly", "50");
       n = render();
       QCOMPARE(n.size(), plain.size());
@@ -2222,7 +2222,7 @@ void TestSoundLibrary::playbackSettingsLayers()
             QCOMPARE(n[i].on, plain[i].on);
             QCOMPARE(n[i].off, plain[i].off);
             }
-      score->setMetaTag(Playback::metaTag, "");
+      Playback::setScoreOverrides(score, "");
       score->setMetaTag("soundLibraryLegatoEarly", "");
       // shorts: a staccato's meant length by layer
       std::vector<Ms4::ArtRef> stacc { { Ms4::Art::Staccato, false } };
@@ -2230,15 +2230,15 @@ void TestSoundLibrary::playbackSettingsLayers()
       QCOMPARE(SoundLib::want(stacc, SoundLib::TextState(), 1.0, 0, score).soundSeconds, 0.5);
       Playback::setIniValuesForTest({ { "shorts/staccato", "80" } });
       QCOMPARE(SoundLib::want(stacc, SoundLib::TextState(), 1.0, 0, score).soundSeconds, 0.8);
-      score->setMetaTag(Playback::metaTag, "shorts/staccato=30");
+      Playback::setScoreOverrides(score, "shorts/staccato=30");
       QCOMPARE(SoundLib::want(stacc, SoundLib::TextState(), 1.0, 0, score).soundSeconds, 0.3);
       Playback::setIniValuesForTest({ { "shorts/byMeantLength", "0" } });
-      score->setMetaTag(Playback::metaTag, "");
+      Playback::setScoreOverrides(score, "");
       QVERIFY(!SoundLib::want(stacc, SoundLib::TextState(), 1.0, 0, score).byMeantLength);
       // global settings ignore the score layer
-      score->setMetaTag(Playback::metaTag, "hosting/maxVoices=64");
+      Playback::setScoreOverrides(score, "hosting/maxVoices=64");
       QCOMPARE(Playback::value("hosting/maxVoices", score), 512.0);
-      score->setMetaTag(Playback::metaTag, "");
+      Playback::setScoreOverrides(score, "");
       Playback::setIniValuesForTest({});
       delete score;
       }
@@ -2471,18 +2471,18 @@ void TestSoundLibrary::transitionsEarly()
             }
       Playback::setIniValuesForTest({ { "levels/calibrated", "0" }, { "slurs/transitionsEarly", "1" } });
       // the score's 0 over the ini's 1
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "slurs/transitionsEarly", 0 } }));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/transitionsEarly", 0 } }));
       QCOMPARE(Playback::source("slurs/transitionsEarly", score), Playback::Source::SCORE);
       render();
       QCOMPARE(notes[1].on, 12000);
       QCOMPARE(notes[2].on, 12480);
-      score->setMetaTag(Playback::metaTag, "");
+      Playback::setScoreOverrides(score, "");
       // the removed legato/early (an old playback.ini or score) doesn't turn it on
       Playback::setIniValuesForTest({ { "levels/calibrated", "0" }, { "slurs/transitionsEarly", "0" }, { "legato/early", "100" } });
-      score->setMetaTag(Playback::metaTag, "legato/early=100");
+      Playback::setScoreOverrides(score, "legato/early=100");
       render();
       QCOMPARE(notes[1].on, 12000);
-      score->setMetaTag(Playback::metaTag, "");
+      Playback::setScoreOverrides(score, "");
 
       // capped: a later arrival (570.7 ms after a 500 ms note) would start D5+ before C5
       lib = loadMap(map.arg(700));
@@ -2653,9 +2653,9 @@ void TestSoundLibrary::speedFromWritten()
       Playback::setIniValuesForTest({ { "levels/calibrated", "0" }, { "slurs/plainPerformance", "1" }, { "slurs/fixedTransitions", "1" } });
       QCOMPARE(SoundLib::playbackScriptValues(*perf, score), (std::map<QString, QByteArray> { { "@randomSources", "0" } }));
       QVERIFY(SoundLib::playbackScriptValues(*main, score).empty());
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "slurs/fixedTransitions", 0 } }));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/fixedTransitions", 0 } }));
       QVERIFY(SoundLib::playbackScriptValues(*perf, score).empty());
-      score->setMetaTag(Playback::metaTag, QString());
+      Playback::setScoreOverrides(score, QString());
       Playback::setIniValuesForTest({ { "levels/calibrated", "0" }, { "slurs/plainPerformance", "1" }, { "slurs/speedFromWritten", "1" },
                                       { "slurs/fixedTransitions", "1" } });
       QCOMPARE(SoundLib::playbackScriptValues(*perf, score),
@@ -2683,14 +2683,14 @@ void TestSoundLibrary::speedFromWritten()
       QCOMPARE(speeds(early), 2);
 
       // the score's 0 over the ini's 1: none; its 1 saved and read back
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "slurs/speedFromWritten", 0 } }));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/speedFromWritten", 0 } }));
       QCOMPARE(Playback::source("slurs/speedFromWritten", score), Playback::Source::SCORE);
       QVERIFY(!SoundLib::speedFromWritten(perf, score));
       QVERIFY(SoundLib::playbackScriptValues(*perf, score).empty());
       QCOMPARE(speeds(render()), 0);
       Playback::setIniValuesForTest({ { "levels/calibrated", "0" }, { "slurs/plainPerformance", "1" } });
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "slurs/speedFromWritten", 1 } }));
-      QCOMPARE(score->metaTag(Playback::metaTag), QString("slurs/speedFromWritten=1"));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/speedFromWritten", 1 } }));
+      QCOMPARE(Playback::scoreOverrides(score), QString("slurs/speedFromWritten=1"));
       QVERIFY(saveScore(score, "speed-from-written-saved.mscx"));
       delete score;
       score = readCreatedScore("speed-from-written-saved.mscx");
@@ -2951,12 +2951,12 @@ void TestSoundLibrary::plainPerformance()
       }
 
       // the score's 0 over the ini's 1; the score's 1 saved and read back
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "slurs/plainPerformance", 0 } }));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/plainPerformance", 0 } }));
       QCOMPARE(Playback::source("slurs/plainPerformance", score), Playback::Source::SCORE);
       QCOMPARE(at(render(), 0, 72).patch, QString("Violin"));
       Playback::setIniValuesForTest({ { "levels/calibrated", "0" } });
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "slurs/plainPerformance", 1 } }));
-      QCOMPARE(score->metaTag(Playback::metaTag), QString("slurs/plainPerformance=1"));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/plainPerformance", 1 } }));
+      QCOMPARE(Playback::scoreOverrides(score), QString("slurs/plainPerformance=1"));
       QVERIFY(saveScore(score, "plain-performance-saved.mscx"));
       delete score;
       score = readCreatedScore("plain-performance-saved.mscx");
@@ -3344,13 +3344,13 @@ void TestSoundLibrary::plainTiming()
       QCOMPARE(at(render(), 0, 72).patch, QString("Violin"));
 
       // layers: the score's 0 over the ini's 1 (the shift back), the score's 1 over the ini's 0, saved and read back
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "slurs/plainTiming", 0 } }));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/plainTiming", 0 } }));
       Playback::setIniValuesForTest({ { "levels/calibrated", "0" }, { "slurs/plainPerformance", "1" }, { "slurs/plainTiming", "1" } });
       QCOMPARE(Playback::source("slurs/plainTiming", score), Playback::Source::SCORE);
       QCOMPARE(render().delayLead, 80.0);
       Playback::setIniValuesForTest({ { "levels/calibrated", "0" }, { "slurs/plainPerformance", "1" } });
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "slurs/plainTiming", 1 } }));
-      QCOMPARE(score->metaTag(Playback::metaTag), QString("slurs/plainTiming=1"));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/plainTiming", 1 } }));
+      QCOMPARE(Playback::scoreOverrides(score), QString("slurs/plainTiming=1"));
       QVERIFY(saveScore(score, "plain-timing-saved.mscx"));
       delete score;
       score = readCreatedScore("plain-timing-saved.mscx");
@@ -3362,7 +3362,7 @@ void TestSoundLibrary::plainTiming()
             QCOMPARE(saved.delayLead, 0.0);
             QVERIFY(withinMs(at(saved, 2400, 81).on, ms(2400) - 200));
       }
-      score->setMetaTag(Playback::metaTag, QString());
+      Playback::setScoreOverrides(score, QString());
 
       // modifiers: one the patches have no articulation for (a mute here, SSO's Basses' con sord. / espressivo) plays plain
       // with plainTiming, as the rest of the line; one they have (harmonics) keeps its technique
@@ -3496,10 +3496,10 @@ void TestSoundLibrary::slurPerformance()
       n = render();
       QCOMPARE(at(n, 72).patch, at(n, 79).patch);
       // the score's 1 over the ini's 0
-      score->setMetaTag(Playback::metaTag, "slurs/performance=1");
+      Playback::setScoreOverrides(score, "slurs/performance=1");
       n = render();
       QCOMPARE(at(n, 72).patch, performancePatch);
-      score->setMetaTag(Playback::metaTag, "");
+      Playback::setScoreOverrides(score, "");
       Playback::setIniValuesForTest({ { "levels/calibrated", "0" } });
       // "non performance" at measure 1: both slurs on the main patch; "ord." at measure 2 doesn't end it
       Measure* m1 = score->firstMeasure();
@@ -3820,11 +3820,11 @@ void TestSoundLibrary::staccatoLength()
             }
       // the score's own value turns it on as any setting
       Playback::setIniValuesForTest({ { "heldNotes/early", "0" }, { "levels/calibrated", "0" } });
-      score->setMetaTag(Playback::metaTag, "shorts/staccatoLength=1");
+      Playback::setScoreOverrides(score, "shorts/staccatoLength=1");
       std::vector<Ms4::ArtRef> stacc { { A::Staccato, false } };
       QVERIFY(SoundLib::want(stacc, SoundLib::TextState(), 1.0, 0, score).staccatoLength);
       QCOMPARE(SoundLib::want(stacc, SoundLib::TextState(), 1.0, 0, score).staccatoKind, 1);
-      score->setMetaTag(Playback::metaTag, "");
+      Playback::setScoreOverrides(score, "");
       QVERIFY(!SoundLib::want(stacc, SoundLib::TextState(), 1.0, 0, score).staccatoLength);
       delete score;
       }
@@ -4040,7 +4040,7 @@ void TestSoundLibrary::plainAccents()
       SoundLib::setCurrent(lib);
       // the score's 3 over the ini's 0
       Playback::setIniValuesForTest({ { "levels/calibrated", "0" }, { "slurs/plainPerformance", "1" } });
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "slurs/plainAccents", 3 } }));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/plainAccents", 3 } }));
       QCOMPARE(Playback::source("slurs/plainAccents", score), Playback::Source::SCORE);
       QCOMPARE(Playback::value("slurs/plainAccents", score), 3.0);
       delete score;
@@ -4170,10 +4170,10 @@ void TestSoundLibrary::levelContext()
       QCOMPARE(at(n, 79).cc11, 127);                         // (All techniques: its volume)
       // the score's 1 over the ini's 0
       Playback::setIniValuesForTest({ { "levels/calibrated", "0" }, { "levels/context", "0" } });
-      score->setMetaTag(Playback::metaTag, "levels/context=1");
+      Playback::setScoreOverrides(score, "levels/context=1");
       QCOMPARE(int(ContextLevel::volumes(score).size()), 1);
       QCOMPARE(at(render(), 72).cc11, cc11(g1 - top));
-      score->setMetaTag(Playback::metaTag, "");
+      Playback::setScoreOverrides(score, "");
 
       // [levels] calibrated 2 (option B'): the section's staccatos (Spiccato) play D more than at 1's matched level; the
       // slur gains don't move (since 2026-10-15 they are measured against the held Long, not the staccatos: a shift by
@@ -4243,16 +4243,16 @@ void TestSoundLibrary::levelContext()
       }
 
 //---------------------------------------------------------
-//   levelStringSections
-//    [levels] stringSections (contextlevel.h › String section size; the owner, 2026-11-16): a score's string sections Full
-//    (0, the default: nothing changes) or Chamber (1): every patch of a section with the map's strings / players (the main
-//    patch's; the extras take them) plays 10 log10(chamber / players) dB by its gain stage, on top of the section balance,
-//    with no other level setting too (Library default). Layers: the default 0, the ini's 1, the score's 0 over it, the
-//    score's 1 over the ini's 0; in neither preset. The shipped SSO and Vial maps: the five sections 16 / 14 / 12 / 10 / 8,
-//    nothing else
+//   levelPartPlayers
+//    A part's own players (partplayers.h, contextlevel.h › Players per part; the owner, 2026-12-14: set in Staff/Part
+//    Properties): a part on a string section with the map's strings / players (the main patch's; the extras take them)
+//    and its own number n plays every patch 10 log10(n / players) dB by its gain stage, on top of the section balance,
+//    with no other level setting too (Library default); a part without a number, or not a string section, unchanged.
+//    The metaTag partPlayers: left out while no part has a number, kept through a save and a read, one undo step for
+//    several parts. The shipped SSO and Vial maps: the five sections 16 / 14 / 12 / 10 / 8, nothing else
 //---------------------------------------------------------
 
-void TestSoundLibrary::levelStringSections()
+void TestSoundLibrary::levelPartPlayers()
       {
       auto lib = loadMap(
          "<SoundLibrary name='t'><Switch type='cc' number='32'/><Dynamics cc='1'/>"
@@ -4267,10 +4267,10 @@ void TestSoundLibrary::levelStringSections()
             }
       QVERIFY(!loadMap("<SoundLibrary name='t'><Instrument name='V' ids='violin' strings='violins3'/></SoundLibrary>"));
       QVERIFY(!loadMap("<SoundLibrary name='t'><Instrument name='V' ids='violin' strings='violins1' players='0'/></SoundLibrary>"));
-      const double violinDb = 10 * std::log10(3.0 / 16), violaDb = 10 * std::log10(4.0 / 12);
-      QVERIFY(std::fabs(ContextLevel::stringSectionDb(lib->instruments[0], 1) - violinDb) < 1e-12);
-      QVERIFY(std::fabs(violinDb + 7.27) < 0.005 && std::fabs(violaDb + 4.77) < 0.005);
-      QCOMPARE(ContextLevel::stringSectionDb(lib->instruments[0], 0), 0.0);
+      const double violinDb = 10 * std::log10(8.0 / 16), violaDb = 10 * std::log10(4.0 / 12);
+      QVERIFY(std::fabs(PartPlayers::db(8, lib->instruments[0]) - violinDb) < 1e-12);
+      QVERIFY(std::fabs(violinDb + 3.01) < 0.005 && std::fabs(violaDb + 4.77) < 0.005);
+      QCOMPARE(PartPlayers::db(0, lib->instruments[0]), 0.0);
       SoundLib::setCurrent(lib);
       SoundLib::setOutput(SoundLib::Output::PLUGIN);
       struct Reset { ~Reset() { SoundLib::setCurrent(nullptr); Playback::setIniValuesForTest({}); } } reset;
@@ -4279,6 +4279,8 @@ void TestSoundLibrary::levelStringSections()
       score->rebuildMidiMapping();
       const Part* violin = score->parts()[0];
       const Part* viola = score->parts()[1];
+      QCOMPARE(PartPlayers::libraryPlayers(violin), 16);
+      QCOMPARE(PartPlayers::libraryPlayers(viola), 12);
       // each note's level: its route's CC11 in force plus its patch's gain (TrackDelays::patchGain: the gain stage, trim
       // included)
       auto levels = [&]() {
@@ -4310,50 +4312,74 @@ void TestSoundLibrary::levelStringSections()
       auto shifted = [](const std::map<int, double>& a, const std::map<int, double>& b, int pitch, double db) {
             return a.count(pitch) && b.count(pitch) && std::fabs(b.at(pitch) - a.at(pitch) - db) < 1e-6;
             };
-      // Library default (no level setting): Full nothing, no gain stage; Chamber the sizes alone
+      auto set = [&](const std::vector<const Part*>& parts, int n) {
+            score->startCmd();
+            PartPlayers::undoSet(score, parts, n);
+            score->endCmd();
+            };
+      // Library default (no level setting): no number nothing, no gain stage; numbers the sizes alone
       const std::map<QString, QString> libraryDefault { { "levels/calibrated", "0" }, { "levels/context", "0" }, { "levels/sectionBalance", "0" },
                                                         { "levels/realRange", "0" }, { "levels/micCompensation", "0" }, { "levels/evenLevels", "0" },
                                                         { "slurs/performance", "0" } };
       Playback::setIniValuesForTest(libraryDefault);
-      QCOMPARE(Playback::value("levels/stringSections", score), 0.0);       // (the default: Full)
+      QVERIFY(score->metaTag(PartPlayers::metaTag).isEmpty());
       QVERIFY(ContextLevel::volumes(score).empty());
       const std::map<int, double> full = levels();
-      std::map<QString, QString> chamber = libraryDefault;
-      chamber["levels/stringSections"] = "1";
-      Playback::setIniValuesForTest(chamber);
+      set({ violin }, 8);
+      QCOMPARE(PartPlayers::of(violin), 8);
+      QCOMPARE(PartPlayers::of(viola), 0);
       std::map<const Part*, ContextLevel::Volumes> v = ContextLevel::volumes(score);
       QVERIFY(std::fabs(v[violin].patchDb["Violin"] - violinDb) < 1e-9);
-      QVERIFY(std::fabs(v[viola].patchDb["Viola"] - violaDb) < 1e-9);
-      const std::map<int, double> chamberLevels = levels();
-      QCOMPARE(chamberLevels.size(), full.size());
-      QVERIFY2(shifted(full, chamberLevels, 79, violinDb), qPrintable(QString::number(chamberLevels.at(79) - full.at(79))));
-      QVERIFY2(shifted(full, chamberLevels, 57, violaDb), qPrintable(QString::number(chamberLevels.at(57) - full.at(57))));
+      QVERIFY(std::fabs(v[violin].patchDb["Violin - Performance"] - violinDb) < 1e-9);
+      QCOMPARE(v[viola].patchDb["Viola"], 0.0);
+      std::map<int, double> sized = levels();
+      QCOMPARE(sized.size(), full.size());
+      QVERIFY2(shifted(full, sized, 79, violinDb), qPrintable(QString::number(sized.at(79) - full.at(79))));
+      QVERIFY2(shifted(full, sized, 57, 0.0), qPrintable(QString::number(sized.at(57) - full.at(57))));
+      // several parts at once: one undo step
+      set({ violin, viola }, 4);
+      QCOMPARE(PartPlayers::of(violin), 4);
+      QCOMPARE(PartPlayers::of(viola), 4);
+      score->undoRedo(true, nullptr);
+      QCOMPARE(PartPlayers::of(violin), 8);
+      QCOMPARE(PartPlayers::of(viola), 0);
+      set({ viola }, 4);
+      sized = levels();
+      QVERIFY(shifted(full, sized, 79, violinDb) && shifted(full, sized, 57, violaDb));
       // with the section balance (2): on top of its levels, the same difference
       std::map<QString, QString> balance = libraryDefault;
       balance["levels/sectionBalance"] = "2";
       Playback::setIniValuesForTest(balance);
-      const std::map<int, double> balanced = levels();
-      balance["levels/stringSections"] = "1";
-      Playback::setIniValuesForTest(balance);
       v = ContextLevel::volumes(score);
       QVERIFY(std::fabs(v[violin].patchDb["Violin"] - v[violin].shift - (-1.5 + violinDb)) < 1e-9);
       QVERIFY(std::fabs(v[viola].patchDb["Viola"] - v[viola].shift - (2 + violaDb)) < 1e-9);
-      const std::map<int, double> balancedChamber = levels();
-      QVERIFY(shifted(balanced, balancedChamber, 79, violinDb) && shifted(balanced, balancedChamber, 57, violaDb));
-      // layers: the score's 0 over the ini's 1, the score's 1 over the ini's 0
-      Playback::setIniValuesForTest(chamber);
-      score->setMetaTag(Playback::metaTag, "levels/stringSections=0");
-      QCOMPARE(Playback::value("levels/stringSections", score), 0.0);
-      QVERIFY(shifted(full, levels(), 57, 0.0));
+      const std::map<int, double> balancedSized = levels();
+      set({ violin, viola }, 0);          // (the library's own: the metaTag left out)
+      QVERIFY(score->metaTag(PartPlayers::metaTag).isEmpty());
+      const std::map<int, double> balanced = levels();
+      QVERIFY(shifted(balanced, balancedSized, 79, violinDb) && shifted(balanced, balancedSized, 57, violaDb));
+      // the metaTag through a save and a read (MuseScore 3.6 keeps metaTags: tools/roundtrip)
       Playback::setIniValuesForTest(libraryDefault);
-      score->setMetaTag(Playback::metaTag, "levels/stringSections=1");
-      QCOMPARE(Playback::source("levels/stringSections", score), Playback::Source::SCORE);
-      QVERIFY(shifted(full, levels(), 57, violaDb));
-      score->setMetaTag(Playback::metaTag, "");
-      // (the composer's choice: in neither preset)
-      for (const Playback::Preset& p : Playback::presets())
-            for (const auto& kv : p.values)
-                  QVERIFY2(QString(kv.first) != "levels/stringSections", p.id);
+      set({ violin }, 8);
+      set({ viola }, 4);
+      QCOMPARE(score->metaTag(PartPlayers::metaTag),
+               QString("[{\"name\":\"%1\",\"part\":0,\"players\":8},{\"name\":\"%2\",\"part\":1,\"players\":4}]")
+               .arg(violin->partName(), viola->partName()));
+      QVERIFY(saveScore(score, "part-players.mscx"));
+      MasterScore* again = readCreatedScore("part-players.mscx");
+      QVERIFY(again);
+      again->rebuildMidiMapping();
+      QCOMPARE(again->metaTag(PartPlayers::metaTag), score->metaTag(PartPlayers::metaTag));
+      QCOMPARE(PartPlayers::of(again->parts()[0]), 8);
+      QCOMPARE(PartPlayers::of(again->parts()[1]), 4);
+      v = ContextLevel::volumes(again);
+      QVERIFY(std::fabs(v[again->parts()[0]].patchDb["Violin"] - violinDb) < 1e-9);
+      QVERIFY(std::fabs(v[again->parts()[1]].patchDb["Viola"] - violaDb) < 1e-9);
+      delete again;
+      // a part on no string section: no Players (Staff/Part Properties shows none), nothing played differently
+      SoundLib::setCurrent(nullptr);
+      QCOMPARE(PartPlayers::libraryPlayers(violin), 0);
+      SoundLib::setCurrent(lib);
       delete score;
       // the shipped maps: the five string sections and their extras, SSO's section sizes; nothing else
       const std::map<QString, std::pair<int, int>> sections { { "Violins 1", { 1, 16 } }, { "Violins 2", { 2, 14 } }, { "Violas", { 3, 12 } },
@@ -4372,6 +4398,58 @@ void TestSoundLibrary::levelStringSections()
                   }
             QVERIFY2(found == 5, file);
             }
+      }
+
+//---------------------------------------------------------
+//   scoreSettingsIgnored
+//    The score's metaTag playbackSettings is no longer read (the owner, 2026-12-14: no score-specific playback
+//    adjustments): a value there changes nothing, the ini's and the in-memory overrides (tools, tests) still do;
+//    setIniValue writes one key into playback.ini, keeping the other lines; MS_PLAYBACK_SETTINGS goes over the file
+//---------------------------------------------------------
+
+void TestSoundLibrary::scoreSettingsIgnored()
+      {
+      MasterScore* score = readScore(DIR + "section-balance.musicxml");
+      QVERIFY(score);
+      struct Reset { ~Reset() { Playback::setIniValuesForTest({}); } } reset;
+      Playback::setIniValuesForTest({ { "legato/keepMs", "60" } });
+      score->setMetaTag(Playback::metaTag, "legato/keepMs=10");
+      QCOMPARE(Playback::value("legato/keepMs", score), 60.0);
+      QCOMPARE(Playback::source("legato/keepMs", score), Playback::Source::INI);
+      Playback::setScoreOverrides(score, "legato/keepMs=20");
+      QCOMPARE(Playback::value("legato/keepMs", score), 20.0);
+      QCOMPARE(Playback::scoreOverrides(score), QString("legato/keepMs=20"));
+      delete score;          // (forgets its overrides)
+      // setIniValue: one key changed, the rest of the file kept; reset: the default
+      QTemporaryDir dir;
+      const QString path = dir.path() + "/playback.ini";
+      Playback::setIniPath(path);
+      const QString before = QString::fromUtf8([&]() { QFile f(path); f.open(QIODevice::ReadOnly); return f.readAll(); }());
+      QVERIFY(Playback::setIniValue("legato/keepMs", 45));
+      Playback::reload();
+      QCOMPARE(Playback::value("legato/keepMs"), 45.0);
+      QCOMPARE(Playback::source("legato/keepMs"), Playback::Source::INI);
+      QVERIFY(Playback::setIniValue("legato/keepMs", 0, true));
+      Playback::reload();
+      QCOMPARE(Playback::value("legato/keepMs"), Playback::definition("legato/keepMs")->value);
+      const QString after = QString::fromUtf8([&]() { QFile f(path); f.open(QIODevice::ReadOnly); return f.readAll(); }());
+      QCOMPARE(after, before);
+      // a map default reset: no value (the map's again)
+      QVERIFY(Playback::setIniValue("heldNotes/early", 50));
+      Playback::reload();
+      QCOMPARE(Playback::source("heldNotes/early", nullptr, 100), Playback::Source::INI);
+      QVERIFY(Playback::setIniValue("heldNotes/early", 0, true));
+      Playback::reload();
+      QCOMPARE(Playback::value("heldNotes/early", nullptr, 100), 100.0);
+      // MS_PLAYBACK_SETTINGS over the file
+      qputenv("MS_PLAYBACK_SETTINGS", "legato/keepMs=33;heldNotes/early=0");
+      Playback::reload();
+      QCOMPARE(Playback::value("legato/keepMs"), 33.0);
+      QCOMPARE(Playback::value("heldNotes/early", nullptr, 100), 0.0);
+      qunsetenv("MS_PLAYBACK_SETTINGS");
+      Playback::reload();
+      QCOMPARE(Playback::value("legato/keepMs"), Playback::definition("legato/keepMs")->value);
+      Playback::setIniPath(QString());
       }
 
 //---------------------------------------------------------
@@ -4492,9 +4570,9 @@ void TestSoundLibrary::levelSectionBalance()
       // layers: the ini's 0 off, the score's 1 over it
       Playback::setIniValuesForTest({ { "levels/calibrated", "0" }, { "levels/sectionBalance", "0" } });
       QCOMPARE(levels().at(57), rule.at(57));
-      score->setMetaTag(Playback::metaTag, "levels/sectionBalance=1");
+      Playback::setScoreOverrides(score, "levels/sectionBalance=1");
       QCOMPARE(levels().at(57), balanced.at(57));
-      score->setMetaTag(Playback::metaTag, "");
+      Playback::setScoreOverrides(score, "");
       delete score;
       // sectionLevel2 ([levels] sectionBalance 2): the extras take the main's; 2 plays it, 1 sectionLevel; a patch
       // without sectionLevel2 plays its sectionLevel under 2 (the rule off: the levels alone, S' 0)
@@ -4783,12 +4861,12 @@ void TestSoundLibrary::levelTechniqueBalance()
       // layers: the ini's 1, the score's 2 over it, the score's 0
       with({ { "levels/calibrated", "1" } });
       QCOMPARE(render()[74].velocity, 127);
-      score->setMetaTag(Playback::metaTag, "levels/calibrated=2");
+      Playback::setScoreOverrides(score, "levels/calibrated=2");
       QCOMPARE(render()[74].velocity, pizz);
-      score->setMetaTag(Playback::metaTag, "levels/calibrated=0");
+      Playback::setScoreOverrides(score, "levels/calibrated=0");
       QCOMPARE(render()[74].velocity, f);
       QCOMPARE(render()[77].velocity, f);
-      score->setMetaTag(Playback::metaTag, "");
+      Playback::setScoreOverrides(score, "");
       QCOMPARE(render()[74].velocity, 127);
       // realRange 2 (S 15: 3 dB a step): the Long's realDb at each marking on top (the Long -4 at 32, 0 at 64, +3 at 112):
       // pp -6 + 4 = -2, mp 0, ff 9 - 3 = 6; R the part's loudest, the pizzicato at ff (6; the Long at f 6 - 2 = 4)
@@ -5172,9 +5250,9 @@ void TestSoundLibrary::levelMicCompensation()
                                       { "levels/sectionBalance", "0" }, { "levels/realRange", "0" }, { "levels/evenLevels", "0" } });
       QVERIFY(ContextLevel::volumes(score).empty());
       check(levels(), bar1V, 0);
-      score->setMetaTag(Playback::metaTag, "levels/micCompensation=1");
+      Playback::setScoreOverrides(score, "levels/micCompensation=1");
       check(levels(), bar1V, 6);
-      score->setMetaTag(Playback::metaTag, "");
+      Playback::setScoreOverrides(score, "");
       bool inLibrary = false, inRecommended = false;
       for (const Playback::Preset& p : Playback::presets())
             for (const auto& kv : p.values)
@@ -5437,9 +5515,9 @@ void TestSoundLibrary::levelRealRange()
       QVERIFY(hairpin.back().first > 80 && hairpin.back().second > n[77].cc11);
       // the score's 1 over the ini's 0
       Playback::setIniValuesForTest({ { "levels/calibrated", "0" }, { "levels/realRange", "0" } });
-      score->setMetaTag(Playback::metaTag, "levels/realRange=1");
+      Playback::setScoreOverrides(score, "levels/realRange=1");
       QCOMPARE(render()[72].cc11, cc11(-18));
-      score->setMetaTag(Playback::metaTag, "");
+      Playback::setScoreOverrides(score, "");
       QCOMPARE(render()[72].cc11, 127);
       // calibrated: the staccato on velocity, as loud as the Long at fff only beyond 127 (Long -45 + 0.2 x, the staccato
       // -50 + 0.1 x by ear): capped at 127, the rest (at least 17.7 dB less MS4's offset) by CC11, so it is the part's
@@ -7015,7 +7093,7 @@ void TestSoundLibrary::evenLevelsGlide()
       }
       // the score's 1 over the ini's 0
       Playback::setIniValuesForTest(base);
-      score->setMetaTag(Playback::metaTag, "levels/evenLevels=1");
+      Playback::setScoreOverrides(score, "levels/evenLevels=1");
       check(-1.5, "score");
       // a note's context changed: it and its joined neighbours play no glide (the base there), the rest glide
       Note* changed = const_cast<Note*>(in[s + 3].note);
@@ -7028,7 +7106,7 @@ void TestSoundLibrary::evenLevelsGlide()
       QCOMPARE(inForce(c, centres[3]), b);
       QVERIFY(inForce(c, centres[e - s - 1]) != b);
       changed->setLibraryVelocity(0);
-      score->setMetaTag(Playback::metaTag, QString());
+      Playback::setScoreOverrides(score, QString());
       // the setting: per score; on by default and in Recommended, off in Library default (the owner, 2026-10-13)
       const Playback::Definition* def = Playback::definition("levels/evenLevels");
       QVERIFY(def && def->value == 1.0 && def->perScore);
@@ -7319,10 +7397,10 @@ void TestSoundLibrary::evenAutoSession()
       QVERIFY(!session.busy());
       QVERIFY(!EvenLevels::mustWait(session.pendingOns(), 0, 1e9));
       SoundLib::setOutput(SoundLib::Output::PLUGIN);
-      score->setMetaTag(Playback::metaTag, "levels/evenLevels=0");
+      Playback::setScoreOverrides(score, "levels/evenLevels=0");
       QVERIFY(!EvenAuto::active(score));
       QVERIFY(session.detect().empty());
-      score->setMetaTag(Playback::metaTag, QString());
+      Playback::setScoreOverrides(score, QString());
       QVERIFY(EvenAuto::active(score));
 
       // at first: every passage
@@ -9246,7 +9324,7 @@ void TestSoundLibrary::guitarSettings()
             QVERIFY(Playback::on(id));
             QCOMPARE(Playback::source(id), Playback::Source::INI);
             MasterScore* score = new MasterScore();
-            score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { id, 0.0 } }));
+            Playback::setScoreOverrides(score, Playback::writeScoreValues({ { id, 0.0 } }));
             QVERIFY(!Playback::on(id, score));
             QCOMPARE(Playback::source(id, score), Playback::Source::SCORE);
             delete score;
@@ -12937,13 +13015,13 @@ void TestSoundLibrary::tuningBendAtArrival()
       QVERIFY(glideStart() >= ticksOf(173));
       Playback::setIniValuesForTest(withOld({ { "tuning/bendAtArrival", "0" } }));
       QVERIFY2(glideStart() <= ticksOf(4), qPrintable(QString::number(glideStart())));
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "tuning/bendAtArrival", 1 } }));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "tuning/bendAtArrival", 1 } }));
       QCOMPARE(Playback::source("tuning/bendAtArrival", score), Playback::Source::SCORE);
       QVERIFY(glideStart() >= ticksOf(173));
       Playback::setIniValuesForTest(withOld({}));
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "tuning/bendAtArrival", 0 } }));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "tuning/bendAtArrival", 0 } }));
       QVERIFY(glideStart() <= ticksOf(4));
-      score->setMetaTag(Playback::metaTag, "");
+      Playback::setScoreOverrides(score, "");
       delete score;
       Playback::setIniValuesForTest({});
       }
@@ -13320,7 +13398,7 @@ void TestSoundLibrary::microtoneBends()
                   }
             }
       // the score's own value over playback.ini's
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "slurs/microtoneBends", 1 } }));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/microtoneBends", 1 } }));
       {
             Playback::setIniValuesForTest({ { "levels/calibrated", "0" }, { "slurs/plainPerformance", "1" }, { "slurs/microtoneBends", "0" } });
             score->setPlaylistDirty();
@@ -16760,7 +16838,7 @@ void TestSoundLibrary::evenTrimTrace()
       QVERIFY(score);
       score->rebuildMidiMapping();
       if (qEnvironmentVariableIsSet("MS_TRIM_SETTINGS"))
-            score->setMetaTag(Playback::metaTag, qEnvironmentVariable("MS_TRIM_SETTINGS"));
+            Playback::setScoreOverrides(score, qEnvironmentVariable("MS_TRIM_SETTINGS"));
       QStringList trace, times;
       auto exact = [](double v) { return QString::number(v, 'g', 17); };
       auto gains = [&]() {
@@ -16881,7 +16959,7 @@ void TestSoundLibrary::settingsReadIdentical()
             "tuning/tolerance=12;heldNotes/early=33;levels/context=0", "levels/evenLevels", "=3;;;", "hosting/maxVoices=100",
             "levels/evenLevels=0", QString() };
       for (const QString& tag : tags) {
-            score->setMetaTag(Playback::metaTag, tag);
+            Playback::setScoreOverrides(score, tag);
             if (tag.contains("tuning/"))
                   score->setMetaTag("soundLibraryLanes", "tolerance=20 tail=3 max=4");
             const std::map<QString, double> want = parse(tag);
@@ -16914,8 +16992,8 @@ void TestSoundLibrary::settingsReadIdentical()
       // a second score with another tag, read between the first's reads
       MasterScore* other = readScore(DIR + "even-auto.musicxml");
       QVERIFY(other);
-      score->setMetaTag(Playback::metaTag, "levels/evenLevels=0");
-      other->setMetaTag(Playback::metaTag, "levels/evenLevels=1");
+      Playback::setScoreOverrides(score, "levels/evenLevels=0");
+      Playback::setScoreOverrides(other, "levels/evenLevels=1");
       for (int i = 0; i < 3; ++i) {
             QVERIFY(!Playback::on("levels/evenLevels", score));
             QVERIFY(Playback::on("levels/evenLevels", other));

@@ -72,6 +72,7 @@
 #include "libmscore/score.h"
 #include "libmscore/instrtemplate.h"
 #include "libmscore/partplayback.h"
+#include "libmscore/partplayers.h"
 #include "libmscore/renderpreflight.h"
 #include "libmscore/soundlibrary.h"
 #include "libmscore/calibrationfile.h"
@@ -99,6 +100,7 @@
 #include "libmscore/tuning.h"
 #include <QDoubleSpinBox>
 #include <QTreeWidget>
+#include <QPushButton>
 #include "mtest/testutils.h"
 
 #define DIR QString("libmscore/soundlibrary/")
@@ -191,7 +193,7 @@ class TestLiveEquivalence : public QObject, public MTest
       void liveContextLevel();
       void liveEvenLevels();
       void liveSectionBalance();
-      void liveStringSections();
+      void livePartPlayers();
       void liveRealRange_data();
       void liveRealRange();
       void liveMicCompensation();
@@ -1924,7 +1926,7 @@ void TestLiveEquivalence::plainSetLinked()
       // set as the export sets it (a multi's slots: KontaktSetup::withSlots, a fixed copy: withTune), for opening in
       // Live there; without MS_PLAIN_DEVICE only the plain set
       if (qEnvironmentVariableIsSet("MS_PLAIN_SETTINGS"))
-            whole->setMetaTag(Playback::metaTag, qEnvironmentVariable("MS_PLAIN_SETTINGS"));
+            Playback::setScoreOverrides(whole, qEnvironmentVariable("MS_PLAIN_SETTINGS"));
       const bool withDevice = qEnvironmentVariableIsSet("MS_PLAIN_DEVICE");
       LiveSetWriter::LinkDevice at;
       if (withDevice) {
@@ -5036,14 +5038,14 @@ void TestLiveEquivalence::liveSectionBalance()
       }
 
 //---------------------------------------------------------
-//   liveStringSections
-//    [levels] stringSections (contextlevel.h › String section size) reaches Live and MIDI out: Chamber's 10 log10(chamber /
-//    players) dB is the patches' gain stage, so the route set's and the plain set's Kontakt tracks carry it as MuseScore's
-//    Utility (the fader the Mixer's) and MIDI out as CC7; Live's clips are the same for both (no CC11 or velocity of its
-//    own). Library default otherwise (no other level setting); Full: no Utility, no CC7
+//   livePartPlayers
+//    A part's own players (partplayers.h, contextlevel.h › Players per part) reach Live and MIDI out: 10 log10(n /
+//    players) dB is the part's patches' gain stage, so the route set's and the plain set's Kontakt tracks carry it as
+//    MuseScore's Utility (the fader the Mixer's) and MIDI out as CC7; Live's clips are the same for both (no CC11 or
+//    velocity of its own). Library default otherwise (no other level setting); no number: no Utility, no CC7
 //---------------------------------------------------------
 
-void TestLiveEquivalence::liveStringSections()
+void TestLiveEquivalence::livePartPlayers()
       {
       auto lib = loadMap(
          "<SoundLibrary name='t'><Switch type='cc' number='32'/><Dynamics cc='1'/>"
@@ -5059,10 +5061,12 @@ void TestLiveEquivalence::liveStringSections()
       score->rebuildMidiMapping();
       const std::map<QString, double> sized { { "Violin", 10 * std::log10(3.0 / 16) }, { "Viola", 10 * std::log10(4.0 / 12) } };
       std::map<bool, QStringList> clipsOf;
+      Playback::setIniValuesForTest({ { "levels/calibrated", "0" }, { "levels/context", "0" }, { "levels/sectionBalance", "0" },
+                                      { "levels/realRange", "0" }, { "levels/micCompensation", "0" }, { "levels/evenLevels", "0" },
+                                      { "slurs/performance", "0" } });
       auto run = [&](bool chamber) {
-            Playback::setIniValuesForTest({ { "levels/calibrated", "0" }, { "levels/context", "0" }, { "levels/sectionBalance", "0" },
-                                            { "levels/realRange", "0" }, { "levels/micCompensation", "0" }, { "levels/evenLevels", "0" },
-                                            { "slurs/performance", "0" }, { "levels/stringSections", chamber ? "1" : "0" } });
+            // (3 violins, 4 violas: the parts' own players, Staff/Part Properties' metaTag)
+            score->setMetaTag(PartPlayers::metaTag, chamber ? PartPlayers::write(score, { { score->parts()[0], 3 }, { score->parts()[1], 4 } }) : QString());
             score->setPlaylistDirty();
             SoundLib::setOutput(SoundLib::Output::PLUGIN);
             EventMap events;
@@ -6469,11 +6473,11 @@ void TestLiveEquivalence::hostedSlots()
             QCOMPARE(int(slotsOf(s->plugin(1)).size()), 1);
             QCOMPARE(slotsOf(s->plugin(1))[0].cents, 0.0);
             // the score's slots over the ini's varispeed (its playback settings)
-            score->setMetaTag(Playback::metaTag, "tuning/hostedTuning=1");
+            Playback::setScoreOverrides(score, "tuning/hostedTuning=1");
             QVERIFY(SoundLib::hostedSlots(score, lib));
             QVERIFY2(h->sync(score, &error), qPrintable(error));
             checkMulti(s);
-            score->setMetaTag(Playback::metaTag, "");
+            Playback::setScoreOverrides(score, "");
             Playback::setIniValuesForTest({ { "tuning/hostedTuning", "slots" } });
             QCOMPARE(Playback::value("tuning/hostedTuning"), 1.0);
             Playback::setIniValuesForTest({});
@@ -6785,11 +6789,11 @@ void TestLiveEquivalence::speedSetupState()
       // a score's 0 over the ini's 1
       MasterScore* score = readScore(DIR + "plain-performance.musicxml");
       QVERIFY(score);
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "slurs/speedFromWritten", 0 } }));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/speedFromWritten", 0 } }));
       QVERIFY(SoundLibraryHost::scriptValuesFor(lib, "Violin", score).empty());
       QCOMPARE(SoundLibraryHost::setupState(lib, "Violin", path, &error, score), off);
       Playback::setIniValuesForTest({ { "slurs/speedFromWritten", "0" } });
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "slurs/speedFromWritten", 1 } }));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/speedFromWritten", 1 } }));
       QCOMPARE(SoundLibraryHost::setupState(lib, "Violin", path, &error, score), on);
       delete score;
       }
@@ -6872,10 +6876,10 @@ void TestLiveEquivalence::randomSetupState()
       MasterScore* score = readScore(DIR + "plain-performance.musicxml");
       QVERIFY(score);
       Playback::setIniValuesForTest({ { "slurs/fixedTransitions", "1" } });
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "slurs/fixedTransitions", 0 } }));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/fixedTransitions", 0 } }));
       QCOMPARE(SoundLibraryHost::setupState(lib, "Violin", path, &error, score), off);
       Playback::setIniValuesForTest({ { "slurs/fixedTransitions", "0" } });
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "slurs/fixedTransitions", 1 } }));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/fixedTransitions", 1 } }));
       QCOMPARE(SoundLibraryHost::setupState(lib, "Violin", path, &error, score), on);
       delete score;
       }
@@ -6939,10 +6943,10 @@ void TestLiveEquivalence::transportResetState()
       QCOMPARE(stgrp(SoundLibraryHost::savedSetupState(lib, "Violin", path, &error)), QByteArray("127"));
       MasterScore* score = readScore(DIR + "plain-performance.musicxml");
       QVERIFY(score);
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "notes/transportReset", 0 } }));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "notes/transportReset", 0 } }));
       QCOMPARE(SoundLibraryHost::setupState(lib, "Violin", path, &error, score), off);
       Playback::setIniValuesForTest({ { "notes/transportReset", "0" } });
-      score->setMetaTag(Playback::metaTag, Playback::writeScoreValues({ { "notes/transportReset", 1 } }));
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "notes/transportReset", 1 } }));
       QCOMPARE(SoundLibraryHost::setupState(lib, "Violin", path, &error, score), on);
       delete score;
       }
@@ -9537,7 +9541,7 @@ void TestLiveEquivalence::dumpEvents()
       QVERIFY(score);
       score->rebuildMidiMapping();
       if (qEnvironmentVariableIsSet("MS_DUMP_SETTINGS"))         // (the score's playback settings, e.g. heldNotes/byPitch=0)
-            score->setMetaTag(Playback::metaTag, qEnvironmentVariable("MS_DUMP_SETTINGS"));
+            Playback::setScoreOverrides(score, qEnvironmentVariable("MS_DUMP_SETTINGS"));
       // MS_DUMP_TIMING=<file>: written clips (livetiming.h), each library note of the plain set (Live's routes) as
       // "part|kontakt|technique|pitch|written on|written off|played on|played off|lookahead|device on|device off" (ms; the
       // device's delays as playedBy gives them), to measure what Track Delay alone (without the device) would play
@@ -11265,9 +11269,9 @@ void TestLiveEquivalence::staccatoLengthLive()
 QTEST_MAIN(TestLiveEquivalence)
 //---------------------------------------------------------
 //   playbackSettingsWidget
-//    Mixer › Advanced Options… › Playback adjustments: a row per setting, grouped as in playback.ini; editing
-//    a value writes the score's metaTag (playbackSettings, or the older one of heldNotes/early); global
-//    settings can't be edited per score
+//    Mixer › Advanced Options… › Playback adjustments: a row per setting, grouped as in playback.ini; global only (the
+//    owner, 2026-12-14): editing a value writes playback.ini (and reloads), never a score's metaTag; Reset sets the
+//    selected settings to their defaults there; no "This score" source; global settings editable too
 //---------------------------------------------------------
 
 void TestLiveEquivalence::playbackSettingsWidget()
@@ -11277,22 +11281,30 @@ void TestLiveEquivalence::playbackSettingsWidget()
       QVERIFY(lib);
       MasterScore* score = readScore(DIR + "quartertones.musicxml");
       QVERIFY(score);
-      std::vector<std::pair<QString, QString>> writes;
-      PlaybackSettingsWidget w(score, lib, [&](const char* tag, const QString& v) {
-            writes.push_back({ tag, v });
-            score->setMetaTag(tag, v);
-            });
+      const QMap<QString, QString> tagsBefore = score->metaTags();
+      QTemporaryDir dir;
+      const QString path = dir.path() + "/playback.ini";
+      Playback::setIniPath(path);
+      struct Reset { ~Reset() { Playback::setIniPath(QString()); Playback::setIniValuesForTest({}); } } reset;
+      PlaybackSettingsWidget w(lib);
       QTreeWidget* tree = w.findChild<QTreeWidget*>();
       QVERIFY(tree);
-      int rows = 0;
       std::map<QString, QDoubleSpinBox*> boxes;
-      for (int g = 0; g < tree->topLevelItemCount(); ++g) {
-            for (int c = 0; c < tree->topLevelItem(g)->childCount(); ++c) {
-                  QTreeWidgetItem* it = tree->topLevelItem(g)->child(c);
-                  boxes[it->data(0, Qt::UserRole).toString()] = qobject_cast<QDoubleSpinBox*>(tree->itemWidget(it, 1));
-                  ++rows;
-                  }
-            }
+      std::map<QString, QTreeWidgetItem*> items;
+      int rows = 0;
+      auto fill = [&]() {
+            rows = 0;
+            boxes.clear();
+            items.clear();
+            for (int g = 0; g < tree->topLevelItemCount(); ++g)
+                  for (int c = 0; c < tree->topLevelItem(g)->childCount(); ++c) {
+                        QTreeWidgetItem* it = tree->topLevelItem(g)->child(c);
+                        boxes[it->data(0, Qt::UserRole).toString()] = qobject_cast<QDoubleSpinBox*>(tree->itemWidget(it, 1));
+                        items[it->data(0, Qt::UserRole).toString()] = it;
+                        ++rows;
+                        }
+            };
+      fill();
       QCOMPARE(rows, int(Playback::definitions().size()));
       // (every setting has its panel texts: a label and a group of displayGroups(); a mode's names one per value)
       for (const Playback::Definition& d : Playback::definitions()) {
@@ -11303,21 +11315,45 @@ void TestLiveEquivalence::playbackSettingsWidget()
             QVERIFY2(disp->values.empty() || int(disp->values.size()) == int(std::lround(d.max - d.min)) + 1, d.id);
             }
       QCOMPARE(boxes["heldNotes/early"]->value(), 100.0);         // (the map's)
-      QVERIFY(!boxes["hosting/maxVoices"]->isEnabled());
+      QVERIFY(boxes["hosting/maxVoices"]->isEnabled());           // (global settings too: everything is global now)
+      // (no button takes a score's values away: Reset is the ini's)
+      for (QPushButton* b : w.findChildren<QPushButton*>())
+            QVERIFY2(b->text() != "Reset All", qPrintable(b->text()));
       boxes["legato/keepMs"]->setValue(60);
-      QCOMPARE(writes.back().first, QString(Playback::metaTag));
-      QCOMPARE(writes.back().second, QString("legato/keepMs=60"));
+      QCOMPARE(Playback::iniValue("legato/keepMs"), 60.0);       // (written into playback.ini and read again)
       QCOMPARE(Playback::value("legato/keepMs", score), 60.0);
-      // (the widget refilled the tree: the boxes are new)
-      for (int g = 0; g < tree->topLevelItemCount(); ++g)
-            for (int c = 0; c < tree->topLevelItem(g)->childCount(); ++c) {
-                  QTreeWidgetItem* it = tree->topLevelItem(g)->child(c);
-                  boxes[it->data(0, Qt::UserRole).toString()] = qobject_cast<QDoubleSpinBox*>(tree->itemWidget(it, 1));
-                  }
+      {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            QVERIFY(QString::fromUtf8(f.readAll()).contains("\nkeepMs=60"));
+      }
+      QCOMPARE(score->metaTags(), tagsBefore);                   // (no score's metaTag written)
+      QApplication::processEvents();                             // (the tree is filled again after the box's signal)
+      fill();
+      QCOMPARE(items["legato/keepMs"]->text(2), Playback::sourceName(Playback::Source::INI));
       boxes["heldNotes/early"]->setValue(50);
-      QCOMPARE(writes.back().first, QString(SoundLib::onsetEarlyMetaTag));
-      QCOMPARE(writes.back().second, QString("50"));
       QCOMPARE(SoundLib::onsetEarly(score, *lib), 50);
+      QVERIFY(score->metaTag(SoundLib::onsetEarlyMetaTag).isEmpty());
+      QApplication::processEvents();
+      fill();
+      // Reset: the selected settings at their defaults in playback.ini
+      QPushButton* resetButton = nullptr;
+      for (QPushButton* b : w.findChildren<QPushButton*>())
+            if (b->text() == "Reset")
+                  resetButton = b;
+      QVERIFY(resetButton);
+      for (const char* id : { "legato/keepMs", "heldNotes/early" }) {
+            tree->clearSelection();
+            items[id]->setSelected(true);
+            resetButton->click();
+            fill();
+            }
+      QCOMPARE(Playback::value("legato/keepMs", score), Playback::definition("legato/keepMs")->value);
+      QCOMPARE(SoundLib::onsetEarly(score, *lib), 100);
+      fill();
+      for (const auto& it : items)
+            QVERIFY2(it.second->text(2) != "This score", qPrintable(it.first));
+      QCOMPARE(score->metaTags(), tagsBefore);
       delete score;
       }
 
@@ -11408,7 +11444,7 @@ void TestLiveEquivalence::editLagIdentical()
             score->rebuildMidiMapping();
             score->doLayout();
             if (qEnvironmentVariableIsSet("MS_EDITLAG_SETTINGS"))
-                  score->setMetaTag(Playback::metaTag, qEnvironmentVariable("MS_EDITLAG_SETTINGS"));
+                  Playback::setScoreOverrides(score, qEnvironmentVariable("MS_EDITLAG_SETTINGS"));
             // the notes asked about: about 12 chords' top notes spread over the score (pitch edits on the first two)
             std::vector<Note*> all, notes;
             for (Segment* seg = score->firstSegment(SegmentType::ChordRest); seg; seg = seg->next1(SegmentType::ChordRest))
@@ -11542,13 +11578,10 @@ void TestLiveEquivalence::editLagIdentical()
                   QVERIFY2(differs, "the even level written changes the note's click (else this step tests nothing)");
                   };
             auto setting = [&](const QString& v) {
-                  QMap<QString, QString> tags = score->metaTags();
-                  tags.insert(Playback::metaTag, v);
-                  score->startCmd();
-                  score->undo(new ChangeMetaTags(score, tags));
-                  score->endCmd();
+                  Playback::setScoreOverrides(score, v);      // (a score's own values: in memory since 2026-12-14)
+                  score->setPlaylistDirty();
                   };
-            const QString settingsWas = score->metaTag(Playback::metaTag);
+            const QString settingsWas = Playback::scoreOverrides(score);
             record("open");
             pitch(notes[0], true);            record("pitch up");
             undo(true);                       record("undo");

@@ -40,19 +40,24 @@ the sweeps below, HANDOFF.md).
    that aren't numbers and values out of range are logged (`playback.ini: …`) and shown under the settings table;
    out-of-range values are clamped. **Reload Settings File** (Mixer › Advanced Options… › Playback adjustments; the action "Reload Playback Settings" can get a shortcut in Preferences › Shortcuts)
    reads it again and renders every score again; no restart.
-3. **The score** (saved in it, undoable): metaTag `playbackSettings` (`legato/keepMs=60;shorts/staccato=40`),
-   plus the two older per-score metaTags that stay where they were: `soundLibraryOnsetEarly` (heldNotes/early),
-   `soundLibraryLanes` (tuning tolerance / tail / maxLanes). A score
-   without overrides has none of them, so its file is unchanged; MuseScore 3.6 keeps metaTags (round trip).
+3. **No score layer** (since 2026-12-14; the owner: "playback adjustments in advanced options should have NO score
+   specific settings"). The score metaTag `playbackSettings` is ignored when read and never written (a score that has
+   it keeps it untouched: the MuseScore 3.6 round trip); every "per score" and "score: `playbackSettings`" below is
+   history. Still read, but written by no panel: the two older metaTags `soundLibraryOnsetEarly` (heldNotes/early) and
+   `soundLibraryLanes` (tuning tolerance / tail / maxLanes) of scores that have them. Tools and tests give a score
+   values of its own in memory only (`Playback::setScoreOverrides`: MS_DUMP_SETTINGS, MS_AUDIT_SETTINGS, the even
+   levels' job), and a whole process values over playback.ini with **`MS_PLAYBACK_SETTINGS`** (`id=value;…` or
+   `@<file>`: the heard check's export, repeat_check). A score's own playback choices are edited on the score: a part's
+   players (Staff/Part Properties › Players, below, Players per part), phrase marks, lanes.
 
 **UI**: *Mixer › Advanced Options… › Playback adjustments*: every setting by its plain name (`Playback::display()` in
 playbacksettings.cpp: group, label, named values for modes and on/off in a combo box, numbers in a spin box with the
 unit; the tooltip ends with the ini name), grouped by meaning (Notes, Note lengths, Slurs, Loudness, Tuning, Guitar,
-Ableton Live, Sound library), with its effective value for the score and where it comes from (Default, Sound library,
-Your settings = playback.ini, This score; bold: this score's). Editing a value sets it for the score; *Reset* takes
-the selected settings' score values away (a whole group when a group is selected), *Reset All* all of them; *Open
-Settings File*, *Reload Settings File* (playback.ini). A new setting gets a `DISPLAY` entry too. Hosting settings are global (the plug-in instances
-serve every score): playback.ini only.
+Ableton Live, Sound library), with its value and where it comes from (Default, Sound library, Your settings =
+playback.ini; bold: yours). Global only: editing a value writes it into playback.ini (`Playback::setIniValue`, the
+file's other lines kept) and reloads, so every open score plays it; *Reset* sets the selected settings (a whole group
+when a group is selected) to their defaults there; *Open Settings File*, *Reload Settings File* (playback.ini); the
+Preset box. A new setting gets a `DISPLAY` entry too.
 
 **Per-patch tables** (the map's measured data) are overridden in playback.ini only, by the patch's name in the map,
 or `patch|articulation`; a value is an offset (`+25`, `-30`, in the table's unit) added to the map's, or a whole
@@ -92,8 +97,8 @@ run's spacing following the onsets (Recommended until 2026-10-08); the Preset bo
 `slurs/plainAuto` is 3 in Recommended and by default, 0 in Library default since 2026-11-16 (1 from 2026-10-26; below,
 Plain Performance › Plain Auto › Recommended plays 3); 1, 2 or 4 by hand shows "(Custom)".
 
-`levels/stringSections` (String section size, below) is in neither preset (2026-11-16): the composer's choice, set per
-score, played in both, as phrase marks are.
+A part's players (Players per part, below) are no setting: the composer's choice, set on the staff, played in both
+presets, as phrase marks are.
 
 Phrase marks' swells (Phrase swell, below) are no setting: each phrase mark's own Amount and Peak, composer's marks
 played in every preset, as hairpins are (2026-11-07, branch `phrase-shape`).
@@ -752,39 +757,45 @@ strings 10.26-12.43 dB lower; HANDOFF.md › Section balance › Winds).
 Test: `tst_soundlibrary::levelSectionBalance` (the levels, the volumes, each note's level, the layers, a map without
 levels, the shipped map's M and sectionLevel2 for all 28 patches, sectionLevel2 by mode with extras and fallback, a flute and Trumpets a6 on it under 1 and 2), `tst_liveequivalence::liveSectionBalance` (Live's clips, the route set's and the plain set's Kontakt volumes).
 
-### String section size
+### Players per part
 
-`[levels] stringSections` (branch `rec-repeat-strings`, 2026-11-16; `libmscore/contextlevel.h` › String section size). The
-owner, on re-test 3's option "A score can say full / chamber strings (the composer's choice); default stays full": "Yes,
-per-score setting (Recommended)". How many players a string section has is a performance choice, so it is set per score
-(Mixer › Advanced Options… › Playback adjustments › Loudness › String sections: editing it writes the score's
-`playbackSettings` metaTag, left out while the score has no value of its own) and is in neither preset (played in both, as
-phrase marks are; no other level setting is needed: in Library default the gain stage carries it alone).
+Staff/Part Properties › **Players** (`libmscore/partplayers.h`, `contextlevel.h` › Players per part; the owner,
+2026-12-14: "way too hidden, why not just adjust the individual staff / system" and "playback adjustments in advanced
+options should have NO score specific settings"). It replaced 2026-11-16's per-score `[levels] stringSections` (Full /
+Chamber, branch `rec-repeat-strings`, never merged), its Spheres chamber counts and its row in Playback adjustments.
 
-- **Full** (0, the default): the sound library's own sections; nothing changes.
-- **Chamber** (1): every patch of a string section plays 10 log10(n_chamber / n_library) dB.
-  - n_library: the map's `<Instrument players>` on the five sections' main patches (their extras take it): SSO 16 / 14 /
-    12 / 10 / 8 (Spitfire's product page; the same sizes the section balance uses, `gen_spitfire_sso.py`
-    `STRING_SECTIONS`); Vial Instrumental's SSO imitations take SSO's (`gen_vial.py`).
-  - n_chamber: **one real ensemble**, the orchestra of the Spheres dataset's K. 550 recording: 6 violins, 4 violas, 3 celli,
-    2 basses (the dataset paper, via the private demo-k550 PLAN.md). The violins' split into firsts and seconds isn't
-    stated: 3 / 3 here, **an assumption**. A multi-source table of period / chamber orchestra sizes doesn't exist yet.
-  - Players add as incoherent powers (10 log10 n, the scaling the section balance's sizes and the divisi level already
-    use): **an assumption, no measured data** of one section recorded at different sizes.
-  - On SSO: Violins 1 -7.27, Violins 2 -6.69, Violas -4.77, Celli -5.23, Basses -6.02 dB (computed).
-- Where it plays: in `ContextLevel::volumes` with the section level O (`Volumes::patchDb`), so on each patch's gain stage
-  (`TrackDelays::gainStageDb`): hosted playback and export on the plug-in slot, Live's plain set and route set by the
-  "MuseScore gain" Utility (Create / Update Live Set), MIDI out by CC7 (`TrackDelays::midiVolumes`); the master trim
-  counts it (a quieter string section may need less trim, so everything else may come up together). No CC11, no other
-  samples: Live's clips are unchanged. Chosen there rather than as CC11 because it is a constant per patch, as the section
-  balance is, and the gain stage is the one place every output already carries.
-- Not affected: solo strings (Solo Violin 1 / 2, Solo Viola, Solo Cello), the Strings Ensemble patch, every other
-  instrument, built-in parts (MS3 and MS4 modes play as before: the setting reads only map `strings` / `players`).
-- Tests: `tst_soundlibrary::levelStringSections` (layers, the dB on each note, with and without the section balance, the
-  shipped maps), `tst_liveequivalence::liveStringSections` (route set, plain set, MIDI out's CC7, clips).
+- **Where**: right-click a staff › Staff/Part Properties…: a *Players* spin box, shown for a part on a sound library's
+  string section (the map's `<Instrument strings players>`: SSO's five sections, Vial's SSO imitations). Its lowest
+  value shows the library's count, "16 (sound library)": the section as recorded, the default; up / down from it
+  starts at that count (17 / 15). **Several staves**: when the dialog opens on a staff whose part is among several
+  selected parts (a range over their staves, e.g. a whole system, or elements of theirs), a change applies to every
+  selected part on a string section, as the Inspector applies a change to every selected element; the dialog names
+  them ("Applies to the 3 selected string sections: …"). The value shown is the clicked staff's part's; OK changes
+  nothing when the box wasn't changed, so different numbers stay. One undo step.
+- **What**: a part with its own number n plays every patch of its section 10 log10(n / n_library) dB, fixed for the
+  whole piece. n_library: the map's `<Instrument players>` on the five sections' main patches (their extras take it):
+  SSO 16 / 14 / 12 / 10 / 8 (Spitfire's product page; the same sizes the section balance uses, `gen_spitfire_sso.py`
+  `STRING_SECTIONS`); Vial Instrumental's SSO imitations take SSO's (`gen_vial.py`). Players add as incoherent powers
+  (10 log10 n: 3 dB per doubling, the scaling the section balance's sizes and the divisi level already use): **an
+  assumption from physics, about ±1.5 dB per doubling (an assumed band, not a confidence interval); no measured data**
+  of a section's level against its number of players exists (research lane 2026-12-14: every traceable "+3 dB per
+  doubling" is computed from incoherent power addition, e.g. Ternström 1989/91, Kahle 1995, NS 8178 / ISO 23591; the
+  only measured mixes are 8 boy trebles, 3.7-4.2 dB per doubling; nothing on dynamic or frequency dependence, nor on how
+  string players adjust in a smaller section). The field's tooltip says so. E.g. 8 players on SSO's Violins 1: -3.01 dB
+  (computed). Next step to measure it: the Spheres dataset's section scales against its section leaders' solo scales.
+- **Stored**: metaTag `partPlayers`, JSON `[{"part": index, "name": part name, "players": n}]` (found again as
+  `partPlayback`'s records are), left out while no part has a number; MuseScore 3.6 keeps it.
+- **Where it plays**: in `ContextLevel::volumes` with the section level O (`Volumes::patchDb`), so on each patch's gain
+  stage (`TrackDelays::gainStageDb`): hosted playback and export on the plug-in slot, Live's plain set and route set by
+  the "MuseScore gain" Utility (Create / Update Live Set), MIDI out by CC7 (`TrackDelays::midiVolumes`); the master trim
+  counts it. No CC11, no other samples: Live's clips are unchanged. It needs no level setting (Library default too).
+- Not affected: solo strings, the Strings Ensemble patch, every other instrument, built-in parts (MS3 / MS4).
+- Tests: `tst_soundlibrary::levelPartPlayers` (the dB on each note, with and without the section balance, several parts
+  in one undo step, the metaTag through a save and a read, the shipped maps), `tst_liveequivalence::livePartPlayers`
+  (route set, plain set, MIDI out's CC7, clips), `tst_soundlibrary::scoreSettingsIgnored`,
+  `tst_liveequivalence::playbackSettingsWidget`.
 - Why: re-test 3 (K. 550 i bars 14-15) found SSO's 16-violin sections against one solo wind a likely part of "balance
-  awful": the computed effect of Spheres' sizes in those bars is the winds +4..+7 dB closer to the strings (an
-  assumption-based computation, not measured, not heard).
+  awful" (an assumption-based computation, not measured, not heard).
 
 ### Real range
 
@@ -2829,7 +2840,7 @@ Ini key = `[section] key`. "Map" = per-patch data in `share/soundlibraries/Spitf
 | Plain accents, `[slurs] plainAccents` (2026-10-20; 2 since 2026-10-21, the owner's choice at real players' level): under plainPerformance an accent, marcato or soft accent plays 1 MS4.7.5's offset for its articulations (40 log10 share, strings +5.3 dB) by the dynamics CC along the patch's curve, slurred notes too; 2 an accent or marcato on an attack the Performance legato's accented attack (SSO 122) instead of 64, a touching note re-attacked (reattackGap), by CC11 at real players' +5.0 dB over the spiccato attack (the map's `accentedLevel` by pitch and length, `PLAIN_ACCENT_DB`); 3 both (above, Plain accents) | 2 (Recommended 2, Library default 0) | `rendermidi.cpp` (`performanceNote`'s `accentDb`, `marcatoLevel`'s `plainAccentDb`), map `accentedLevel` | `[slurs] plainAccents`; score: `playbackSettings` |
 | Level rule: a slur on a string section's Performance legato plays CC1 at the written dynamic and one gain per slur (by its dynamic, median spacing and pitch) by CC11 and the patches' gain stage, the rest of the part's patches at 0 dB (above, Level rule; the owner, 2026-10-10; the gain stage 2026-10-15); with `[slurs] plainPerformance` a plain note takes its kind's grid (slur / staccato + calibrated 2's D / single note; 2026-10-17) | 1 (on; Recommended 1, Library default 0) | `contextlevel.cpp` (`ContextLevel::gain`, `plainKind`, `volumes`), `rendermidi.cpp` `contextDb`, `TrackDelays::read` / `patchGain`; data: map `contextLevel`, `contextLevelPlain` / `Staccato` / `Single` from `level_rule.py` | `[levels] context`; score: `playbackSettings` |
 | Section balance: every patch of a section its map `sectionLevel2` (2, Clark & Luce) or `sectionLevel` (1, TU Berlin) louder by its volume, with the level rule each phrase at gain + its section's level, by the patches' gain stage less the score's master trim (above, Section balance, Gain stage and master trim; the owner, 2026-10-11: M, Weinzierl et al. 2018's sound power against SSO's measured `sso_cc1_curves.json`) | 2 (Clark & Luce; Recommended 2, Library default 0; 1 TU Berlin) | `contextlevel.cpp` (`ContextLevel::volumes`, `sectionBalanceMode`), `LibInstrument::sectionLevelFor`, `TrackDelays::patchGain`; data: map `sectionLevel2` / `sectionLevel` from `gen_spitfire_sso.py` `SECTION_LEVEL2` / `SECTION_FADERS` | `[levels] sectionBalance`; score: `playbackSettings` |
-| String section size: Full (the library's own sections, nothing changes) or Chamber, set per score (the composer's choice): every patch of the five string sections 10 log10(chamber / map `players`) dB by its gain stage, with the section level, so hosted, export, Live's sets (Utility) and MIDI out (CC7) carry it (below, String section size; the owner, 2026-11-16) | 0 Full (in neither preset; played in both) | `contextlevel.cpp` (`ContextLevel::stringSections`, `chamberPlayers`, `stringSectionDb`, `volumes`), `LibInstrument::stringSection` / `players`; data: map `strings` / `players` from `gen_spitfire_sso.py` `STRING_SECTIONS` (Vial: `gen_vial.py` copies SSO's) | `[levels] stringSections`; score: `playbackSettings` |
+| Players per part (Staff/Part Properties › Players; the owner, 2026-12-14; it replaced 2026-11-16's per-score Full / Chamber): a part on a string section with its own number n plays every patch 10 log10(n / map `players`) dB by its gain stage, with the section level, so hosted, export, Live's sets (Utility) and MIDI out (CC7) carry it (above, Players per part) | none (the library's own section) | `partplayers.cpp` (`PartPlayers::db`, `read`, `undoSet`), `contextlevel.cpp` (`volumes`), `mscore/editstaff.cpp` (`updatePlayers`), `LibInstrument::stringSection` / `players`; data: map `strings` / `players` from `gen_spitfire_sso.py` `STRING_SECTIONS` (Vial: `gen_vial.py` copies SSO's) | score: metaTag `partPlayers` |
 | Gain stage and master trim: the levels above are each patch's own gain after its Kontakt (hosted: the slot's output; Live: MuseScore's Utility, "MuseScore gain"; MIDI out: CC7), uncapped, less one master trim per score that keeps its loudest moment (calibrated levels + the map's crest, powers added) from clipping; the fader keeps the Mixer and the track levels (above, Gain stage and master trim; the owner, 2026-10-15) | with any level setting on (none in Library default); no setting | `contextlevel.cpp` (`masterTrim`), `TrackDelays::gainStageDb` / `faderGain` / `patchGain` / `midiVolumes`, `LiveSetWriter::kontaktGains` / `utilityDevice`, `livesetupdate.cpp`, `liveset.cpp`; data: map `<Dynamics crest>` from `sso_crest.json` | none (follows the level settings) |
 | Even levels: each slurred note on a Performance legato patch with a correction measured in place (Tools › Even Out Levels…, `--even-levels`) plays it by CC11 gliding in dB between the notes' nodes (halfway from each note-on to the next, since 2026-10-14), every 5 ms; a correction whose context changed is stale and not played; each patch's largest by its volume (above, Even levels; the owner, 2026-10-12, the blind test's Glide) | 1 (Recommended, the default; 0 in Library default; the owner, 2026-10-13) | `evenlevels.cpp`, `rendermidi.cpp` `libraryEvenLevels` / `trackLevel`, `TrackDelays::read` / `evenDb` / `patchGain`, `mscore/evenlevelsjob.cpp`; data: the score's metaTag `evenLevels` | `[levels] evenLevels`; score: `playbackSettings` |
 | Divisi level, `[levels] divisi` (the owner, 2026-10-20): while n voices of a monophonic patch's part (voice lanes) sound together, each note plays 10 log10(n) dB softer by CC11 (2: -3.0, 3: -4.8 dB), the line's too, so the chord adds up to one section; a note keeps its start's level; an assumption from player counts, no divisi data (above, Divisi level) | 1 (Recommended, the default; 0 in Library default) | `soundlibrary.cpp` (`lanes`: `Lanes::sounding`, `divisiDb`), `rendermidi.cpp` (`divisiLevel`, `libDivisi`, `libraryNoteLevels`) | `[levels] divisi`; score: `playbackSettings` |

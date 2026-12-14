@@ -279,16 +279,6 @@ static const std::vector<Definition> DEFINITIONS = {
         "scales played at the markings as in orchestral music, Clark & Luce 1965, as sound power with TU Berlin's directivity, "
         "+ section size; agrees per family with the Spheres dataset's sections and Skaalevik 2019's orchestra measurements); "
         "1: TU Berlin's single notes at Meyer's mp (sectionLevel); 0: every section at the same level", true },
-      // (the owner, 2026-11-16, re-test 3 of K. 550 i: "Yes, per-score setting (Recommended)" to "A score can say full /
-      // chamber strings (the composer's choice); default stays full". The composer's choice, so no preset sets it and it
-      // plays in every preset (as phrase marks do); contextlevel.h › String section size: 10 log10(n_chamber / n_library)
-      // on the string sections' gain stage, an assumption, no measured data)
-      { "levels/stringSections", 0, 0, 1, "",
-        "how many players the five string sections have (the composer's choice, set per score): 0 full, the sound library's "
-        "own sections (SSO 16 / 14 / 12 / 10 / 8, map players); 1 chamber, one chamber orchestra's (the Spheres K. 550 "
-        "recording: 6 violins, split 3 / 3 here, 4 violas, 3 celli, 2 basses): every patch of a section 10 log10(chamber / "
-        "full players) dB softer by its gain stage (incoherent power sum, an assumption: Violins 1 -7.3, Violins 2 -6.7, "
-        "Violas -4.8, Celli -5.2, Basses -6.0 dB on SSO). Library parts only (map strings / players); MS3 and MS4 unchanged", true },
       // (the owner, 2026-10-12, stage A of the dynamics plan: each note as loud as a real player at its written dynamic,
       // the player's full range; rule D: TU Berlin's pp / ff are ppp / fff, 7 equal dB steps, relative to mp; 2026-10-13,
       // heard on the ladder: "this sounds great": on in Recommended and by default, off in Library default; contextlevel.h ›
@@ -597,9 +587,6 @@ static const std::vector<Display> DISPLAY = {
       { "levels/sectionBalance", QT_TRANSLATE_NOOP("playbackSettings", "Loudness"), QT_TRANSLATE_NOOP("playbackSettings", "Section balance"),
         QT_TRANSLATE_NOOP("playbackSettings", "The sections play at the balance of a real orchestra"),
         { QT_TRANSLATE_NOOP("playbackSettings", "Off"), QT_TRANSLATE_NOOP("playbackSettings", "Single notes"), QT_TRANSLATE_NOOP("playbackSettings", "Orchestral playing") } },
-      { "levels/stringSections", QT_TRANSLATE_NOOP("playbackSettings", "Loudness"), QT_TRANSLATE_NOOP("playbackSettings", "String sections"),
-        QT_TRANSLATE_NOOP("playbackSettings", "How many players the string sections have: the sound library's full sections, or a chamber orchestra's"),
-        { QT_TRANSLATE_NOOP("playbackSettings", "Full"), QT_TRANSLATE_NOOP("playbackSettings", "Chamber") } },
       { "levels/realRange", QT_TRANSLATE_NOOP("playbackSettings", "Loudness"), QT_TRANSLATE_NOOP("playbackSettings", "Dynamic range"),
         QT_TRANSLATE_NOOP("playbackSettings", "Each dynamic plays as loud as a real player plays it"),
         { QT_TRANSLATE_NOOP("playbackSettings", "Sound library"), QT_TRANSLATE_NOOP("playbackSettings", "Single notes"), QT_TRANSLATE_NOOP("playbackSettings", "Orchestral playing") } },
@@ -713,7 +700,7 @@ QString sourceName(Source s)
             case Source::DEFAULT: return QCoreApplication::translate("playbackSettings", QT_TRANSLATE_NOOP("playbackSettings", "Default"));
             case Source::MAP:     return QCoreApplication::translate("playbackSettings", QT_TRANSLATE_NOOP("playbackSettings", "Sound library"));
             case Source::INI:     return QCoreApplication::translate("playbackSettings", QT_TRANSLATE_NOOP("playbackSettings", "Your settings"));
-            case Source::SCORE:   return QCoreApplication::translate("playbackSettings", QT_TRANSLATE_NOOP("playbackSettings", "This score"));
+            case Source::SCORE:   return QCoreApplication::translate("playbackSettings", QT_TRANSLATE_NOOP("playbackSettings", "Overridden"));
             }
       return QString();
       }
@@ -892,7 +879,7 @@ QString iniTemplate()
 //    lifted by the next transition's step, branch bowed-join); levels/attackLevels (0 in both on 2026-10-22, branch attack-levels; 2 in Recommended and by default, 0 in Library
 //    default, since 2026-10-23: the owner heard it, "B better"); shorts/staccatoLength (0 in both on 2026-10-24, branch
 //    staccato-length; 1 in Recommended and by default, 0 in Library default, since the same day: the owner heard the clips, "B");
-//    levels/leading (1 in Recommended and by default, 0 in Library default, since 2026-11-06: the owner, the simple 3.5 dB now); levels/stringSections (in neither preset since 2026-11-16: the composer's choice, per score, played in both); levels/evenKeys (1 in Recommended and by default, 0 in Library default, since 2026-10-28: the owner approved the approach); levels/lowCut (1 in Recommended and by default, 0 in Library default, since 2026-10-30: the owner, the strings' new-bow kick; 2, following, since 2026-10-31: the owner heard it, "yes, much better now"). The other settings are not in the table because: legato/keepMs acts
+//    levels/leading (1 in Recommended and by default, 0 in Library default, since 2026-11-06: the owner, the simple 3.5 dB now); levels/evenKeys (1 in Recommended and by default, 0 in Library default, since 2026-10-28: the owner approved the approach); levels/lowCut (1 in Recommended and by default, 0 in Library default, since 2026-10-30: the owner, the strings' new-bow kick; 2, following, since 2026-10-31: the owner heard it, "yes, much better now"). The other settings are not in the table because: legato/keepMs acts
 //    only with early starts (so it follows heldNotes/early); the shorts' lengths are MuseScore 4's note model (not a
 //    timing adjustment of this fork); tuning and hosting are mechanics (how microtones and plug-ins work), not a
 //    choice of sound.
@@ -925,7 +912,8 @@ const std::vector<Preset>& presets()
       return P;
       }
 
-QString applyPresetToText(const QString& text, const Preset& preset)
+// the text with section/key set to value (an empty value: the key with no value, the map's default)
+static QString setKeyInText(const QString& text, const QString& id, const QString& value)
       {
       const QString eol = text.contains("\r\n") ? "\r\n" : "\n";
       QStringList lines = text.split('\n');
@@ -934,40 +922,69 @@ QString applyPresetToText(const QString& text, const Preset& preset)
                   l.chop(1);
       if (!lines.isEmpty() && lines.last().isEmpty())
             lines.removeLast();
-      for (const auto& kv : preset.values) {
-            const QString id = kv.first;
-            const QString group = id.section('/', 0, 0);
-            const QString key = id.section('/', 1);
-            const QString line = key + "=" + number(kv.second);
-            int sectionLine = -1;
-            int keyLine = -1;
-            QString cur;
-            for (int i = 0; i < lines.size(); ++i) {
-                  const QString t = lines[i].trimmed();
-                  if (t.startsWith(';') || t.startsWith('#') || t.isEmpty())
-                        continue;
-                  if (t.startsWith('[') && t.endsWith(']')) {
-                        cur = t.mid(1, t.size() - 2).trimmed();
-                        if (cur == group && sectionLine < 0)
-                              sectionLine = i;
-                        continue;
-                        }
-                  if (cur == group && t.section('=', 0, 0).trimmed() == key) {
-                        keyLine = i;
-                        break;
-                        }
+      const QString group = id.section('/', 0, 0);
+      const QString key = id.section('/', 1);
+      const QString line = key + "=" + value;
+      int sectionLine = -1;
+      int keyLine = -1;
+      QString cur;
+      for (int i = 0; i < lines.size(); ++i) {
+            const QString t = lines[i].trimmed();
+            if (t.startsWith(';') || t.startsWith('#') || t.isEmpty())
+                  continue;
+            if (t.startsWith('[') && t.endsWith(']')) {
+                  cur = t.mid(1, t.size() - 2).trimmed();
+                  if (cur == group && sectionLine < 0)
+                        sectionLine = i;
+                  continue;
                   }
-            if (keyLine >= 0)
-                  lines[keyLine] = line;
-            else if (sectionLine >= 0)
-                  lines.insert(sectionLine + 1, line);
-            else {
-                  if (!lines.isEmpty() && !lines.last().trimmed().isEmpty())
-                        lines << QString();
-                  lines << "[" + group + "]" << line;
+            if (cur == group && t.section('=', 0, 0).trimmed() == key) {
+                  keyLine = i;
+                  break;
                   }
             }
+      if (keyLine >= 0)
+            lines[keyLine] = line;
+      else if (sectionLine >= 0)
+            lines.insert(sectionLine + 1, line);
+      else {
+            if (!lines.isEmpty() && !lines.last().trimmed().isEmpty())
+                  lines << QString();
+            lines << "[" + group + "]" << line;
+            }
       return lines.join(eol) + eol;
+      }
+
+QString applyPresetToText(const QString& text, const Preset& preset)
+      {
+      QString out = text;
+      for (const auto& kv : preset.values)
+            out = setKeyInText(out, kv.first, number(kv.second));
+      return out;
+      }
+
+bool setIniValue(const char* id, double value, bool reset, const QString& pathArg)
+      {
+      const Definition* d = definition(id);
+      const QString path = pathArg.isEmpty() ? iniPath() : pathArg;
+      if (!d || path.isEmpty())
+            return false;
+      QString text;
+      {
+            QFile f(path);
+            if (f.open(QIODevice::ReadOnly))
+                  text = QString::fromUtf8(f.readAll());
+            else
+                  text = iniTemplate();
+      }
+      const QString v = reset ? (d->mapDefault() ? QString() : number(d->value)) : number(qBound(d->min, value, d->max));
+      text = setKeyInText(text, id, v);
+      QDir().mkpath(QFileInfo(path).absolutePath());
+      QFile f(path);
+      if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            return false;
+      f.write(text.toUtf8());
+      return f.error() == QFile::NoError;
       }
 
 bool applyPreset(const QString& id, const QString& pathArg)
@@ -1029,11 +1046,30 @@ QString currentPreset()
       return detectPreset(ini()->values);
       }
 
+// MS_PLAYBACK_SETTINGS: "section/key=value;..." (or "@<file>" holding that text) over the file's values, for the whole
+// process: how tools render a variant (the heard check's export, realcheck) since a score's metaTag playbackSettings is no
+// longer read (2026-12-14)
+static void takeEnvironment(Ini& i)
+      {
+      QString text = qEnvironmentVariable("MS_PLAYBACK_SETTINGS");
+      if (text.startsWith('@')) {
+            QFile f(text.mid(1));
+            text = f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).trimmed() : QString();
+            }
+      for (const QString& item : text.split(';', QString::SkipEmptyParts)) {
+            const QString id = item.section('=', 0, 0).trimmed();
+            if (id.contains('/'))
+                  take(i, id.section('/', 0, 0), id.section('/', 1), item.section('=', 1).trimmed());
+            }
+      }
+
 static std::shared_ptr<Ini> read(const QString& path)
       {
       auto i = std::make_shared<Ini>();
-      if (path.isEmpty() || !QFileInfo::exists(path))
+      if (path.isEmpty() || !QFileInfo::exists(path)) {
+            takeEnvironment(*i);
             return i;
+            }
       QSettings st(path, QSettings::IniFormat);
       for (const QString& group : st.childGroups()) {
             st.beginGroup(group);
@@ -1047,6 +1083,7 @@ static std::shared_ptr<Ini> read(const QString& path)
             }
       for (const QString& key : st.childKeys())               // (keys outside any section)
             i->warnings << QString("unknown key %1 (ignored: no section)").arg(key);
+      takeEnvironment(*i);
       return i;
       }
 
@@ -1142,15 +1179,53 @@ double iniValue(const char* id)
 
 const char* metaTag = "playbackSettings";
 
-// (parsed from the score's tag, a pure function of its text: kept per thread for the last text asked, as every read of
-// a setting parsed the whole tag again, and a render reads thousands)
+// (the owner, 2026-12-14: "playback adjustments in advanced options should have NO score specific settings": a score's
+// metaTag playbackSettings is no longer read. Tools and tests give a score values of its own in memory instead, never
+// saved: setScoreOverrides)
+static std::mutex overridesMutex;
+static std::map<const MasterScore*, QString> overridesOf;
+static std::atomic<int> overridesCount { 0 };
+
+void setScoreOverrides(const Score* score, const QString& text)
+      {
+      if (!score || !score->masterScore())
+            return;
+      std::lock_guard<std::mutex> lock(overridesMutex);
+      if (text.isEmpty())
+            overridesOf.erase(score->masterScore());
+      else
+            overridesOf[score->masterScore()] = text;
+      overridesCount = int(overridesOf.size());
+      }
+
+QString scoreOverrides(const Score* score)
+      {
+      if (!overridesCount || !score || !score->masterScore())
+            return QString();
+      std::lock_guard<std::mutex> lock(overridesMutex);
+      auto it = overridesOf.find(score->masterScore());
+      return it == overridesOf.end() ? QString() : it->second;
+      }
+
+void forgetScore(const MasterScore* score)
+      {
+      if (!overridesCount)
+            return;
+      std::lock_guard<std::mutex> lock(overridesMutex);
+      overridesOf.erase(score);
+      overridesCount = int(overridesOf.size());
+      }
+
+// (parsed from the overrides' text, a pure function of it: kept per thread for the last text asked, as every read of
+// a setting parsed the whole text again, and a render reads thousands)
 static std::shared_ptr<const std::map<QString, double>> scoreValuesShared(const Score* score)
       {
       static const std::shared_ptr<const std::map<QString, double>> none = std::make_shared<const std::map<QString, double>>();
-      if (!score || !score->masterScore())
+      if (!overridesCount || !score || !score->masterScore())
             return none;
-      static const QString key = QString::fromLatin1(metaTag);
-      const QString tag = score->masterScore()->metaTag(key);
+      const QString tag = scoreOverrides(score);
+      if (tag.isEmpty())
+            return none;
       thread_local QString lastTag;
       thread_local std::shared_ptr<const std::map<QString, double>> last;
       if (last && tag == lastTag)

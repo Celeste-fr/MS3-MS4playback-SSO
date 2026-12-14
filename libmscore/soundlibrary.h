@@ -508,8 +508,8 @@ struct LibInstrument {
       bool hasSectionLevel2 { false };
       // the section level [levels] sectionBalance plays: 0 none, 1 sectionLevel, 2 sectionLevel2 (else sectionLevel)
       double sectionLevelFor(int mode) const { return mode <= 0 ? 0.0 : mode == 2 && hasSectionLevel2 ? sectionLevel2Db : sectionLevelDb; }
-      // [levels] stringSections (contextlevel.h › String section size; the owner, 2026-11-16: a score says full or chamber
-      // strings, the composer's choice): which of the five string sections the patch plays (<Instrument strings=
+      // a part's own players (partplayers.h, contextlevel.h › Players per part; the owner, 2026-12-14: set on the staff, the
+      // composer's choice): which of the five string sections the patch plays (<Instrument strings=
       // "violins1|violins2|violas|celli|basses">, on the main patch; its extras take it) and how many players its recording
       // has (<Instrument players>: SSO 16 / 14 / 12 / 10 / 8, Spitfire's product page; Vial's SSO imitations the same).
       // 0: not a string section (solo strings, the Strings Ensemble, every other patch)

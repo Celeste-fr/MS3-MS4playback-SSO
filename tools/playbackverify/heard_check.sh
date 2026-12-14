@@ -5,7 +5,8 @@
 #    heard_summary.py over them: <HC_WORK>/summary/summary.md, summary.json (take-to-take spread per patch x situation)
 # 1. the events as playback renders them and the audit's predictions (tst_playbackaudit auditScore, MS_AUDIT_DUMP)
 # 2. HC_RENDER=kthost: one kthost event file per route (heard_check.py events); HC_RENDER=export: a copy of the score with
-#    the dump's settings as its playbackSettings metaTag (heard_check.py score; a MusicXML score imported by the VM's
+#    the dump's settings as MS_PLAYBACK_SETTINGS in the VM's command (a score's playbackSettings metaTag is ignored
+#    since 2026-12-14) (heard_check.py score; a MusicXML score imported by the VM's
 #    MuseScore first, and the dump made from that copy too)
 # 3. copied to the Windows VM and rendered there through Kontakt + the library, fetched: kthost (heard_check_vm.cmd: each
 #    route alone, MuseScore's setup of its patch) or MuseScore's own export (heard_export_vm.cmd: --verify-playback
@@ -140,6 +141,9 @@ if [ "$RENDER" = export ]; then
   $SSH "if not exist $VMRUN mkdir $VMRUN" || exit 2
   sed "s/^set MS_FREE_MEMORY_MB=16384/set MS_FREE_MEMORY_MB=$MEM/; s/\$/\r/" "$HERE/heard_export_vm.cmd" > "$WORK/heard_export_vm.cmd"
   for E in ${HC_VM_ENV:-}; do sed -i "s/^setlocal\r\$/setlocal\r\nset \"$E\"\r/" "$WORK/heard_export_vm.cmd"; done
+  # (the dump's settings over the VM's playback.ini: MuseScore no longer reads a score's playbackSettings metaTag)
+  awk -v v="$(cat "$WORK/settings.txt")" '{ print } /^setlocal\r$/ { printf "set \"MS_PLAYBACK_SETTINGS=%s\"\r\n", v }' \
+    "$WORK/heard_export_vm.cmd" > "$WORK/heard_export_vm.cmd.new" && mv "$WORK/heard_export_vm.cmd.new" "$WORK/heard_export_vm.cmd"
   if [ "$SPLIT" = parts ]; then
     # (one copy per library part; the parts asked for only)
     mkdir -p "$WORK/split"

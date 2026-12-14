@@ -925,6 +925,64 @@
        </widget>
       </item>
       <item>
+       <widget class="QFrame" name="playersFrame">
+        <layout class="QHBoxLayout" name="playersLayout">
+         <property name="spacing">
+          <number>6</number>
+         </property>
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QLabel" name="labelPlayers">
+           <property name="text">
+            <string>Players:</string>
+           </property>
+           <property name="buddy">
+            <cstring>players</cstring>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="Ms::PlayersSpinBox" name="players">
+           <property name="accessibleName">
+            <string>Players</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <spacer name="horizontalSpacerPlayers">
+           <property name="orientation">
+            <enum>Qt::Horizontal</enum>
+           </property>
+           <property name="sizeHint" stdset="0">
+            <size>
+             <width>40</width>
+             <height>20</height>
+            </size>
+           </property>
+          </spacer>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="playersInfo">
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
        <widget class="QCheckBox" name="singleNoteDynamics">
         <property name="accessibleName">
          <string>Use single note dynamics</string>
@@ -1012,6 +1070,11 @@
    <extends>QPushButton</extends>
    <header>awl/colorlabel.h</header>
    <container>1</container>
+  </customwidget>
+  <customwidget>
+   <class>Ms::PlayersSpinBox</class>
+   <extends>QSpinBox</extends>
+   <header>playersspinbox.h</header>
   </customwidget>
  </customwidgets>
  <tabstops>
