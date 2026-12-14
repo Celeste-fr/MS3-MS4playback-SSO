@@ -229,7 +229,10 @@ class Vst3Synth : public Synthesizer {
       void setPlugin(int slot, std::unique_ptr<Vst3Plugin> plugin);
       std::unique_ptr<Vst3Plugin> takePlugin(int slot);
       int slotCount() const;
-      void idle();                        // Vst3Plugin::idle of each
+      // Vst3Plugin::idle of each. waitMs >= 0: gives up (false) when the slots' lock isn't free within waitMs (the
+      // GUI's 50 ms timer: the audio thread may hold it through a hung helper's block, up to Vst3Remote's HUNG_MS, and
+      // the next tick tries again); -1 waits for it
+      bool idle(int waitMs = -1);
       void beginExport(float sampleRate); // the calling thread plays them, offline
       void endExport();
       };

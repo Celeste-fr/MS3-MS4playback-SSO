@@ -218,7 +218,8 @@ class Seq : public QObject, public Sequencer {
       EventMap countInEvents;             // playlist of any metronome countin clicks
       // renderAgainPlaying: the playlist rendered again while playing, taken by the realtime thread
       // (swapEventsRT), then the old one, freed in the gui thread; _swapState 0 none, 1 waiting for the
-      // realtime thread, 2 taken
+      // realtime thread, 3 the realtime thread swapping (claimed from 1 by compare-exchange: the gui's timeout
+      // takes back only an unclaimed 1), 2 taken
       EventMap _swapEvents;
       std::atomic<int> _swapState { 0 };
       void swapEventsRT();
@@ -351,6 +352,7 @@ class Seq : public QObject, public Sequencer {
       // pressed (the stop's block drops what was rendered ahead); a seek's marks held until the jump is heard
       RenderAhead _ra;
       std::atomic<int> _raMode { 0 };                 // 0 direct (the callback renders), 1 render ahead, 2 closing (silence)
+      std::atomic<int> _inCallback { 0 };             // audio callbacks inside process() now (exit: none in mode 1)
       RenderAhead::Block _raBlock;
       bool _raProducing { false };
       bool _raEligible { false };

@@ -50,6 +50,10 @@
 //  helper's start, the default again in the helper), and makes it dead the same way.
 //  SoundLibraryHost::checkHostProcesses says so (status bar, load times.log), stops a playback that used them, loads the
 //  lost instances again (a new helper, from their setups and prepared states) and plays on.
+//  A helper ends with MuseScore whatever ends it: Windows by a job object, Linux by PR_SET_PDEATHSIG, which fires when
+//  the forking THREAD ends, so every helper is forked on one thread that lives as long as MuseScore (forkOnSpawnThread;
+//  a load on a std::async thread spawned a helper that was killed when that thread returned: 2026-12-14). The helper
+//  keeps its pipe ends from processes a plug-in starts (not inheritable / close-on-exec), so its end closes the pipe.
 //
 //  kheap (processallocator.h) in a helper: ProcessAllocator::start() as in MuseScore, i.e. #480's scoped mode: mimalloc
 //  only on a thread inside a LoadScope (Vst3Plugin::setState, here on the helper's main thread, where Kontakt does the

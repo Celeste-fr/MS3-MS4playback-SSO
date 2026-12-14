@@ -265,6 +265,7 @@ class TestSoundLibrary : public QObject, public MTest
       void remoteParallelLoad();
       void remoteNoStall();
       void remoteKilled();
+      void remoteSpawnedOnEndedThread();
       void remoteKilledWrites();
       void remoteHung();
       void mixerScore();
@@ -12362,6 +12363,45 @@ void TestSoundLibrary::remoteNoStall()
       QVERIFY2(loadSeconds >= 1.2, qPrintable(QString::number(loadSeconds)));      // (the loads were slow)
       QVERIFY2(maxNs < 50 * 1000000LL, qPrintable(QString("%1 ms").arg(maxNs / 1e6)));
       QCOMPARE(int(silent), 0);                       // (slot 0 sounded throughout)
+      }
+
+//---------------------------------------------------------
+//   remoteSpawnedOnEndedThread
+//    (finding 2 of 2026-12-14) a helper spawned by a load on a thread that then ends, as SoundLibraryHost's std::async
+//    loads do: on Linux its PR_SET_PDEATHSIG fired when the forking thread ended, the helper SIGKILLed and the patch
+//    silent. Every helper is forked on one long-lived thread now: it lives on and plays
+//---------------------------------------------------------
+
+void TestSoundLibrary::remoteSpawnedOnEndedThread()
+      {
+      HostProcesses hp(2);
+      const int rate = 48000;
+      Vst3Synth vst;
+      vst.init(rate);
+      Vst3Remote::takeEnded();
+      QString error;
+      std::unique_ptr<Vst3Plugin> loaded;
+      std::thread([&]() { loaded = Vst3Plugin::load(TESTSYNTH, rate, 512, &error, "patch on a thread"); }).join();
+      QVERIFY2(loaded, qPrintable(error));
+      QVERIFY(loaded->hostPid() > 0);
+      vst.setPlugin(0, std::move(loaded));
+      // (the death signal came at once when the thread ended: well within this)
+      QThread::msleep(500);
+      QVERIFY(vst.plugin(0)->alive());
+      std::vector<float> b(2 * 512, 0.f);
+      vst.play(PlayEvent(ME_CONTROLLER, 0, 1, 100));
+      vst.play(PlayEvent(ME_NOTEON, 0, 64, 100));
+      std::vector<float> all;
+      for (int i = 0; i < 40; ++i) {
+            std::fill(b.begin(), b.end(), 0.f);
+            vst.process(512, b.data(), nullptr, nullptr);
+            all.insert(all.end(), b.begin(), b.end());
+            }
+      vst.play(PlayEvent(ME_NOTEON, 0, 64, 0));
+      QVERIFY(peak(all) > 0.02f);
+      QVERIFY(vst.plugin(0)->alive());
+      QVERIFY(Vst3Remote::takeEnded().empty());
+      vst.takePlugin(0);
       }
 
 //---------------------------------------------------------

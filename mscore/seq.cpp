@@ -407,10 +407,17 @@ void Seq::exit()
             if (MScore::debugMode)
                   qDebug("Stop I/O");
             stopWait();
-            _raMode = 2;            // (the callbacks until the driver is gone: silence)
+            // the producer ended BEFORE the driver goes: it plays processDirect, which uses _driver (state, MIDI out,
+            // sync) after it has set STOP, so stopWait() returns while it may still run (finding 6 of 2026-12-14). The
+            // callbacks play silence from here (mode 2); one already past its mode check may still be in _ra.process:
+            // waited for, before _ra.stop() empties the ring (_inCallback and _raMode both sequentially consistent: a
+            // callback either counted before this store, or sees mode 2)
+            _raMode = 2;
+            for (int i = 0; i < 1000 && _inCallback.load() > 0; ++i)
+                  QThread::usleep(500);
+            _ra.stop();
             delete _driver;
             _driver = 0;
-            _ra.stop();
             _raMode = 0;
             }
       }
@@ -796,7 +803,11 @@ void Seq::recomputeMaxMidiOutPort()
 
 void Seq::processMessages()
       {
-      if (_swapState.load() == 1)
+      // (claimed 1 -> 3 first: renderAgainPlaying's timeout takes it back 1 -> 0 only while unclaimed, so it never clears
+      // _swapEvents under the swap, nor is 2 left after a timeout, which stopped every later render-again: finding 3 of
+      // 2026-12-14)
+      int waiting = 1;
+      if (_swapState.load() == 1 && _swapState.compare_exchange_strong(waiting, 3))
             swapEventsRT();
       for (;;) {
             if (toSeq.empty())
@@ -1578,7 +1589,12 @@ void Seq::processDirect(unsigned framesPerPeriod, float* buffer)
 void Seq::process(unsigned framesPerPeriod, float* buffer)
       {
       const std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
-      const int mode = _raMode.load(std::memory_order_acquire);
+      struct InCallback {
+            std::atomic<int>& n;
+            explicit InCallback(std::atomic<int>& c) : n(c) { n.fetch_add(1); }
+            ~InCallback() { n.fetch_sub(1); }
+            } inCallback(_inCallback);
+      const int mode = _raMode.load();
       if (mode == 1) {
             const bool underrun = _ra.process(framesPerPeriod, buffer, _capture);
             guardOutput(framesPerPeriod, buffer, _ra.heardPlaying());
@@ -1961,6 +1977,9 @@ void Seq::renderAgainPlaying()
             playlistChanged = true;
             return;
             }
+      // (claimed by the realtime thread: 3 while it swaps, a short section; 2 once taken)
+      while (_swapState.load() == 3)
+            QThread::yieldCurrentThread();
       _swapEvents.clear();                // (the old playlist)
       mutex.lock();
       guiPos = events.lower_bound(utick);

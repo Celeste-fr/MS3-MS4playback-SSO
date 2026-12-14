@@ -154,7 +154,7 @@ SoundLibraryHost::SoundLibraryHost()
       connect(&_idle, &QTimer::timeout, this, [this]() {
             if (Vst3Synth* s = synth()) {
                   LagProbe::Scope probe("host idle: Vst3Synth::idle");
-                  s->idle();
+                  s->idle(20);            // (given up while the audio thread holds the slots: the next tick)
                   checkHostProcesses();
                   }
             // (loads the score no longer needs, finished while no preload runs: spares, or into their free slots, released

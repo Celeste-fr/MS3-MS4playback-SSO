@@ -307,8 +307,14 @@ class Signal {
             }
       bool waitFor(int ms)
             {
+            // (on the monotonic clock where glibc has sem_clockwait, 2.30 on: a wall-clock step mustn't stretch or cut
+            // HUNG_STEP_MS)
             timespec t;
+#if defined(__GLIBC__) && (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 30))
+            clock_gettime(CLOCK_MONOTONIC, &t);
+#else
             clock_gettime(CLOCK_REALTIME, &t);
+#endif
             t.tv_sec += ms / 1000;
             t.tv_nsec += long(ms % 1000) * 1000000L;
             if (t.tv_nsec >= 1000000000L) {
@@ -316,7 +322,11 @@ class Signal {
                   t.tv_nsec -= 1000000000L;
                   }
             int r;
+#if defined(__GLIBC__) && (__GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 30))
+            while ((r = sem_clockwait(_s, CLOCK_MONOTONIC, &t)) != 0 && errno == EINTR) {}
+#else
             while ((r = sem_timedwait(_s, &t)) != 0 && errno == EINTR) {}
+#endif
             return r == 0;
             }
 #endif
@@ -704,6 +714,45 @@ static HANDLE job()
       }
 #endif
 
+#ifndef _WIN32
+// Linux: PR_SET_PDEATHSIG signals the helper when the THREAD that forked it ends (prctl(2)), not MuseScore: a helper
+// spawned by a load on a std::async thread (SoundLibraryHost's background loads) was SIGKILLed as soon as that thread
+// returned, its instances silent, and after MAX_HELPER_ENDS such ends the patch given up (the review of 2026-12-14,
+// finding 2). So every helper is forked on this one thread, which lives as long as MuseScore's process
+static pid_t forkOnSpawnThread(const std::function<pid_t()>& forkIt)
+      {
+      struct Spawner {
+            std::mutex callers;           // (one fork at a time)
+            std::mutex m;
+            std::condition_variable cv;
+            const std::function<pid_t()>* job { nullptr };
+            bool done { false };
+            pid_t result { -1 };
+            };
+      static Spawner* s = []() {
+            Spawner* sp = new Spawner;    // (never freed: the thread outlives every caller)
+            std::thread([sp]() {
+                  std::unique_lock<std::mutex> lock(sp->m);
+                  while (true) {
+                        sp->cv.wait(lock, [sp]() { return sp->job != nullptr; });
+                        sp->result = (*sp->job)();
+                        sp->job = nullptr;
+                        sp->done = true;
+                        sp->cv.notify_all();
+                        }
+                  }).detach();
+            return sp;
+            }();
+      std::lock_guard<std::mutex> one(s->callers);
+      std::unique_lock<std::mutex> lock(s->m);
+      s->done = false;
+      s->job = &forkIt;
+      s->cv.notify_all();
+      s->cv.wait(lock, [&]() { return s->done; });
+      return s->result;
+      }
+#endif
+
 static QString hostExecutable()
       {
       const QByteArray env = qgetenv("MS_VST3_HOST_EXE");
@@ -809,18 +858,21 @@ bool Process::start(const QString& exe, const QString& prewarm, QString* error)
             argv.push_back(a.data());
       argv.push_back(nullptr);
       const pid_t parent = getpid();
-      const pid_t p = fork();
-      if (p == 0) {
-            // (between fork and exec: async-signal-safe calls only)
-            prctl(PR_SET_PDEATHSIG, SIGKILL);
-            signal(SIGPIPE, SIG_DFL);     // (ignored in MuseScore, and an ignored signal stays ignored across exec)
-            if (getppid() != parent)
-                  _exit(1);
-            fcntl(in[0], F_SETFD, 0);
-            fcntl(out[1], F_SETFD, 0);
-            execv(argv[0], argv.data());
-            _exit(127);
-            }
+      const pid_t p = forkOnSpawnThread([&]() {
+            const pid_t f = fork();
+            if (f == 0) {
+                  // (between fork and exec: async-signal-safe calls only)
+                  prctl(PR_SET_PDEATHSIG, SIGKILL);
+                  signal(SIGPIPE, SIG_DFL);     // (ignored in MuseScore, and an ignored signal stays ignored across exec)
+                  if (getppid() != parent)
+                        _exit(1);
+                  fcntl(in[0], F_SETFD, 0);
+                  fcntl(out[1], F_SETFD, 0);
+                  execv(argv[0], argv.data());
+                  _exit(127);
+                  }
+            return f;
+            });
       ::close(in[0]);
       ::close(out[1]);
       if (p < 0) {
@@ -1345,7 +1397,12 @@ std::unique_ptr<Instance> Instance::load(const QString& path, double sampleRate,
       if (sent)
             ds >> ok >> err;
       if (!ok) {
-            const QString why = sent ? err : QString("the helper %1 ended (%2)").arg(proc->index).arg(proc->exitText);
+            QString exitText;
+            {
+                  std::lock_guard<std::mutex> lock(proc->waitMutex);   // (died() writes it on the watcher)
+                  exitText = proc->exitText;
+            }
+            const QString why = sent ? err : QString("the helper %1 ended (%2)").arg(proc->index).arg(exitText);
             in.reset();
             return fail(why);
             }
@@ -1592,6 +1649,7 @@ class Child {
             writeMessage(out, m);
             }
       bool showEditor(quint32 id, Vst3Plugin* p, const QString& title);
+      void closeEditor(quint32 id);
       };
 
 
@@ -1617,6 +1675,18 @@ bool Child::showEditor(quint32 id, Vst3Plugin* p, const QString& title)
       w->raise();
       w->activateWindow();
       return true;
+      }
+
+// (the entry erased before the window is deleted: its destroyed() erases the entry too, and an iterator kept over the
+// delete would be erased a second time, dangling: the review of 2026-12-14, finding 1)
+void Child::closeEditor(quint32 id)
+      {
+      auto e = editors.find(id);
+      if (e == editors.end())
+            return;
+      QWidget* w = e->second;
+      editors.erase(e);
+      delete w;
       }
 
 static void replay(Vst3Plugin* p, const Command* c, int n)
@@ -1758,8 +1828,12 @@ void Child::settleLoop()
                   serve(in);
             }
             in->h->doneSeq.store(want, std::memory_order_release);
-            in->settling = false;
+            // (posted before settling is cleared: DESTROY frees the instance once settling is false, so nothing of it may be
+            // touched after; the audio thread skipped this instance while it settled, so it looks again: a request that
+            // came meanwhile, another REQ_SETTLE among them, isn't left waiting for some other instance's post)
             in->done.post();
+            in->settling = false;
+            req.post();
             }
       }
 
@@ -1848,11 +1922,7 @@ void Child::handle(const QByteArray& request)
                   in = i->second.get();
       }
       if (op == Op::DESTROY) {
-            auto e = editors.find(id);
-            if (e != editors.end()) {
-                  delete e->second;
-                  editors.erase(e);
-                  }
+            closeEditor(id);
             std::unique_ptr<ChildInstance> gone;
             {
                   std::lock_guard<std::mutex> lock(table);     // (not while the audio thread plays it)
@@ -1993,14 +2063,9 @@ void Child::handle(const QByteArray& request)
                   o << showEditor(id, p, title);
                   break;
                   }
-            case Op::CLOSE_EDITOR: {
-                  auto e = editors.find(id);
-                  if (e != editors.end()) {
-                        delete e->second;
-                        editors.erase(e);
-                        }
+            case Op::CLOSE_EDITOR:
+                  closeEditor(id);
                   break;
-                  }
             case Op::BACKGROUND_MARK:
                   in->since.reset(new BackgroundLoad);
                   break;
@@ -2038,11 +2103,17 @@ int childMain(int argc, char** argv)
 #ifdef _WIN32
       c.in = reinterpret_cast<HANDLE>(quintptr(QByteArray(argv[2]).toULongLong()));
       c.out = reinterpret_cast<HANDLE>(quintptr(QByteArray(argv[3]).toULongLong()));
+      // (inherited, so inheritable: not passed on to a process a plug-in starts, which would keep MuseScore's reader of
+      // this helper's answers from seeing the pipe's end when the helper ends: finding 7 of 2026-12-14)
+      SetHandleInformation(c.in, HANDLE_FLAG_INHERIT, 0);
+      SetHandleInformation(c.out, HANDLE_FLAG_INHERIT, 0);
       if (!c.req.open(QString::fromUtf8(argv[4]), nullptr))
             return 3;
 #else
       c.in = QByteArray(argv[2]).toInt();
       c.out = QByteArray(argv[3]).toInt();
+      fcntl(c.in, F_SETFD, FD_CLOEXEC);   // (as on Windows: not passed on to a process a plug-in starts)
+      fcntl(c.out, F_SETFD, FD_CLOEXEC);
       if (!c.reqShm.open(QString::fromUtf8(argv[4]), 64 + SEM_SPACE) || !c.req.open(QString(), c.reqShm.data()))
             return 3;
 #endif
@@ -2079,9 +2150,11 @@ int childMain(int argc, char** argv)
             c.settleCv.notify_all();
       }
       c.settler.join();
-      for (auto& e : c.editors)
+      // (the map taken first: each window's destroyed() erases its entry from c.editors, now empty)
+      std::map<quint32, QWidget*> windows;
+      windows.swap(c.editors);
+      for (auto& e : windows)
             delete e.second;
-      c.editors.clear();
       {
             std::lock_guard<std::mutex> lock(c.table);
             c.instances.clear();

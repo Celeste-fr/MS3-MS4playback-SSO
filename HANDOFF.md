@@ -107,6 +107,18 @@ The owner's goal for October 2026: everything a later AI needs to make playback 
 
 # Work log (dated, roughly newest first; the top part wins where they differ)
 
+## Engine race fixes (branch `engine-race-fixes`, 2026-12-14, from main ab7c35258c; not merged)
+
+A read-only review's ten findings on render ahead, the slots' lock and the helper processes (commit message: each one, real
+or not). Fixed: the helper's editor teardown erasing a map entry twice (`Child::closeEditor`); Linux helpers killed by
+PR_SET_PDEATHSIG when the loading std::async thread ended (forked on one long-lived thread, `forkOnSpawnThread`; test
+`tst_soundlibrary::remoteSpawnedOnEndedThread`); renderAgainPlaying's timeout racing the realtime swap (`_swapState` 3 =
+claimed); `Seq::exit` deleting the driver while the render-ahead producer still used it (producer stopped first, callbacks
+counted by `_inCallback`); the settle thread's post after its instance could be freed; the GUI's idle timer waiting up to
+15 s for a hung helper's block (`Vst3Synth::idle(20)`); smaller ones (exitText under its mutex, sem_clockwait, the audio
+scratch pre-sized, the helper's pipe ends not inherited). Left with a design in the commit message: a time limit on every
+waited helper call (5), the other GUI holds of the slots' lock during a hung helper (rest of 4), Windows' reader join (7).
+
 ## Paused 2026-10-25 (the owner: "pause project"; superseded by "Current state (2026-10-29)")
 
 State: integrate-1017 has everything through chunk-equal (live playback's chunks = the whole render); last build for the

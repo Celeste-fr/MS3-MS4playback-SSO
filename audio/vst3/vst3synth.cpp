@@ -162,6 +162,8 @@ Vst3Synth::Vst3Synth()
       for (auto& s : _sounding)
             s.fill(0);
       _parameters.resize(MAX_SLOTS);      // (setParameterIds swaps a slot's table in: nothing allocated under the lock)
+      // (process() grows it on the audio thread only for a block larger than this: finding 10 of 2026-12-14)
+      _scratch.resize(2 * 16384);
       }
 
 Vst3Synth::~Vst3Synth()
@@ -765,18 +767,33 @@ int Vst3Synth::slotCount() const
 // the dynamics), and the audio thread waited. Only this (GUI) thread changes the slots. The slots collected into a fixed
 // array (the held section allocates nothing: before slot-lock its push_backs, every 50 ms while playing, were the hold
 // the audio thread's try_lock met); Vst3Plugin::idle takes the lock only to swap its MIDI mapping in
-void Vst3Synth::idle()
+bool Vst3Synth::idle(int waitMs)
       {
       std::array<Vst3Plugin*, MAX_SLOTS> plugins {};
       size_t n = 0;
       {
-            SlotsLock lock(this, "idle");
+            std::unique_lock<std::mutex> lock(_mutex, std::defer_lock);
+            if (waitMs < 0)
+                  lock.lock();
+            else {
+                  // (finding 4 of 2026-12-14: the GUI froze while the audio thread waited, under the lock, for a block a
+                  // hung helper never answered)
+                  const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(waitMs);
+                  while (!lock.try_lock()) {
+                        if (std::chrono::steady_clock::now() >= until)
+                              return false;
+                        std::this_thread::sleep_for(std::chrono::microseconds(200));
+                        }
+                  }
+            _holder.store("idle", std::memory_order_relaxed);
             for (auto& p : _slots)
                   if (p && n < plugins.size())
                         plugins[n++] = p.get();
+            _holder.store(nullptr, std::memory_order_relaxed);
       }
       for (size_t i = 0; i < n; ++i)
             plugins[i]->idle(&_mutex);
+      return true;
       }
 
 //---------------------------------------------------------
