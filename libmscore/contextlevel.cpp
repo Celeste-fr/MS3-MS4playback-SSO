@@ -1142,5 +1142,17 @@ void dropWarmup()
       trimJob.reset();
       }
 
+void forgetScore(const MasterScore* score)
+      {
+      if ((rangeJob && rangeJob->score == score) || (trimJob && trimJob->score == score))
+            dropWarmup();
+      {
+            QMutexLocker lock(&volumesMutex);
+            volumesCache.erase(score);
+      }
+      QMutexLocker lock(&trimMutex);
+      trimCache.erase(score);
+      }
+
 }     // namespace ContextLevel
 }     // namespace Ms

@@ -85,4 +85,11 @@ void EditWarmup::cancel()
       done();
       }
 
+void EditWarmup::scoreClosed(const MasterScore* s)
+      {
+      if (_score.data() == s)
+            cancel();
+      ContextLevel::forgetScore(s);
+      }
+
 }     // namespace Ms

@@ -394,8 +394,11 @@ ScriptEngine* ScriptEngine::self(lua_State* L)
 
 //---------------------------------------------------------
 //   hook
-//    every 1000 instructions: past the limit, or cancelled, raise the library's KILL error once. The script's
-//    pcall (the library's wrapper) and the library's own pcalls pass it on.
+//    every 1000 instructions: past the limit, or cancelled, raise the library's KILL error. The script's
+//    pcall (the library's wrapper) and the library's own pcalls pass it on. Once raised, the library gets
+//    KILL_GRACE instructions to report it, then KILL again every KILL_GRACE: a script's __close handler runs
+//    while the error unwinds and could loop forever otherwise (one raised KILL used to stop the counting).
+//    __gc can't run a script's code (no hook reaches a finalizer): the sandbox's setmetatable refuses it
 //---------------------------------------------------------
 
 void ScriptEngine::hook(lua_State* L, lua_Debug*)
@@ -403,9 +406,10 @@ void ScriptEngine::hook(lua_State* L, lua_Debug*)
       ScriptEngine* e = self(L);
       e->_instructions += 1000;
       if (e->_instructions < 0)
-            return;                             // fired already
-      if (e->_cancel.load() || (e->_instructionLimit > 0 && e->_instructions > e->_instructionLimit)) {
-            e->_instructions = std::numeric_limits<qint64>::min() / 2;
+            return;                             // (raised already: the grace)
+      if (e->_killed || e->_cancel.load() || (e->_instructionLimit > 0 && e->_instructions > e->_instructionLimit)) {
+            e->_killed = true;
+            e->_instructions = -KILL_GRACE;
             lua_rawgeti(L, LUA_REGISTRYINDEX, e->_kill);
             lua_error(L);
             }
@@ -792,7 +796,17 @@ struct RunArg {
       QByteArray code;
       int flags;
       ScriptResult* result;
+      lua_Integer matchBudget { 0 };      // (0: none)
       };
+
+static const char* const MATCH_BUDGET_KEY = "lua.matchbudget";    // (lstrlib.c's LUA_MATCHBUDGET)
+
+static int clearMatchBudget(lua_State* L)
+      {
+      lua_pushnil(L);
+      lua_setfield(L, LUA_REGISTRYINDEX, MATCH_BUDGET_KEY);
+      return 0;
+      }
 
 static QString fieldStr(lua_State* L, int idx, const char* k)
       {
@@ -823,11 +837,16 @@ static int runScript(lua_State* L)
       setBool(L, "persist", a->flags & ScriptEngine::Persist);
       setBool(L, "echo", a->flags & ScriptEngine::Echo);
       setInt(L, "limit", 0);                    // the hook of this engine limits
+      if (a->matchBudget > 0) {
+            lua_pushinteger(L, a->matchBudget);
+            lua_setfield(L, LUA_REGISTRYINDEX, MATCH_BUDGET_KEY);
+            }
       lua_call(L, 2, 1);
       const int r = lua_gettop(L);
       ScriptResult& res = *a->result;
       res.error     = fieldStr(L, r, "error");
       res.errorLine = fieldInt(L, r, "errorLine");
+      res.skipped   = fieldStr(L, r, "skipped");
       lua_getfield(L, r, "preview");
       res.preview = lua_toboolean(L, -1);
       lua_pop(L, 1);
@@ -866,14 +885,20 @@ ScriptResult ScriptEngine::run(const QString& code, int flags)
       RunArg a { _lib, code.toUtf8(), flags, &res };
       _cancel = false;
       _instructions = 0;
+      _killed = false;
+      // pattern matching's steps (thirdparty/lua lstrlib.c, LUA_MATCHBUDGET: C, out of the hook's reach): twice the
+      // instruction limit, shared by every find / match / gmatch / gsub of this run (runScript sets it, the run's end
+      // takes it away: the library's own helpers, check and completion, match as before)
+      a.matchBudget = _instructionLimit > 0 ? lua_Integer(_instructionLimit) * MATCH_STEPS_PER_INSTRUCTION : 0;
       lua_sethook(L, hook, LUA_MASKCOUNT, 1000);
       QString error;
       const bool ok = protectedCall(runScript, &a, &error);
       lua_sethook(L, nullptr, 0, 0);
+      protectedCall(clearMatchBudget, nullptr, nullptr);
       if (!ok) {                                // the library itself failed (out of memory, the limit inside it)
             res = ScriptResult();
             res.preview = flags & Preview;
-            if (_instructions < 0)
+            if (_killed)
                   res.error = "the script ran too long and was stopped (an endless loop?)";
             else if (error.contains("not enough memory"))
                   res.error = "the script used too much memory and was stopped";

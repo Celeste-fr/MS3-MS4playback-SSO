@@ -994,6 +994,11 @@ void ScriptConsole::showResult(const ScriptResult& r, ScriptEdit* edit, QLabel* 
             return;
             }
       edit->setError(0, QString());
+      if (preview && !r.skipped.isEmpty()) {
+            // (it would run twice, previewed and run: scorescript.lua › M.run)
+            setStatus(status, tr("No preview: the line uses the console's \"%1\"").arg(r.skipped), false);
+            return;
+            }
       QStringList parts;
       // (no %n: the plural forms would need a translation file even in English)
       const int notes = r.matched.size();

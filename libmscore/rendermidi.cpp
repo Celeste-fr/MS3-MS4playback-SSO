@@ -7177,7 +7177,9 @@ void MidiRenderer::renderScore(EventMap* events, const Context& ctx)
 //    strum levels back (guitarplayback.cpp). The ownership of a chunk boundary b: the chunk before owns events up to b
 //    when it is rendered first (playback going on); the chunk after b, rendered first (a seek, a start from b), takes
 //    its own notes' early events before b too (a pre-roll, from its earliest note-on of a note written from b on), and
-//    the chunk before rendered later stops there. Only the chunk's own notes go into the trace and the even-levels
+//    the chunk before rendered later stops there; such a chunk, rendered first, also restates at its cut what the events
+//    before it leave in force (stateBefore: controllers, programs, bends, parameters, low cut, keyswitches), as the whole
+//    render has them there. Only the chunk's own notes go into the trace and the even-levels
 //    information. Without library parts, or a chunk alone in its segment: rendered as before
 //---------------------------------------------------------
 
@@ -7284,11 +7286,13 @@ void MidiRenderer::renderChunk(const Chunk& chunk, EventMap* events, const Conte
             }
       // the boundaries' owners (libCut): set by the first chunk rendered next to them
       int low = std::numeric_limits<int>::min();
+      bool playedFirst = false;
       if (!segmentStart) {
             auto c = libCut.find(u1);
             if (c != libCut.end())
                   low = c->second;
             else {
+                  playedFirst = true;
                   // (rendered before the chunk before: a pre-roll of its own notes' early events)
                   low = u1;
                   for (const auto& te : all) {
@@ -7313,6 +7317,86 @@ void MidiRenderer::renderChunk(const Chunk& chunk, EventMap* events, const Conte
             }
       for (auto i = all.lower_bound(low); i != all.end() && i->first < high; ++i)
             events->insert(*i);
+      // a chunk played first (no chunk before it rendered: a seek, Play from a later bar) starts with what is in force at
+      // its cut, restated there ahead of its own events: before low lie the window's start events (programs, dynamics,
+      // Controllers, automation, CC11, the following low cut) and the switch its first note shares with the note before
+      // (finishLibraryEvents keeps one per patch); cut, the chunk played on the state the last play left (review2 F1,
+      // 2026-12-14). Rendered after the chunk before (playback going on, the export) nothing is restated: that chunk sent
+      // them. MS_CHUNK_RESTATE_OFF=1: none (tst_soundlibrary::chunkAloneState's positive control)
+      if (playedFirst && !qEnvironmentVariableIsSet("MS_CHUNK_RESTATE_OFF")) {
+            const std::vector<NPlayEvent> state = stateBefore(all, low);
+            const auto at = events->lower_bound(low);
+            for (const NPlayEvent& e : state)
+                  events->insert(at, std::make_pair(low, e));
+            }
+      }
+
+//---------------------------------------------------------
+//   stateBefore
+//    renderChunk: what the events before tick `low` leave in force, as events in their order: per route (a library
+//    route's port and channel, else the synthesizer's channel) the last of each controller (programs and banks too; not
+//    channel mode messages), pitch bend, program, plug-in parameter (by its index) and low cut, and the last of each
+//    keyswitch (its note-off after it when that came before low too)
+//---------------------------------------------------------
+
+std::vector<NPlayEvent> MidiRenderer::stateBefore(const EventMap& all, int low)
+      {
+      std::map<std::tuple<int, int, int>, std::pair<size_t, NPlayEvent>> last;
+      std::map<std::tuple<int, int, int>, size_t> offAfter;     // a keyswitch's note-off, by the index of its note-on's key
+      size_t index = 0;
+      for (auto i = all.begin(); i != all.end() && i->first < low; ++i, ++index) {
+            const NPlayEvent& e = i->second;
+            const int route = e.isExternal() ? 0x10000 + e.extPort() * 16 + e.extChannel() : e.channel();
+            int kind = -1, which = 0;
+            switch (e.type()) {
+                  case ME_CONTROLLER:
+                        if (e.controller() >= CTRL_ALL_SOUNDS_OFF && e.controller() <= 0x7f)
+                              break;
+                        kind = ME_CONTROLLER;
+                        which = e.controller();
+                        break;
+                  case ME_PITCHBEND:
+                  case ME_PROGRAM:
+                  case ME_LOWCUT:
+                        kind = e.type();
+                        break;
+                  case ME_PARAMETER:
+                        kind = ME_PARAMETER;
+                        which = e.dataA();
+                        break;
+                  case ME_NOTEON:
+                  case ME_NOTEOFF:
+                        if (e.librarySwitch()) {
+                              const auto key = std::make_tuple(route, int(ME_NOTEON), int(e.pitch()));
+                              if (e.type() == ME_NOTEON && e.velo() > 0) {
+                                    last[key] = { index, e };
+                                    offAfter.erase(key);
+                                    }
+                              else if (last.count(key))
+                                    offAfter[key] = index;
+                              }
+                        break;
+                  default:
+                        break;
+                  }
+            if (kind >= 0)
+                  last[std::make_tuple(route, kind, which)] = { index, e };
+            }
+      std::vector<std::pair<size_t, NPlayEvent>> ordered;
+      for (const auto& l : last) {
+            ordered.push_back(l.second);
+            auto off = offAfter.find(l.first);
+            if (off != offAfter.end()) {
+                  NPlayEvent o(l.second.second);
+                  o.setVelo(0);
+                  ordered.push_back({ off->second, o });
+                  }
+            }
+      std::stable_sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+      std::vector<NPlayEvent> out;
+      for (const auto& o : ordered)
+            out.push_back(o.second);
+      return out;
       }
 
 //---------------------------------------------------------
@@ -7332,12 +7416,14 @@ void MidiRenderer::renderWindow(const Chunk& chunk, EventMap* events, const Cont
                   std::vector<LibTrace>* trace = libTrace;
                   std::vector<EvenLevels::NoteInfo>* info = evenInfo;
                   std::map<const Part*, double>* tops = libRangeTops;
+                  const int snapshotAt = libSnapshotAt;      // (the probe's renderChunk resets it: the window's own)
                   libTrace = nullptr;
                   evenInfo = nullptr;
                   libRangeTops = nullptr;
                   libProbing = true;
                   renderChunk(first, &probe, ctx);
                   libProbing = false;
+                  libSnapshotAt = snapshotAt;
                   libTrace = trace;
                   evenInfo = info;
                   libRangeTops = tops;

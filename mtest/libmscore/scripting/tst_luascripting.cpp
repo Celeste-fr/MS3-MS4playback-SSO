@@ -8,6 +8,7 @@
 //  the file LICENCE.GPL
 //=============================================================================
 
+#include <QElapsedTimer>
 #include <QtTest/QtTest>
 #include "mtest/testutils.h"
 #include "libmscore/score.h"
@@ -402,6 +403,24 @@ void TestScripting::limits()
       QVERIFY2(r.error.contains("too much memory"), qPrintable(r.error));
       r = e.run("print(3)");
       QCOMPARE(printed(r), QString("3"));
+      // what used to escape the limit (2026-12-14, review3): a finalizer (no hook in it: refused), a __close handler
+      // (it runs while KILL unwinds: KILL again), a backtracking pattern (C: the match budget, lstrlib.c)
+      e.setInstructionLimit(200000);
+      e.setMemoryLimit(size_t(512) * 1024 * 1024);
+      r = e.run("setmetatable({}, {__gc = function() while true do end end})");
+      QVERIFY2(r.error.contains("__gc and __close"), qPrintable(r.error));
+      r = e.run("local mt = {}\nlocal t = setmetatable({}, mt)\nmt.__close = function() while true do end end\n"
+                "do local x <close> = t\nwhile true do end end");
+      QVERIFY2(r.error.contains("ran too long"), qPrintable(r.error));
+      QElapsedTimer timer;
+      timer.start();
+      r = e.run("local s = string.rep('a', 40)\nprint(s:find(string.rep('a*', 25) .. 'b'))");
+      QVERIFY2(r.error.contains("pattern too complex"), qPrintable(r.error));
+      r = e.run("local s = string.rep('a', 40)\nwhile true do pcall(string.match, s, string.rep('a-', 25) .. 'b') end");
+      QVERIFY2(r.error.contains("ran too long"), qPrintable(r.error));
+      QVERIFY2(timer.elapsed() < 20000, qPrintable(QString::number(timer.elapsed())));
+      r = e.run("print(('key = value'):match('(%w+)%s*=%s*(%w+)'))");
+      QCOMPARE(printed(r), QString("key  value"));
       }
 
 //---------------------------------------------------------
@@ -435,6 +454,15 @@ void TestScripting::console()
       e.resetConsole();
       r = e.runOnScore(score, "s", flags);
       QVERIFY(r.error.contains("isn't defined"));
+      // a preview of a line reaching a console function or table isn't run (it would act twice): reported as skipped
+      r = e.runOnScore(score, "n = 0\nfunction inc() n = n + 1 return n end", flags);
+      QVERIFY2(r.ok(), qPrintable(r.error));
+      e.setSnapshot(ScriptEngine::snapshot(score));
+      r = e.run("inc()", ScriptEngine::Preview | flags);
+      QCOMPARE(r.skipped, QString("inc"));
+      r = e.runOnScore(score, "inc()", flags);
+      QCOMPARE(r.log.size(), 1);
+      QCOMPARE(r.log[0].text, QString("1"));
       delete score;
       }
 

@@ -46,6 +46,8 @@ class EditWarmup : public QObject {
       void edited(Score* cs);                   // after a command (MuseScore::endCmd)
       bool pending(const Score* s) const;       // the score's renders not made yet (stopped)
       void cancel();                            // its score goes (dropped, warmed() sent)
+      void scoreClosed(const MasterScore* s);   // before s is deleted: its warm-up and kept results go
+                                                // (ContextLevel::forgetScore: the caches are keyed by the pointer)
 
    signals:
       void warmed();                            // pending no more
