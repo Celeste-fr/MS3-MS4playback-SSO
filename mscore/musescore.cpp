@@ -4172,6 +4172,7 @@ void MuseScore::removeTab(int i)
             f.remove();
             }
       LiveIntegration::LiveClipEditor::instance()->scoreClosed(score);   // editing a Live clip ends with its tab
+      EditWarmup::instance()->scoreClosed(score);                       // (its renders and kept results go with it)
       delete score;
       // Shouldn't be necessary... but fix #21841
       update();

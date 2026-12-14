@@ -119,6 +119,19 @@ presets, CC1 / CC11 / CC21 on channel 1; Linux Vial bundles in ~/MuseScore/ms3fo
 after vial sso's preset update, not shipped: paused too, its state in ~/vial-sso/HANDOFF.md; only CC1 works now). Owner limits: Max nearly out, then Pro (1/20 the usage): one subagent at a time, small
 targeted fixes, the owner picks what he hears.
 
+## Render chain and Lua fixes (branch `render-lua-fixes`, 2026-12-14, from main ab7c35258c; not merged)
+
+From two read-only bug hunts (/data/scratch/ms-lanes/review2, review3). A chunk played first (a seek, Play from a later bar)
+restates at its cut what the window before it leaves in force (`MidiRenderer::stateBefore`; tst_soundlibrary::chunkAloneState,
+positive control `MS_CHUNK_RESTATE_OFF=1`); whole render and chunks in order unchanged (dumpEvents before/after identical). Left:
+a route with no note in the chunk's window may keep another CC11 / switch at the cut (its next note-on sends its own). The start
+lead's probe keeps the window's `libSnapshotAt`. A closed score's caches and warm-up go (`ContextLevel::forgetScore`). Lua:
+setmetatable refuses `__gc` / `__close`, the hook raises KILL again after a grace (a `__close` added later), pattern matching
+has a step budget in C (thirdparty/lua lstrlib.c, README.fork.txt; not in the browser playground's Fengari), a console line
+reaching a console function or table isn't previewed. Update Live Set checks the compressed size; Create Live Set backs a
+replaced set up first. Running `builds/main/main/mscore` directly aborts with "No workspaces found": use
+`tools/roundtrip/portable_fork.sh` (the share layout), as before.
+
 ## Lua console (branch `lua-console`, 2026-11-09, from main 58984383d6; merged into main)
 
 Score scripting in Lua, decided with the owner 2026-11-09 and adjusted by the design critic's eleven points the same

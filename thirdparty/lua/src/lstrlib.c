@@ -362,6 +362,8 @@ typedef struct MatchState {
   lua_State *L;
   int matchdepth;  /* control for recursive depth (to avoid C stack overflow) */
   unsigned char level;  /* total number of captures (finished or unfinished) */
+  int limited;  /* (MuseScore) a step budget in the registry (LUA_MATCHBUDGET) */
+  lua_Integer budget;  /* (MuseScore) its steps left, while this call runs */
   struct {
     const char *init;
     ptrdiff_t len;
@@ -371,6 +373,39 @@ typedef struct MatchState {
 
 /* recursive function */
 static const char *match (MatchState *ms, const char *s, const char *p);
+
+
+/*
+** (MuseScore, libmscore/script: README.fork.txt) A step budget for pattern matching, which runs in C where
+** no instruction hook reaches it (a backtracking pattern could run for minutes): when the registry holds an
+** integer at LUA_MATCHBUDGET, each match step and each character a repetition scans takes one, shared by
+** every find / match / gmatch / gsub until the host sets it again; none left raises "pattern too complex".
+** Without it, Lua as released. The count is read at a call's start and written back at its end, around a
+** gsub replacement function (which may match too) and before the error.
+*/
+#define LUA_MATCHBUDGET "lua.matchbudget"
+
+static void getbudget (MatchState *ms) {
+  lua_State *L = ms->L;
+  ms->limited = (lua_getfield(L, LUA_REGISTRYINDEX, LUA_MATCHBUDGET) == LUA_TNUMBER) && lua_isinteger(L, -1);
+  ms->budget = ms->limited ? lua_tointeger(L, -1) : 0;
+  lua_pop(L, 1);
+}
+
+static void putbudget (MatchState *ms) {
+  if (ms->limited) {
+    lua_pushinteger(ms->L, ms->budget);
+    lua_setfield(ms->L, LUA_REGISTRYINDEX, LUA_MATCHBUDGET);
+  }
+}
+
+static void spend (MatchState *ms, lua_Integer n) {
+  if (ms->limited && (ms->budget -= n) < 0) {
+    ms->budget = 0;
+    putbudget(ms);
+    luaL_error(ms->L, "pattern too complex (it took too many steps)");
+  }
+}
 
 
 /* maximum recursion depth for 'match' */
@@ -508,6 +543,7 @@ static const char *max_expand (MatchState *ms, const char *s,
   ptrdiff_t i = 0;  /* counts maximum expand for item */
   while (singlematch(ms, s + i, p, ep))
     i++;
+  spend(ms, i);
   /* keeps trying to match with the maximum repetitions */
   while (i>=0) {
     const char *res = match(ms, (s+i), ep+1);
@@ -571,6 +607,7 @@ static const char *match (MatchState *ms, const char *s, const char *p) {
   if (l_unlikely(ms->matchdepth-- == 0))
     luaL_error(ms->L, "pattern too complex");
   init: /* using goto to optimize tail recursion */
+  spend(ms, 1);
   if (p != ms->p_end) {  /* end of pattern? */
     switch (*p) {
       case '(': {  /* start capture */
@@ -760,6 +797,7 @@ static void prepstate (MatchState *ms, lua_State *L,
   ms->src_init = s;
   ms->src_end = s + ls;
   ms->p_end = p + lp;
+  getbudget(ms);
 }
 
 
@@ -800,6 +838,7 @@ static int str_find_aux (lua_State *L, int find) {
       const char *res;
       reprepstate(&ms);
       if ((res=match(&ms, s1, p)) != NULL) {
+        putbudget(&ms);
         if (find) {
           lua_pushinteger(L, (s1 - s) + 1);  /* start */
           lua_pushinteger(L, res - s);   /* end */
@@ -809,6 +848,7 @@ static int str_find_aux (lua_State *L, int find) {
           return push_captures(&ms, s1, res);
       }
     } while (s1++ < ms.src_end && !anchor);
+    putbudget(&ms);
   }
   luaL_pushfail(L);  /* not found */
   return 1;
@@ -838,14 +878,17 @@ static int gmatch_aux (lua_State *L) {
   GMatchState *gm = (GMatchState *)lua_touserdata(L, lua_upvalueindex(3));
   const char *src;
   gm->ms.L = L;
+  getbudget(&gm->ms);  /* (the budget as it is now: between calls the host or another match spent it) */
   for (src = gm->src; src <= gm->ms.src_end; src++) {
     const char *e;
     reprepstate(&gm->ms);
     if ((e = match(&gm->ms, src, gm->p)) != NULL && e != gm->lastmatch) {
       gm->src = gm->lastmatch = e;
+      putbudget(&gm->ms);
       return push_captures(&gm->ms, src, e);
     }
   }
+  putbudget(&gm->ms);
   return 0;  /* not found */
 }
 
@@ -963,7 +1006,9 @@ static int str_gsub (lua_State *L) {
     reprepstate(&ms);  /* (re)prepare state for new match */
     if ((e = match(&ms, src, p)) != NULL && e != lastmatch) {  /* match? */
       n++;
+      putbudget(&ms);  /* (a replacement function may match too) */
       changed = add_value(&ms, &b, src, e, tr) | changed;
+      getbudget(&ms);
       src = lastmatch = e;
     }
     else if (src < ms.src_end)  /* otherwise, skip one character */
@@ -971,6 +1016,7 @@ static int str_gsub (lua_State *L) {
     else break;  /* end of subject */
     if (anchor) break;
   }
+  putbudget(&ms);
   if (!changed)  /* no changes? */
     lua_pushvalue(L, 1);  /* return original string */
   else {  /* something changed */

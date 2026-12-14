@@ -167,7 +167,7 @@ script queries the notes of a score and adds marks, `findall(strings, 1 <= measu
   General, `PREF_APP_PATHS_MYSCRIPTS`, `Documents/<app>/Scripts`; no fallback folder); highlighting, completion, error
   underline, hover help, live preview (`ScoreView::setScriptPreview`, on a worker thread). Headless: `mscore --lua script.lua
   score [-o out]`.
-- Tests: `lua_standalone libmscore/script/test/run.lua` (161 checks, no MuseScore), the playground's `test/run.js` (Fengari;
+- Tests: `lua_standalone libmscore/script/test/run.lua` (174 checks, no MuseScore), the playground's `test/run.js` (Fengari;
   `tools/scripting/update_playground.py <page>`), `tst_luascripting`.
 **Tuning** (`libmscore/tuning.h`): temperament (metaTag `temperament`, the Tuning plugin's JSON) + accidental rules
 (microtonal, HEJI, Johnston, stacked accidentals as hidden `Symbol`s) + the note's own tuning. `tuningtables.h` from
@@ -583,7 +583,7 @@ Last recorded counts (with init and cleanup; the date of each is in the commit t
 "Moved from CLAUDE.md, 2026-11-11"). Say which you ran; nothing here was re-run on the Linux dev machine for this file except
 the Lua standalone check.
 
-- `tst_soundlibrary`: 170 passed, 7 skipped with the default helpers (2026-11-12, with remoteNoStall; `vst3UnloadModules` skips with helpers); in-process
+- `tst_soundlibrary`: 171 passed, 7 skipped with the default helpers (2026-12-14, with chunkAloneState; `vst3UnloadModules` skips with helpers); in-process
   (`MS_VST3_HOST_PROCESSES=0`) 170 passed, 6 skipped before remoteNoStall (not re-run). The skips need the owner's files: `MS_ROUTES_SCORE`, `SSO_NKI` /
   `SSO_EMPTY`, `MS_EXTRACT_PLUGIN` + `MS_EXTRACT_OUT`; `SSO_KICKSTART_NKI` extends two Kontakt tests;
   `playbackVerifyRegression` needs `MS_VERIFY_REGRESSION` (VERIFY.md › Detector regression). `Playback::setIniValuesForTest`
@@ -603,7 +603,7 @@ the Lua standalone check.
   fork differs on purpose; `eventsMs4` against the fork's own `-ms4-ref.txt`: regenerate only for an intended change of the note
   model).
 - `tst_luascripting` (mtest/libmscore/scripting; `tst_scripting` is the QML plug-in test): 13 passed; the library alone:
-  `lua_standalone libmscore/script/test/run.lua`, 161 checks (target `lua_standalone`, no Qt).
+  `lua_standalone libmscore/script/test/run.lua`, 174 checks (target `lua_standalone`, no Qt).
 - Node tests in `tools/live/test`, Python tests in `tools/soundlibraries` pass; `tools/playbackverify/test_heard_check.py`: 23
   run, 1 skipped (`KeptRun` without `HC_CONTROL_DUMP` / `HC_CONTROL_WAVS`; `KnownAnswer` = the heard check's positive controls).
 - Untried with Kontakt / SSO unless docs say so; LIVE.md lists what only real Live can show.

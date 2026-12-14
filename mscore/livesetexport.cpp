@@ -737,6 +737,25 @@ static bool otherEnginesLeftOut(MasterScore* score, const SoundLib::Library& lib
              == QMessageBox::Ok;
       }
 
+//---------------------------------------------------------
+//   backUpSet
+//    Live's backup convention: an existing set copied to Backup/<name> [date time].als first (Update Live Set; Create
+//    Live Set replacing a set). false: error says why, nothing was changed
+//---------------------------------------------------------
+
+static bool backUpSet(const QString& path, QString* backup, QString* error)
+      {
+      *backup = LiveSetUpdate::backupPath(path, QDateTime::currentDateTime());
+      QDir().mkpath(QFileInfo(*backup).absolutePath());
+      for (int n = 2; QFileInfo::exists(*backup) && n < 100; ++n)
+            *backup = LiveSetUpdate::backupPath(path, QDateTime::currentDateTime()).replace("].als", QString("] %1.als").arg(n));
+      if (!QFile::copy(path, *backup)) {
+            *error = QObject::tr("The backup %1 could not be written. Nothing was changed.").arg(QDir::toNativeSeparators(*backup));
+            return false;
+            }
+      return true;
+      }
+
 void createLiveSetDialog(MasterScore* score, QWidget* parent, bool onlyMissing)
       {
       const QString title = onlyMissing ? QObject::tr("Add Missing Tracks") : QObject::tr("Create Live Set");
@@ -790,6 +809,14 @@ void createLiveSetDialog(MasterScore* score, QWidget* parent, bool onlyMissing)
                   }
             path = target;
             }
+      // a set replaced is kept first, as Update Live Set keeps one (the owner's edits in Live would be lost otherwise)
+      QString backup;
+      if (QFileInfo::exists(path) && !backUpSet(path, &backup, &error)) {
+            QMessageBox::warning(parent, title, error);
+            return;
+            }
+      if (!backup.isEmpty())
+            plan.notes << QObject::tr("The set that was there is kept as %1.").arg(QDir::toNativeSeparators(backup));
       QApplication::setOverrideCursor(Qt::WaitCursor);
       const bool written = LiveSetWriter::write(path, plan.spec, &error);
       QApplication::restoreOverrideCursor();
@@ -1075,17 +1102,18 @@ bool updateLiveSet(MasterScore* score, const SoundLib::Library& library, const Q
                         return false;
                         }
                   }
-            // 4. Live's backup convention, then the set in one go
-            QString backup = LiveSetUpdate::backupPath(path, QDateTime::currentDateTime());
-            QDir().mkpath(QFileInfo(backup).absolutePath());
-            for (int n = 2; QFileInfo::exists(backup) && n < 100; ++n)
-                  backup = LiveSetUpdate::backupPath(path, QDateTime::currentDateTime()).replace("].als", QString("] %1.als").arg(n));
-            if (!QFile::copy(path, backup)) {
-                  *error = QObject::tr("The backup %1 could not be written. Nothing was changed.").arg(QDir::toNativeSeparators(backup));
+            // 4. Live's backup convention, then the set in one go (compressed first: an empty result would write an
+            // empty .als)
+            const QByteArray gz = LiveSetWriter::gzip(out);
+            if (gz.isEmpty()) {
+                  *error = QObject::tr("The set could not be compressed. Nothing was changed.");
                   return false;
                   }
+            QString backup;
+            if (!backUpSet(path, &backup, error))
+                  return false;
             QSaveFile sf(path);
-            if (!sf.open(QIODevice::WriteOnly) || sf.write(LiveSetWriter::gzip(out)) < 0 || !sf.commit()) {
+            if (!sf.open(QIODevice::WriteOnly) || sf.write(gz) != gz.size() || !sf.commit()) {
                   *error = QObject::tr("%1 could not be written (%2). The set is unchanged.").arg(QDir::toNativeSeparators(path),
                                                                                                  sf.errorString());
                   return false;

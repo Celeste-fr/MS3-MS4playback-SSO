@@ -206,6 +206,7 @@ class TestSoundLibrary : public QObject, public MTest
       void noLevelSpikes();
       void chunkEndLevels();
       void chunkedEqualsWhole();
+      void chunkAloneState();
       void engineLane();
       void leadingLane();
       void leadingLevels();
@@ -5764,7 +5765,8 @@ void TestSoundLibrary::chunkEndLevels()
 //    divisi chords, even levels (values set on every Performance note, runs and held glides over the boundaries), strums.
 //    Fails with MS_CHUNK_WINDOWS_OFF=1 (each chunk alone, as before: checked in the test, the first case). Positive
 //    controls there too: one CC11 value, one note-on's tick or tuning planted in the chunked render is seen. A seek (the middle chunk rendered first, then the
-//    rest, then the start): every note-on and note-off as the whole render's, none twice or missing
+//    rest, then the start): every note-on and note-off as the whole render's, none twice or missing (keyswitches aside:
+//    the middle chunk restates the ones in force at its start, chunkAloneState)
 //---------------------------------------------------------
 
 void TestSoundLibrary::chunkedEqualsWhole()
@@ -5808,7 +5810,8 @@ void TestSoundLibrary::chunkedEqualsWhole()
             std::vector<std::tuple<int, int, int, int>> n;
             for (const auto& te : ev) {
                   const NPlayEvent& e = te.second;
-                  if (e.isExternal() && (e.type() == ME_NOTEON || e.type() == ME_NOTEOFF))
+                  // (not the keyswitches: a chunk rendered first restates the ones in force at its cut, renderChunk)
+                  if (e.isExternal() && (e.type() == ME_NOTEON || e.type() == ME_NOTEOFF) && !e.librarySwitch())
                         n.emplace_back(e.extPort() * 16 + e.extChannel(), te.first, e.pitch(), e.type() == ME_NOTEOFF ? 0 : e.velo());
                   }
             std::sort(n.begin(), n.end());
@@ -5960,6 +5963,169 @@ void TestSoundLibrary::chunkedEqualsWhole()
             }
       QVERIFY2(split >= 20, qPrintable(QString::number(split)));
       QVERIFY2(lowCutLines > 100, qPrintable(QString::number(lowCutLines)));
+      }
+
+//---------------------------------------------------------
+//   chunkAloneState
+//    a chunk played first (a seek, Play from a later bar: no chunk before it rendered) starts with what is in force there
+//    in the whole render (MidiRenderer::renderChunk's restatement at its cut): at each route's first note-on in the chunk,
+//    its controllers (programs and banks too), pitch bend, plug-in parameters, low cut and keyswitch are the whole render's.
+//    Before (2026-12-14, review2 F1) the window's own start events (programs, dynamics, Controllers, automation, CC11,
+//    the following low cut) were cut and a dedup'ed switch lost: a seek played on the state the last play left. Each
+//    chunk of 1 and 10 bars alone, Recommended and Library default, the shipped SSO map and calibration; the score
+//    chunk-state.musicxml (a dynamic in bar 1 only, pizz. bars 8-23, a built-in piano) and three of chunkedEqualsWhole's.
+//    Positive control: MS_CHUNK_RESTATE_OFF=1 (the restatement off) differs on chunk-state.musicxml
+//---------------------------------------------------------
+
+void TestSoundLibrary::chunkAloneState()
+      {
+      QString error;
+      auto sso = SoundLib::Library::load(root + "/../share/soundlibraries/Spitfire Symphony Orchestra.xml", &error);
+      QVERIFY2(sso, qPrintable(error));
+      auto cal = SoundLib::readCalibration(QString(), root + "/../share/soundlibraries/Spitfire Symphony Orchestra.dynamics.json");
+      QVERIFY(cal);
+      SoundLib::setOutput(SoundLib::Output::PLUGIN);
+      SoundLib::setCurrent(sso);
+      SoundLib::setDynamicsCalibration(cal);
+      struct Reset {
+            ~Reset() {
+                  SoundLib::setCurrent(nullptr);
+                  SoundLib::setDynamicsCalibration(nullptr);
+                  SoundLib::setOutput(SoundLib::Output::MIDI);
+                  Playback::setIniValuesForTest({});
+                  qunsetenv("MS_CHUNK_RESTATE_OFF");
+                  }
+            } reset;
+      // the state in force after every event up to tick t (inclusive), by route and kind -> value
+      auto routeOf = [](const NPlayEvent& e) {
+            return e.isExternal() ? QString("r%1").arg(e.extPort() * 16 + e.extChannel()) : QString("c%1").arg(e.channel());
+            };
+      // (one route's: only)
+      auto stateAt = [&](const EventMap& ev, int t, const QString& only) {
+            std::map<QString, QString> st;
+            for (auto i = ev.begin(); i != ev.end() && i->first <= t; ++i) {
+                  const NPlayEvent& e = i->second;
+                  const QString route = routeOf(e);
+                  if (route != only)
+                        continue;
+                  const QString v = QString("%1 %2").arg(e.dataB()).arg(double(e.tuning()), 0, 'g', 9);
+                  switch (e.type()) {
+                        case ME_CONTROLLER:
+                              if (e.controller() < CTRL_ALL_SOUNDS_OFF || e.controller() > 0x7f)
+                                    st[route + " cc" + QString::number(e.controller())] = v;
+                              break;
+                        case ME_PITCHBEND:
+                        case ME_PROGRAM:
+                        case ME_LOWCUT:
+                              st[route + " t" + QString::number(e.type())] = QString("%1 ").arg(e.dataA()) + v;
+                              break;
+                        case ME_PARAMETER:
+                              st[route + " p" + QString::number(e.dataA())] = v;
+                              break;
+                        case ME_NOTEON:
+                              if (e.librarySwitch() && e.velo() > 0)
+                                    st[route + " switch"] = QString::number(e.pitch());
+                              break;
+                        default:
+                              break;
+                        }
+                  }
+            return st;
+            };
+      auto renderWhole = [](MasterScore* score) {
+            score->setPlaylistDirty();
+            score->setExpandRepeats(true);
+            MidiRenderer r(score);
+            SynthesizerState ss;
+            MidiRenderer::Context ctx(ss);
+            ctx.metronome = false;
+            ctx.renderHarmony = true;
+            EventMap events;
+            for (MidiRenderer::Chunk c = r.getChunkAt(0); c; c = r.getChunkAt(c.utick2()))
+                  r.renderChunk(c, &events, ctx);
+            return events;
+            };
+      // every chunk but the first, each played first by a renderer of its own: the differences from the whole render's state
+      auto differences = [&](MasterScore* score, int size, const EventMap& whole, int* chunksChecked, QString* first) {
+            int diffs = 0;
+            std::vector<MidiRenderer::Chunk> order;
+            {
+                  score->setPlaylistDirty();
+                  MidiRenderer r(score);
+                  r.setMinChunkSize(size);
+                  for (MidiRenderer::Chunk c = r.getChunkAt(0); c; c = r.getChunkAt(c.utick2()))
+                        order.push_back(c);
+            }
+            for (size_t k = 1; k < order.size(); ++k) {
+                  score->setPlaylistDirty();
+                  MidiRenderer r(score);
+                  r.setMinChunkSize(size);
+                  SynthesizerState ss;
+                  MidiRenderer::Context ctx(ss);
+                  ctx.metronome = false;
+                  ctx.renderHarmony = true;
+                  const MidiRenderer::Chunk c = r.getChunkAt(order[k].utick1());
+                  EventMap alone;
+                  r.renderChunk(c, &alone, ctx);
+                  if (alone.empty())
+                        continue;
+                  ++*chunksChecked;
+                  // (each route's first note-on of the chunk: what is heard. A route without one in the chunk may keep
+                  // another state at the cut, e.g. a switch or CC11 of a note before the window: its next note-on sends
+                  // its own, as in the whole render)
+                  std::map<QString, int> firstOn;
+                  for (const auto& te : alone)
+                        if (te.second.type() == ME_NOTEON && te.second.velo() > 0 && !te.second.librarySwitch() && !firstOn.count(routeOf(te.second)))
+                              firstOn[routeOf(te.second)] = te.first;
+                  for (const auto& ro : firstOn) {
+                        const int t = ro.second;
+                        const std::map<QString, QString> w = stateAt(whole, t, ro.first), a = stateAt(alone, t, ro.first);
+                        for (const auto& kv : w) {
+                              auto f = a.find(kv.first);
+                              if (f == a.end() || f->second != kv.second) {
+                                    if (diffs++ < 6 && first)
+                                          *first += QString("chunk at %1 (tick %2): %3 whole '%4', alone '%5'").arg(c.utick1()).arg(t).arg(kv.first, kv.second,
+                                                                                                                               f == a.end() ? QString("-") : f->second) + "; ";
+                                    }
+                              }
+                        for (const auto& kv : a)
+                              if (!w.count(kv.first) && diffs++ < 6 && first)
+                                    *first += QString("chunk at %1 (tick %2): %3 only alone '%4'").arg(c.utick1()).arg(t).arg(kv.first, kv.second) + "; ";
+                        }
+                  }
+            return diffs;
+            };
+      const QString share = root + "/../share/verifyplayback/";
+      const QStringList files { root + "/" + DIR + "chunk-state.musicxml", share + "Mixed techniques.musicxml", share + "Strings.musicxml",
+                                root + "/" + DIR + "quartertones-line.musicxml" };
+      int checked = 0;
+      for (const QString& file : files) {
+            for (const Playback::Preset& p : Playback::presets()) {
+                  std::map<QString, QString> ini;
+                  for (const auto& v : p.values)
+                        ini[v.first] = QString::number(v.second);
+                  Playback::setIniValuesForTest(ini);
+                  MasterScore* score = readCreatedScore(file);
+                  QVERIFY2(score, qPrintable(file));
+                  score->rebuildMidiMapping();
+                  const EventMap whole = renderWhole(score);
+                  for (int size : { 1, 10 }) {
+                        QString first;
+                        const int d = differences(score, size, whole, &checked, &first);
+                        QVERIFY2(d == 0, qPrintable(QString("%1, %2, chunks of %3: %4 differences, the first: %5").arg(QFileInfo(file).completeBaseName(), p.id)
+                                                    .arg(size).arg(d).arg(first)));
+                        }
+                  if (file == files.front()) {
+                        qputenv("MS_CHUNK_RESTATE_OFF", "1");
+                        int ignored = 0;
+                        const int d = differences(score, 10, whole, &ignored, nullptr);
+                        qunsetenv("MS_CHUNK_RESTATE_OFF");
+                        QVERIFY2(d > 0, qPrintable(QString(p.id) + ": without the restatement a chunk played first has the whole render's state"));
+                        }
+                  delete score;
+                  }
+            }
+      QVERIFY2(checked >= 40, qPrintable(QString::number(checked)));
       }
 
 //---------------------------------------------------------

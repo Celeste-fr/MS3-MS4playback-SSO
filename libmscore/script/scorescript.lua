@@ -1195,7 +1195,11 @@ end
 
 ------------------------------------------------------------------------------------------------- run
 local STEP_LIMIT = 20000000
-local STD_FUNCTIONS = {"assert", "error", "ipairs", "pairs", "select", "tonumber", "tostring", "type", "setmetatable", "rawequal", "rawlen"}
+local STD_FUNCTIONS = {"assert", "error", "ipairs", "pairs", "select", "tonumber", "tostring", "type", "rawequal", "rawlen"}
+-- pattern matching's steps per run in a plain Lua (thirdparty/lua's lstrlib.c counts them when the registry holds
+-- "lua.matchbudget"; MuseScore's engine sets its own, from its instruction limit): a backtracking pattern runs in C,
+-- where no instruction limit reaches it
+local MATCH_BUDGET = 40000000
 local G = _G
 local function copyLib(lib, without)
   local t = {}
@@ -1214,6 +1218,15 @@ local function newStd()
     local r = tpack(pcall(f, ...))
     if not r[1] then passOn(r[2]) end
     return tunpack(r, 1, r.n)
+  end
+  -- no __gc (a finalizer runs where no instruction limit reaches it: an endless one froze MuseScore) and no __close
+  -- (it runs while the limit's error unwinds); one added to the metatable later does nothing for __gc (Lua marks an
+  -- object for finalization only here) and is stopped by the limit for __close (the host raises it again)
+  s.setmetatable = function(t, mt)
+    if type(mt) == "table" and (rawget(mt, "__gc") ~= nil or rawget(mt, "__close") ~= nil) then
+      error("setmetatable: __gc and __close aren't available in scripts", 2)
+    end
+    return setmetatable(t, mt)
   end
   s.getmetatable = function(v)            -- tables only: no way to the shared string metatable
     if type(v) ~= "table" then return nil end
@@ -1321,6 +1334,26 @@ function M.run(src, opts)
     if not REPL_ENV then REPL_ENV, REPL_STD = newEnv() end
     ENV, ENV_STD = REPL_ENV, REPL_STD
   elseif PREVIEW and opts.persist and REPL_ENV then  -- sees the console's variables, changes a copy
+    -- (a shallow copy: a console function or table the line reaches could change the console's state, and the
+    -- line would then act twice, once previewed and once run: such a line isn't previewed. Selections and note
+    -- handles change nothing; numbers, strings and booleans are copies)
+    local ok, toks = pcall(tokenize, src)
+    if ok then
+      for i, t in ipairs(toks) do
+        local prev = toks[i - 1]
+        if t.t == "name" and not (prev and prev.t == "op" and (prev.v == "." or prev.v == ":")) then
+          local v = rawget(REPL_ENV, t.v)
+          if type(v) == "function" or (type(v) == "table" and v ~= REPL_ENV and not isSel(v) and not HANDLE_NOTE[v]
+                                       and not MARK_OF[v] and not DYN_RANK[v]) then
+            result.skipped = t.v
+            SHADOW = nil
+            return result
+          end
+        end
+      end
+    else
+      passOn(toks)
+    end
     ENV, ENV_STD = newEnv()
     for k, v in rawnext, REPL_ENV do if k ~= "_G" then rawset(ENV, k, v) end end
   else
@@ -1344,10 +1377,12 @@ function M.run(src, opts)
     return finish((l and ("line " .. l .. ": ") or "") .. rest, l)
   end
   local limit = opts.limit or STEP_LIMIT
+  if limit > 0 and debug and debug.getregistry then debug.getregistry()["lua.matchbudget"] = MATCH_BUDGET end
   local hooked = debug and debug.sethook and limit > 0
   if hooked then debug.sethook(function() error(KILL, 0) end, "", limit) end
   local r = tpack(pcall(fn))
   if hooked then debug.sethook() end
+  if limit > 0 and debug and debug.getregistry then debug.getregistry()["lua.matchbudget"] = nil end
   if not r[1] then
     local e = r[2]
     if e == KILL then return finish(tostring(KILL)) end

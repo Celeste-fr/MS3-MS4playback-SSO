@@ -38,6 +38,7 @@
 namespace Ms {
 
 class EventMap;
+class NPlayEvent;
 class MasterScore;
 namespace ContextLevel { struct MicValues; }
 class Staff;
@@ -271,6 +272,7 @@ class MidiRenderer {
       // playback's chunks rendered in windows (renderChunk): each boundary's cut (utick -> from where the chunk after it owns
       // the events: the boundary, or its pre-roll when that chunk was rendered first); cleared with the renderer's state
       std::map<int, int> libCut;
+      static std::vector<NPlayEvent> stateBefore(const EventMap& all, int low);    // (renderChunk: a chunk played first)
       bool libKeepWindow { false };     // (setKeepWindow)
       int libSnapshotAt { -1 };         // (renderChunk: the next chunk's window's start, where this one leaves its levels)
       static constexpr double WINDOW_BEFORE_S = 6.0;            // the window: this long before the chunk (seconds) …

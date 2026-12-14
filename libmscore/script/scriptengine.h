@@ -128,6 +128,7 @@ struct ScriptResult {
       QVector<int> matched;               // ids of every note a query of the run matched
       int changes { 0 };                  // marks and texts added or removed (in a preview: that would be)
       bool preview { false };
+      QString skipped;                    // a console line's preview not run: the console's function or table it uses
       bool ok() const { return error.isEmpty(); }
       };
 
@@ -152,8 +153,12 @@ class ScriptEngine {
       std::atomic<bool> _cancel { false };
       qint64 _instructionLimit { 20000000 };
       qint64 _instructions { 0 };
+      bool _killed { false };             // the run was stopped (hook: past the limit, or cancelled)
       size_t _memoryLimit { size_t(512) * 1024 * 1024 };
       size_t _memory { 0 };
+
+      static constexpr qint64 KILL_GRACE = 1000000;                 // (hook)
+      static constexpr qint64 MATCH_STEPS_PER_INSTRUCTION = 2;       // (run: pattern matching's budget)
 
       static void* alloc(void* ud, void* ptr, size_t osize, size_t nsize);
       static void hook(lua_State*, lua_Debug*);
