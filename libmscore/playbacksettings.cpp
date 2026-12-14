@@ -23,6 +23,7 @@
 #include <string_view>
 #include <unordered_map>
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -980,11 +981,22 @@ bool setIniValue(const char* id, double value, bool reset, const QString& pathAr
       const QString v = reset ? (d->mapDefault() ? QString() : number(d->value)) : number(qBound(d->min, value, d->max));
       text = setKeyInText(text, id, v);
       QDir().mkpath(QFileInfo(path).absolutePath());
+      // (QSettings keeps a read file by its size and time: a value of the same length written within the millisecond of
+      // the last read would read as unchanged, so the time moves on by one)
+      const QDateTime was = QFileInfo(path).lastModified();
       QFile f(path);
       if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
             return false;
       f.write(text.toUtf8());
-      return f.error() == QFile::NoError;
+      if (f.error() != QFile::NoError)
+            return false;
+      f.close();
+      if (was.isValid() && QFileInfo(path).lastModified() <= was) {
+            QFile g(path);
+            if (g.open(QIODevice::ReadWrite))
+                  g.setFileTime(was.addMSecs(1), QFileDevice::FileModificationTime);
+            }
+      return true;
       }
 
 bool applyPreset(const QString& id, const QString& pathArg)

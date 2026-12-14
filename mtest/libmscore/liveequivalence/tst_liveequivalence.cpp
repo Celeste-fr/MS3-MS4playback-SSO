@@ -11595,10 +11595,12 @@ void TestLiveEquivalence::editLagIdentical()
             even(-3.0);                       record("even level written");
             undo(true);                       record("undo after even level");
             undo(false);                      record("redo after even level");
-            setting(settingsWas + (settingsWas.isEmpty() ? "" : ";") + "levels/realRange=0");  record("setting");
-            undo(true);                       record("setting undone");
-            undo(false);                      record("setting redone");
-            undo(true);                       record("setting undone again");
+            // (a score's own values are set in memory since 2026-12-14, not by an undo step: set and set back)
+            const QString changedSetting = settingsWas + (settingsWas.isEmpty() ? "" : ";") + "levels/realRange=0";
+            setting(changedSetting);          record("setting");
+            setting(settingsWas);             record("setting undone");
+            setting(changedSetting);          record("setting redone");
+            setting(settingsWas);             record("setting undone again");
             pitch(notes[0], true);            record("pitch up");
             pitch(notes[0], false);           record("pitch down");
             undo(true); undo(true);           record("two undos");

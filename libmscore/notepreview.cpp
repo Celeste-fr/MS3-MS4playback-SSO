@@ -221,6 +221,7 @@ QString stateKey(const MasterScore* score, const SynthesizerState& synthState)
       uint tags = 0;
       for (auto i = score->metaTags().cbegin(); i != score->metaTags().cend(); ++i)
             tags = tags * 31u + (qHash(i.key()) ^ (qHash(i.value()) * 7u));
+      tags = tags * 31u + qHash(Playback::scoreOverrides(score));     // (tools' and tests' own values, playbacksettings.h)
       const UndoStack* undo = score->undoStack();
       return QString("%1|%2|%3|%4|%5|%6|%7|%8|%9").arg(quintptr(score)).arg(undo ? undo->getCurIdx() : -1)
              .arg(undo ? undo->state() : -1).arg(tags).arg(quintptr(SoundLib::current().get()))

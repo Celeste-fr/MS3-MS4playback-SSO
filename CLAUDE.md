@@ -594,7 +594,7 @@ Last recorded counts (with init and cleanup; the date of each is in the commit t
 "Moved from CLAUDE.md, 2026-11-11"). Say which you ran; nothing here was re-run on the Linux dev machine for this file except
 the Lua standalone check.
 
-- `tst_soundlibrary`: 171 passed, 7 skipped with the default helpers (2026-11-16, with levelStringSections; branch staff-players replaced it with levelPartPlayers, scoreSettingsIgnored: not yet re-counted; before: 170, 2026-11-12, with remoteNoStall; `vst3UnloadModules` skips with helpers); in-process
+- `tst_soundlibrary`: 172 passed, 7 skipped with the default helpers (2026-12-14, with levelPartPlayers, scoreSettingsIgnored; before: 170, 2026-11-12, with remoteNoStall; `vst3UnloadModules` skips with helpers); in-process
   (`MS_VST3_HOST_PROCESSES=0`) 170 passed, 6 skipped before remoteNoStall (not re-run). The skips need the owner's files: `MS_ROUTES_SCORE`, `SSO_NKI` /
   `SSO_EMPTY`, `MS_EXTRACT_PLUGIN` + `MS_EXTRACT_OUT`; `SSO_KICKSTART_NKI` extends two Kontakt tests;
   `playbackVerifyRegression` needs `MS_VERIFY_REGRESSION` (VERIFY.md › Detector regression). `Playback::setIniValuesForTest`
@@ -603,11 +603,11 @@ the Lua standalone check.
   (quarter tones), Recommended, 2026-10-29: ARRIVAL 33 fail / 7 warn, LEVEL STEP 26 info, every other kind 0 (the heard check on
   the real sound, build 491: 35 fail / 19 warn; build 564, 2026-11-13: 32 fail / 20 warn, no regression, one take). Re-run 2026-11-16
   with plainAuto 3 in Recommended: the same counts, the report identical to plainAuto 1's.
-- `tst_liveequivalence` (links mscoreapp; uses tst_soundlibrary's test synth): 97 passed, 5 skipped (2026-11-16, with liveStringSections; branch staff-players: livePartPlayers, not yet re-counted) (tools, not tests:
+- `tst_liveequivalence` (links mscoreapp; uses tst_soundlibrary's test synth): 97 passed, 5 skipped (2026-12-14, with livePartPlayers) (tools, not tests:
   `dumpEvents`, `utilitySet`, `scriptValuesSet`, `chunkCompare`; `twoLibraries` without `MS_VIAL_VST3`). `dumpEvents` takes
   `MS_DUMP_SCORE`, `MS_DUMP_MAP`, `MS_DUMP_OUT`, `MS_DUMP_SETTINGS`, `MS_DUMP_CHUNKED` (renders as playback does), `MS_DUMP_LIVE`
   (as Live's clips, plus kontakts.txt / routes.txt / multis.txt), `MS_DUMP_TIMING`; every dump writes routemap.txt and
-  tunings.txt. `tst_liveintegration` 72 (2026-11-12, with scorePlaybackMode; pictures with `MS_LEADING_PNG`, `MS_LANE_PNG`, `MS_SOUND_LIBRARY_PNG`,
+  tunings.txt. `tst_liveintegration` 72 (2026-12-14; pictures with `MS_LEADING_PNG`, `MS_LANE_PNG`, `MS_SOUND_LIBRARY_PNG`,
   `MS_CLIPBANDS_PNG`, `MS_CLIP_TEMPO_PNG`).
 - `tst_keysig` 8, `tst_tuning` 18, `tst_phrasemark` 19, `tst_marcatolevel` 14, `tst_performancetechnique` 26, `tst_tempochange`
   4, `tst_timesig` 14, `tst_playability` 63 passed, 2 skipped (`speed` needs `PLAYABILITY_BIG`, `dump` `PLAYABILITY_DUMP`; run 2026-11-26, with `guitar`, G1-G8 and the sweep fixes),

@@ -2696,6 +2696,10 @@ void TestSoundLibrary::speedFromWritten()
       score = readCreatedScore("speed-from-written-saved.mscx");
       QVERIFY(score);
       score->rebuildMidiMapping();
+      // (a score's own values are in memory only since 2026-12-14: none after a save and a read; given again)
+      QVERIFY(Playback::scoreOverrides(score).isEmpty());
+      QVERIFY(Playback::source("slurs/speedFromWritten", score) != Playback::Source::SCORE);
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/speedFromWritten", 1 } }));
       QCOMPARE(Playback::source("slurs/speedFromWritten", score), Playback::Source::SCORE);
       QVERIFY(SoundLib::speedFromWritten(perf, score));
       QCOMPARE(SoundLib::playbackScriptValues(*perf, score).at("$vfm12"), QByteArray("0"));
@@ -2962,6 +2966,10 @@ void TestSoundLibrary::plainPerformance()
       score = readCreatedScore("plain-performance-saved.mscx");
       QVERIFY(score);
       score->rebuildMidiMapping();
+      // (a score's own values are in memory only since 2026-12-14: none after a save and a read; given again)
+      QVERIFY(Playback::scoreOverrides(score).isEmpty());
+      QVERIFY(Playback::source("slurs/plainPerformance", score) != Playback::Source::SCORE);
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/plainPerformance", 1 } }));
       QCOMPARE(Playback::source("slurs/plainPerformance", score), Playback::Source::SCORE);
       QCOMPARE(Playback::value("slurs/plainPerformance", score), 1.0);
       QCOMPARE(at(render(), 0, 72).patch, QString("Violin - Performance"));
@@ -3356,6 +3364,10 @@ void TestSoundLibrary::plainTiming()
       score = readCreatedScore("plain-timing-saved.mscx");
       QVERIFY(score);
       score->rebuildMidiMapping();
+      // (a score's own values are in memory only since 2026-12-14: none after a save and a read; given again)
+      QVERIFY(Playback::scoreOverrides(score).isEmpty());
+      QVERIFY(Playback::source("slurs/plainTiming", score) != Playback::Source::SCORE);
+      Playback::setScoreOverrides(score, Playback::writeScoreValues({ { "slurs/plainTiming", 1 } }));
       QCOMPARE(Playback::source("slurs/plainTiming", score), Playback::Source::SCORE);
       {
             const R saved = render();
@@ -4330,7 +4342,8 @@ void TestSoundLibrary::levelPartPlayers()
       QCOMPARE(PartPlayers::of(viola), 0);
       std::map<const Part*, ContextLevel::Volumes> v = ContextLevel::volumes(score);
       QVERIFY(std::fabs(v[violin].patchDb["Violin"] - violinDb) < 1e-9);
-      QVERIFY(std::fabs(v[violin].patchDb["Violin - Performance"] - violinDb) < 1e-9);
+      for (const auto& pd : v[violin].patchDb)    // (every patch of the part that plays: its extras too)
+            QVERIFY2(std::fabs(pd.second - violinDb) < 1e-9, qPrintable(pd.first));
       QCOMPARE(v[viola].patchDb["Viola"], 0.0);
       std::map<int, double> sized = levels();
       QCOMPARE(sized.size(), full.size());
