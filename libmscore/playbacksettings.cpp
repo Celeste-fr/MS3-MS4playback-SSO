@@ -213,7 +213,8 @@ static const std::vector<Definition> DEFINITIONS = {
       // played the strings' repeated f D's at velocity 64 touching, SSO's same-pitch transition, no new attack: the violins
       // 14-15 dB under at the bar 17-18 downbeats, bar 19 decaying 23-31 dB in the four upper sections, measured on build
       // 564's renders; "seems like fix it in rec is the only sensible option?"): 3 in Recommended and by default, 0 in
-      // Library default
+      // Library default. 2026-12-14 (the owner compared 3 and 4 labelled: 4 better in K. 550 bars 1-6, 3 in Whence bars
+      // 5-8): staff text "détaché" plays 4's (b) under 3 where the composer writes it (SoundLib::TextState::detache)
       { "slurs/plainAuto", 3, 0, 4, "",
         "with [slurs] plainPerformance: 1 smooth after a rest, bowed on each new bow, fingered inside a slur, spiccato for "
         "staccatos: a plain note (no velocity or technique of its own) after silence on its patch plays the smooth attack "
@@ -223,7 +224,8 @@ static const std::vector<Definition> DEFINITIONS = {
         "measured bowedEarly beyond plainShift (Violins 1 125, Violins 2 151, Violas 55, Celli 106, Basses 64 ms), capped so the "
         "note before keeps keepMs. 3: as 1, and a key struck again (same pitch, touching) re-attacked (106, the note before "
         "ending 54 ms early). 4: as 3, and also a new bow shorter than the bowed transition takes to arrive re-attacked. "
-        "0: every such note at 64", true },
+        "0: every such note at 64. Under 3, staff text \"détaché\" plays 4's short new bows in its part until \"non "
+        "détaché\" or \"ord.\"", true },
       // (2026-10-20, branch sso-legato-fixes: measured on the Windows test VM; 1 in Recommended and by default, 0 in
       // Library default, since 2026-10-28: the owner, A/B, "the last 3 notes sound slightly more in time";
       // MidiRenderer::libraryFastTransitions)

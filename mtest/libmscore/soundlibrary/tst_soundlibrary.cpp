@@ -192,6 +192,7 @@ class TestSoundLibrary : public QObject, public MTest
       void transitionsEarly();
       void plainPerformance();
       void plainReattack();
+      void plainDetache();
       void plainTiming();
       void speedFromWritten();
       void levelContext();
@@ -3165,6 +3166,155 @@ void TestSoundLibrary::plainReattack()
                   }
             }
       delete score;
+      }
+
+//---------------------------------------------------------
+//   plainDetache
+//    staff text "détaché" (TextState::detache; the owner, 2026-12-14: K. 550 bars 1-6 better re-attacked, Whence bars 5-8
+//    better bowed, so the composer's choice): under [slurs] plainAuto 3 a short new bow from the text on is re-attacked as
+//    plainAuto 4 does everywhere (the map's reattack 106, the note before ending reattackGap 54 ms before it), until "non
+//    détaché" or "ord."; outside it as 3. Spellings "détaché", "detache", "detaché" in any case, the whole word only.
+//    plainAuto 4: as without the text; plainAuto 1 and plainPerformance 0: the text does nothing.
+//    plain-detache.musicxml ("Détaché" m1 .. "non détaché" before m4's B5), plain-detache-ord.musicxml ("detaché" m1 ..
+//    "ord." before m1's G5, "DETACHE" from m4), against plain-reattack.musicxml (the same notes without text)
+//---------------------------------------------------------
+
+void TestSoundLibrary::plainDetache()
+      {
+      // the text alone (TextTechniques::apply)
+      auto detache = [](const QStringList& texts) {
+            SoundLib::TextState s;
+            for (const QString& t : texts)
+                  SoundLib::TextTechniques::apply(t, s);
+            return s.detache;
+            };
+      for (const char* on : { "détaché", "Détaché", "DÉTACHÉ", "detache", "Detache", "detaché", "DETACHÉ", "détaché, cresc.",
+                              "sempre détaché", "ord. détaché" })
+            QVERIFY2(detache({ QString::fromUtf8(on) }), on);
+      for (const char* off : { "detached", "détachée", "détachement", "detaches", "undetache", "non détaché", "senza detache",
+                               "no detache", "legato", "non legato", "ord.", "performance", "" })
+            QVERIFY2(!detache({ QString::fromUtf8(off) }), off);
+      QVERIFY(!detache({ QString::fromUtf8("détaché"), "ord." }));                       // (the scope's ends)
+      QVERIFY(!detache({ QString::fromUtf8("détaché"), QString::fromUtf8("non détaché") }));
+      QVERIFY(!detache({ "detache", "nat." }));
+      for (const char* goesOn : { "pizz.", "arco", "sul pont.", "con sord.", "performance", "non performance", "espr.", "trem." })
+            QVERIFY2(detache({ "detache", goesOn }), goesOn);                            // (nothing else ends it)
+      {     // (a technique text: its level, TextState::db, from it)
+      SoundLib::TextState a, b;
+      b.detache = true;
+      QVERIFY(!a.sameTechnique(b));
+      }
+
+      struct Reset { ~Reset() { SoundLib::setCurrent(nullptr); SoundLib::setOutput(SoundLib::Output::MIDI); Playback::setIniValuesForTest({}); } } reset;
+      auto lib = loadMap("<SoundLibrary name='t'><Switch type='cc' number='32'/><Dynamics cc='1' velocity='short spiccato staccatissimo pizzicato'/>"
+         "<Instrument name='Violin' ids='violin'>"
+         "<Articulation name='Long' value='1' techniques='long legato'/>"
+         "<Articulation name='Spiccato' value='42' techniques='spiccato staccatissimo short'/>"
+         "</Instrument>"
+         "<Instrument name='Violin - Performance' with='Violin' plainShift='80' bowedArrive='600:300 150:300'>"
+         "<Switch type='none'/>"
+         "<Articulation name='Legato' value='20' techniques='legato long' modifiers='performance' prefer='long'"
+         " attacks='smooth:1-9:5 spiccato:10-116:112 accented:117-127:122' transitions='portamento:1-19:10 fingered:20-84:69 bowed:85-127:93'"
+         " reattack='106' reattackGap='54' overlap='24' legatoGap='39'/>"
+         "</Instrument></SoundLibrary>");
+      QVERIFY(lib);
+      SoundLib::setCurrent(lib);
+      SoundLib::setOutput(SoundLib::Output::PLUGIN);
+      MasterScore* plain = readScore(DIR + "plain-reattack.musicxml");
+      MasterScore* text = readScore(DIR + "plain-detache.musicxml");
+      MasterScore* ord = readScore(DIR + "plain-detache-ord.musicxml");
+      QVERIFY(plain && text && ord);
+      struct N { double on; double off; int velo; };
+      // every library note-on / note-off (ms, pitch, velocity) and, by written tick, each note's
+      struct R { std::vector<std::tuple<int, int, int, int>> events; std::map<int, N> notes; std::map<int, MidiRenderer::LibTrace> trace; };
+      auto render = [](MasterScore* score, const QString& plainAuto, const QString& plainPerformance = "1") {
+            Playback::setIniValuesForTest({ { "levels/calibrated", "0" }, { "slurs/plainPerformance", plainPerformance },
+                                            { "slurs/plainAuto", plainAuto } });
+            score->rebuildMidiMapping();
+            score->setPlaylistDirty();
+            R r;
+            EventMap events;
+            std::vector<MidiRenderer::LibTrace> trace;
+            MidiRenderer midi(score);
+            midi.setLibraryTrace(&trace);
+            SynthesizerState ss;
+            MidiRenderer::Context ctx(ss);
+            ctx.metronome = false;
+            midi.renderScore(&events, ctx);
+            for (const MidiRenderer::LibTrace& t : trace)
+                  if (t.note)
+                        r.trace[t.note->chord()->tick().ticks()] = t;
+            std::map<int, int> open;
+            for (const auto& te : events) {
+                  const NPlayEvent& e = te.second;
+                  r.events.push_back(std::make_tuple(te.first, int(e.type()) * 1000000 + e.dataA() * 1000 + e.dataB(), e.channel(),
+                                                     int(e.isExternal()) * 2 + int(e.librarySwitch())));
+                  if (!e.isExternal() || e.librarySwitch())
+                        continue;
+                  const double t = score->utick2utime(te.first) * 1000.0;
+                  if (e.type() == ME_NOTEON && e.velo() > 0 && e.note()) {
+                        const int tick = e.note()->chord()->tick().ticks();
+                        r.notes[tick] = { t, -1, e.velo() };
+                        open[e.pitch()] = tick;
+                        }
+                  else if ((e.type() == ME_NOTEOFF || (e.type() == ME_NOTEON && e.velo() == 0)) && open.count(e.pitch())) {
+                        N& n = r.notes[open[e.pitch()]];
+                        if (n.off < 0 && t > n.on)
+                              n.off = t;
+                        }
+                  }
+            return r;
+            };
+      const std::set<int> shortBows = { 960, 1200, 1680, 5760, 6240 };       // (plainReattack's (b))
+      const R three = render(plain, "3");
+      const R four = render(plain, "4");
+      // a short new bow re-attacked: the map's reattack velocity, the note before (its trace's) ending reattackGap before it
+      auto reattacked = [](const R& r, int tick) {
+            const MidiRenderer::LibTrace& t = r.trace.at(tick);
+            return r.notes.at(tick).velo == 106 && !t.from && t.joinMs == -54;
+            };
+      auto bowed = [](const R& r, int tick) {
+            const MidiRenderer::LibTrace& t = r.trace.at(tick);
+            return r.notes.at(tick).velo == 93 && t.from && t.plainBowed;
+            };
+      for (int tick : shortBows) {
+            QVERIFY(reattacked(four, tick));
+            QVERIFY(bowed(three, tick));
+            }
+      for (const auto& c : { std::make_pair(text, std::set<int> { 960, 1200, 1680, 5760 }),
+                             std::make_pair(ord, std::set<int> { 960, 1200, 5760, 6240 }) }) {
+            const R r = render(c.first, "3");
+            QCOMPARE(r.notes.size(), three.notes.size());
+            for (const auto& n : three.notes) {
+                  const int tick = n.first;
+                  if (c.second.count(tick)) {
+                        QVERIFY2(reattacked(r, tick), qPrintable(QString::number(tick)));
+                        const int before = std::prev(r.notes.find(tick))->first;
+                        const double gap = r.notes.at(tick).on - r.notes.at(before).off;
+                        QVERIFY2(gap >= 54.0 - 0.01 && gap <= 54.0 + 1.1, qPrintable(QString("%1: gap %2").arg(tick).arg(gap)));
+                        QCOMPARE(r.notes.at(tick).on, four.notes.at(tick).on);      // (as plainAuto 4)
+                        QCOMPARE(r.notes.at(before).off, four.notes.at(before).off);
+                        }
+                  else {                  // (outside the scope, the long bows and every other note: as without the text)
+                        QVERIFY2(r.notes.at(tick).velo == n.second.velo, qPrintable(QString::number(tick)));
+                        QCOMPARE(r.notes.at(tick).on, n.second.on);
+                        const auto next = std::next(three.notes.find(tick));
+                        if (next == three.notes.end() || !c.second.count(next->first))      // (else it ends 54 ms early)
+                              QCOMPARE(r.notes.at(tick).off, n.second.off);
+                        }
+                  }
+            for (int tick : shortBows)
+                  if (!c.second.count(tick))
+                        QVERIFY2(bowed(r, tick), qPrintable(QString::number(tick)));      // (after "non détaché" / "ord.")
+            // plainAuto 4: the text changes nothing; plainAuto 1, 2 and 0, plainPerformance 0: nothing either
+            QVERIFY(render(c.first, "4").events == four.events);
+            for (const char* pa : { "2", "1", "0" })
+                  QVERIFY2(render(c.first, pa).events == render(plain, pa).events, pa);
+            QVERIFY(render(c.first, "3", "0").events == render(plain, "3", "0").events);
+            }
+      delete plain;
+      delete text;
+      delete ord;
       }
 
 //---------------------------------------------------------

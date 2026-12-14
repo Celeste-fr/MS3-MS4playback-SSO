@@ -90,7 +90,8 @@ run's spacing following the onsets (Recommended until 2026-10-08); the Preset bo
 2026-11-06: "let's do the simple 3.5 dB now, we'll refine as we go"); it acts only where a part's Leading lane is On.
 
 `slurs/plainAuto` is 3 in Recommended and by default, 0 in Library default since 2026-11-16 (1 from 2026-10-26; below,
-Plain Performance › Plain Auto › Recommended plays 3); 1, 2 or 4 by hand shows "(Custom)".
+Plain Performance › Plain Auto › Recommended plays 3); 1, 2 or 4 by hand shows "(Custom)". Staff text "détaché" plays 4's
+short-bow re-attack under 3 where the composer writes it (› Plain Auto › Staff text "détaché", 2026-12-14).
 
 Phrase marks' swells (Phrase swell, below) are no setting: each phrase mark's own Amount and Peak, composer's marks
 played in every preset, as hairpins are (2026-11-07, branch `phrase-shape`).
@@ -1440,6 +1441,19 @@ and in Recommended, 0 in Library default; the owner, 2026-10-17, after hearing t
       (`legatoTransition`'s "struck again"), so 3 re-attacks it there too (106, the note before ending 54 ms early),
       where 1 played SSO's same-pitch transition at 64; slurs between different pitches stay fingered / bowed as before.
       The dumps and the audit of this change: the commit message of branch `rec-repeat-strings`.
+    - **Staff text "détaché"** (branch `detache-text`, 2026-12-14): the owner compared Recommended (3) with "+ Re-attacked"
+      (4) in labelled comparisons: 4 better in K. 550 bars 1-6, 3 better in Whence bars 5-8, so (b) is the composer's
+      choice, made in the notation. Under 3 (or more), a part's staff text "détaché" (also "detache", "detaché", any case;
+      the whole word only: not "detached", "détachée", "détachement") plays rule (b) from the text on: a plain new bow too
+      short for the bowed transition to arrive is re-attacked (106, the note before ending reattackGap 54 ms early) as 4
+      plays it everywhere. It ends at "non détaché" (also "senza" / "no détaché") or "ord." (and its synonyms "nat.",
+      "norm." ..., which end every technique text; détaché is a bowing); nothing else ends it ("pizz.", "performance" ...
+      leave it on). `SoundLib::TextState::detache` (`TextTechniques::apply`), read per note by `performanceNote`'s
+      `plainShortBows` (rendermidi.cpp). It does nothing on a note that isn't played plain (`Choice::plain`: with
+      `[slurs] plainPerformance` off, under "non performance", winds ...), nor under plainAuto 0-2; under 4 it changes
+      nothing. A score without the text renders as before, byte for byte (dumpEvents before / after, as playback and as
+      Live's clips); the same renderer path makes Live's clips, the plain set and the audit follow. Recommended stays 3.
+      Tests `tst_soundlibrary::plainDetache`, `tst_liveequivalence::plainReattackLive`.
 - **Joins across tunings**, `[slurs] plainJoins` (branch `slur-joins`, 2026-10-22; **0 everywhere**: the owner heard both
   the same day, Whence's Violas bars 11-13 / 15-17 alone with a click: "violas A better for both", A being the attack on
   the note's own copy; the half note is unslurred, so a new bow stroke, which the attack plays and a transition doesn't;

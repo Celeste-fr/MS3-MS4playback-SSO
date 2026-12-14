@@ -2033,7 +2033,12 @@ void MidiRenderer::collectMeasureEventsMs4(EventMap* events, Measure const * m, 
                         // A re-attack is no transition, so even levels end a passage there (NoteInfo::joined: the gap is wider
                         // than legatoGap) and the audit models it as a plain attack (plainAttack)
                         const bool plainReattack = plainAuto && libPlainAuto >= 3 && !ownJoin && a->reattackGapMs > 0;
-                        const bool plainShortBows = plainReattack && libPlainAuto == 4;        // ((b): 4 only)
+                        // ((b): 4 everywhere; 3 under staff text "détaché" (TextState::detache, the owner 2026-12-14: K. 550
+                        // bars 1-6 better re-attacked, Whence bars 5-8 better bowed: the composer's choice), from the text to
+                        // "non détaché" or "ord."; the note's own tick, as its choice reads the text: libraryChoice)
+                        const bool plainShortBows = plainReattack
+                                                    && (libPlainAuto == 4
+                                                        || (lp && lp->text.at(note->chord()->tick().ticks()).detache));
                         const int reattackVelocity = a->reattackVelocity > 0 ? a->reattackVelocity
                                                      : a->attack("spiccato") ? a->attack("spiccato")->velocity : PLAIN_VELOCITY;
                         const Note* again = plainReattack && !joinable ? struckAgain(note, c) : nullptr;

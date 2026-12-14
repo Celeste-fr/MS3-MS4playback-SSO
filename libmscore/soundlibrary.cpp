@@ -3453,6 +3453,7 @@ void TextTechniques::apply(const QString& text, TextState& s)
             s.harmonics = false;
             s.tremolo = false;
             s.colLegno = false;
+            s.detache = false;
             }
       if (has("\\b(senza|via|without)\\s+(sord|sordin|sordino|sordini|mute|mutes)") || has("\\b(open|aperto|offen)\\b"))
             s.modifiers.removeAll("muted");
@@ -3522,6 +3523,11 @@ void TextTechniques::apply(const QString& text, TextState& s)
             addModifier(s, "performance");
             s.performanceOff = false;
             }
+      // détaché (TextState::detache; accents are gone by now, so "detache", "detaché" too; the whole word only)
+      if (has("\\b(non|senza|no)\\s+detache\\b"))
+            s.detache = false;
+      else if (has("\\bdetache\\b"))
+            s.detache = true;
       if (has("\\b(multi|double|triple)[\\s-]*tongu") || has("\\b(doppel|tripel)zunge"))
             addModifier(s, "multitongue");
       if (has("\\bharm(?!on)"))

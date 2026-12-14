@@ -1167,12 +1167,19 @@ struct TextState {
       // "non performance" (until "performance"): slurred notes stay off the Performance patch with slurs/performance
       // on ("ord." doesn't end it: it ends techniques, and this is the absence of one)
       bool performanceOff { false };
+      // "détaché" (also "detache", "detaché", any case; the owner, 2026-12-14, after comparing [slurs] plainAuto 3 and 4 by
+      // ear: K. 550 bars 1-6 better re-attacked, Whence bars 5-8 better bowed, so the composer's choice): with plainAuto 3
+      // or more, a plain Performance note on a new bow too short for the bowed transition to arrive is re-attacked, as
+      // plainAuto 4 does everywhere (rendermidi.cpp performanceNote, plainShortBows). Until "non détaché" (also "senza" /
+      // "no détaché") or "ord." (it ends techniques, and détaché is a bowing); nothing else ends it. Does nothing on a part
+      // or note that doesn't play plain (Choice::plain)
+      bool detache { false };
       // the level of the text that set the technique (Inspector, articulation.h MarcatoLevel), dB: until the next
       // text that changes the technique
       double db { 0.0 };
       bool sameTechnique(const TextState& o) const {
             return pizzicato == o.pizzicato && colLegno == o.colLegno && tremolo == o.tremolo && harmonics == o.harmonics
-                   && modifiers == o.modifiers && performanceOff == o.performanceOff;
+                   && modifiers == o.modifiers && performanceOff == o.performanceOff && detache == o.detache;
             }
       };
 

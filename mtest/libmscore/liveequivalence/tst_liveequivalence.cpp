@@ -10073,7 +10073,10 @@ void TestLiveEquivalence::plainAutoLive()
 //    again and a new bow shorter than 300 ms play the re-attack (106), the note before ending 54 ms before it; 3: the key
 //    struck again only, the short new bows bowed (93); the plain set's technique clip holds the same velocities and, with
 //    the Track Delay and the device's delays, plays every note-on / note-off MuseScore plays, the moved note-offs too (as
-//    plainWritten). plainAuto 1: no re-attack (its touching re-struck keys the plain set ends a unit early: retriggerOrder)
+//    plainWritten). plainAuto 1: no re-attack (its touching re-struck keys the plain set ends a unit early: retriggerOrder).
+//    Staff text "détaché" (plain-detache.musicxml, plainAuto 3: "Détaché" m1 .. "non détaché" before m4's B5;
+//    tst_soundlibrary::plainDetache): the short new bows in its scope re-attacked as 4's, the one after it bowed, in
+//    MuseScore and in the plain set alike
 //---------------------------------------------------------
 
 void TestLiveEquivalence::plainReattackLive()
@@ -10093,9 +10096,15 @@ void TestLiveEquivalence::plainReattackLive()
       QVERIFY(lib);
       SoundLib::setCurrent(lib);
       SoundLib::setOutput(SoundLib::Output::PLUGIN);
-      MasterScore* score = readScore(DIR + "plain-reattack.musicxml");
-      QVERIFY(score);
-      score->rebuildMidiMapping();
+      MasterScore* reattack = readScore(DIR + "plain-reattack.musicxml");
+      MasterScore* detache = readScore(DIR + "plain-detache.musicxml");
+      QVERIFY(reattack && detache);
+      reattack->rebuildMidiMapping();
+      detache->rebuildMidiMapping();
+      // (plainAuto 4, 3, 1 without text; -3: plainAuto 3 under "détaché")
+      for (int run : { 4, 3, 1, -3 }) {
+      MasterScore* score = run < 0 ? detache : reattack;
+      const int plainAuto = std::abs(run);
       auto render = [score](bool written) {
             EventMap events;
             MidiRenderer r(score);
@@ -10107,7 +10116,7 @@ void TestLiveEquivalence::plainReattackLive()
             r.renderScore(&events, ctx);
             return events;
             };
-      for (int plainAuto : { 4, 3, 1 }) {
+      {
             Playback::setIniValuesForTest({ { "levels/calibrated", "0" }, { "slurs/plainPerformance", "1" },
                                             { "slurs/plainAuto", QString::number(plainAuto) } });
             score->setPlaylistDirty();
@@ -10129,16 +10138,21 @@ void TestLiveEquivalence::plainReattackLive()
                         }
                   want.insert(std::make_tuple(e.extPort() * 16 + e.extChannel(), e.pitch(), tl.units(te.first), on));
                   }
-            QCOMPARE(reattacks, plainAuto == 4 ? 7 : plainAuto == 3 ? 2 : 0);
+            QCOMPARE(reattacks, run < 0 ? 6 : plainAuto == 4 ? 7 : plainAuto == 3 ? 2 : 0);
             if (plainAuto >= 3)
                   for (int tick : { 480, 2880 })                              // ((a): a key struck again)
                         QCOMPARE(museScore[tick], 106);
             if (plainAuto == 4)
                   for (int tick : { 960, 1200, 1680, 5760, 6240 })            // ((b): a short new bow)
                         QCOMPARE(museScore[tick], 106);
-            if (plainAuto == 3)
+            if (run == 3)
                   for (int tick : { 960, 1200, 1680, 5760, 6240 })            // (3: bowed, as 1)
                         QCOMPARE(museScore[tick], 93);
+            if (run < 0) {          // ("détaché" .. "non détaché": re-attacked inside, bowed after)
+                  for (int tick : { 960, 1200, 1680, 5760 })
+                        QCOMPARE(museScore[tick], 106);
+                  QCOMPARE(museScore[6240], 93);
+                  }
             std::multiset<int> clip;
             std::multiset<int> ms;
             for (const auto& kv : museScore)
@@ -10167,7 +10181,9 @@ void TestLiveEquivalence::plainReattackLive()
                   }
             QCOMPARE(got, want);
             }
-      delete score;
+      }
+      delete reattack;
+      delete detache;
       }
 
 //---------------------------------------------------------

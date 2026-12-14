@@ -246,7 +246,10 @@ changes one tick after their chord; the technique comes from the notation.
     (`TrackDelays::Delays::plain`); `plainJoins` 0 everywhere; `plainAuto` 3 (since 2026-11-16, the owner: "fix it in rec",
     after re-test 3 measured 1's repeated K. 550 notes unattacked: 1 = smooth after a rest, bowed on each new bow, fingered
     inside a slur, spiccato for staccatos; 3 = 1 plus a key struck again re-attacked, 106 with a 54 ms gap, inside a slur too;
-    2 = new bows early by `bowedEarly`, 4 = 3 plus short new bows re-attacked: the owner's A/B only); `plainTiming` 0 (rejected by ear); `plainAccents` 2 (accented attack at real players' +5.0 dB,
+    2 = new bows early by `bowedEarly`, 4 = 3 plus short new bows re-attacked: the owner's A/B only; **staff text "détaché"**
+    (also "detache" / "detaché", any case, whole word; the owner 2026-12-14: 4 better in K. 550, 3 in Whence, so the
+    composer's) plays 4's short-bow re-attack under 3 for that part from the text to "non détaché" or "ord.":
+    `TextState::detache`, `performanceNote`'s `plainShortBows`; a plain note only); `plainTiming` 0 (rejected by ear); `plainAccents` 2 (accented attack at real players' +5.0 dB,
     `PLAIN_ACCENT_DB`).
   - `speedFromWritten` 0 and `fixedTransitions` 0 in both presets (CC119 from the written spacing; Kontakt random sources at
     intensity 0). `microtoneBends` 3 and `runBends` 1 (the owner: "the fix is obv better"; `microtoneSpelling`, `midEarly`,
