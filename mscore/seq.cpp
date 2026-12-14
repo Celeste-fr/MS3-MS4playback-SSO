@@ -415,6 +415,11 @@ void Seq::exit()
             _raMode = 2;
             for (int i = 0; i < 1000 && _inCallback.load() > 0; ++i)
                   QThread::usleep(500);
+            // still inside after 500 ms (a callback rendering its own block on a hung helper, up to HUNG_MS): stop the
+            // stream first, which returns only once the callback has left, so _ra.stop() never empties the ring under it
+            // (the review of bbd9417eff)
+            if (_inCallback.load() > 0)
+                  _driver->stop();
             _ra.stop();
             delete _driver;
             _driver = 0;
