@@ -4,39 +4,55 @@ Read `CLAUDE.md` first (rules, architecture map, build and test), then this top 
 `docs/OPEN_ITEMS.md` (ranked; its "Do next" list is the work queue). Everything below "Work log" is dated history,
 roughly newest first, kept for its detail; `git log` has each step's measurements. Older logs: `docs/HISTORY.md` Part 2.
 
-## Current state (2026-10-29)
+## Current state (2026-12-14)
 
-(2026-11-11: `bowed-join` and every branch this file calls "not merged" are now in `main`; for what came after, read
-`git log main` and CLAUDE.md.)
-
-- **Branches.** `main` = `integrate-1017` = eb0692b32f. `bowed-join` (worktree `.claude/worktrees/integrate-1017`) is 10
-  commits ahead, tested on Linux, not merged: the audit's plain-note model, the heard check's censored transitions
-  (Kaplan-Meier), `[slurs] runBends` (0 everywhere), the CC1-techniques research, realcheck driver fixes. None changes
-  what plays by default; merge it into `main` and `integrate-1017` when picking up (CLAUDE.md › Branches).
-- **Tests (Linux, 2026-10-29, in-process):** tst_soundlibrary 162 / 6 skipped, tst_liveequivalence 87 / 5,
-  tst_playbackaudit 13 / 1 (c084876023). Build dir: `build.rel` in this worktree.
-- **What works.** MS4 playback (finished). SSO through Kontakt 8 hosted as VST 3 in helper processes (window free while
-  loading), every adjustment of CLAUDE.md › Sound libraries; quarter tones by Kontakt Tune slots; Create / Update Live
-  Set (the plain set: checked in real Live 12.4.7, notes within 0.06 dB); Vial Instrumental as a second engine; Ample
-  Guitar M map; automation lanes (resizable), Engine lane (hard switches; fades not played).
-- **Latest Windows build: build 491** (https://github.com/Celeste-fr/MS3-MS4playback-SSO/actions/runs/40833439919,
-  integrate-1017 @ b0de2e5f3e, 2026-10-29). Since build 489: `[levels] transitionLevels` 2, `[notes] transportReset` 1
-  and `[slurs] fastTransitions` 1 in Recommended; a unison on a mono patch is one note; lane heights; Clear Lane on note
-  lanes; `[levels] evenKeys` (SSO's uneven wind keys evened beyond real players' scatter, the oboe in the real oboe's
-  shape); the Celli voice velocity fix (Whence bar 16); a plainAuto new bow at another quarter-tone tuning stays on
-  the note before's copy; section balance on SSO's every-semitone curves; Vial levels.
-  Checked on the VM: heard check of Whence (export, Recommended: ARRIVAL 35 fail / 19 warn), evenKeys and the winds'
-  Utility in real Live (private `realcheck-1029/wnd491`). The owner has not reported on his PC since builds 484 / 485.
-- **Build 495** (https://github.com/Celeste-fr/MS3-MS4playback-SSO/actions/runs/40939078795, 92106a9827, 2026-10-29;
-  installed on the VM in `C:\claude\vt495\b495`): everything on `bowed-join` up to then (knob rounding, UI text audit
-  pass 1, presets rewriting playback.ini, Clear Velocity and Join, runBends off). Real Live, Whence with `--live-edits`
-  (`realcheck-1029/w495`, 2026-10-29): every Live / Update row PASS, the knob kept through Live's save; audio rows as build
-  494's. Not yet sent to the owner. Newer than 495: the SIGPIPE fix (Linux / macOS only) and tools.
-- **Deadlines.** The VM's Live 12.4.7 trial stops saving / exporting about 2026-11-01. Usage: the owner renewed the 20x
-  Max plan for another month (2026-10-30): subagents freely, no usage limits; machine limits still apply. Vial's next preset pack renames presets (memory: switch `gen_vial.py` / `vial_levels.py` only after it is
-  delivered; table in `~/vial-sso/work/private_pkg/MS_PATHS.md`).
+- **Branches.** `origin/main` = b3ae7a2514. Merged today: the engine race fixes (bbd9417eff, 13c06025e2; Work log ›
+  Engine race fixes) and staff text "détaché" (b3ae7a2514: under Recommended's plainAuto 3, short new bows re-attacked
+  from the text on, as plainAuto 4; ended by "non détaché" or "ord."). **Pending:** the local `main` holds an unpushed
+  merge 887e50110c of `render-lua-fixes` 48a71a302e (the 2026-12-14 bug hunts: the chunk's restated values (F1),
+  `ContextLevel::forgetScore` / EditWarmup cancel on close (F2), `libSnapshotAt` around the start-lead probe (F3), Lua
+  `__gc` / `__close` / pattern-match limits, the console preview, Live set backups and empty-file checks). Its test run
+  (`mergecheck`: tst_luascripting, lua_standalone, tst_playbackaudit, tst_soundlibrary, tst_liveequivalence) was
+  interrupted during the build (low RAM): re-run it, then push `main`. The independent review passed it with five
+  follow-ups (OPEN_ITEMS 39).
+- **Waiting for the owner:** branch `staff-players` (d270883e95, pushed, not merged): a **Players** box per part in
+  Staff/Part Properties (string sections only; 10 log10(n / library players) dB on the gain stage, an assumption; metaTag
+  `partPlayers`; several selected parts at once) replacing `[levels] stringSections` (Full / Chamber), and Mixer ›
+  Playback adjustments **global only** (the owner, 2026-12-14: "playback adjustments in advanced options should have NO
+  score specific settings"; the score's `playbackSettings` metaTag no longer read or written, tools use
+  `Playback::setScoreOverrides`). Tested on Linux (tst_soundlibrary 172 / 7 skipped, tst_liveequivalence 97 / 5,
+  tst_liveintegration 72). Merge once the owner approves the screenshots (kept outside the repo).
+- **The owner's decisions today** (2026-12-14): string section size per part (Players), not a preset (above); re-attacked short
+  bows are the composer's choice (→ "détaché", merged); **sul tasto at real players' level approved** (RWC, −2 dB
+  against ordinario; the stats audit keeps −2, uncertainty about −6 … +2, violas maybe −4): to build as a `[levels]`
+  setting, on in Recommended (OPEN_ITEMS 4, Do next 2); flautando "not sure" (no measured real-player level for
+  flautando exists anywhere: stays as SSO plays it); the Full vs Chamber comparison dropped. Open: the Hall Guard A/B page, now with
+  real-hall references (https://claude.ai/artifact/Fr2fjX2otCEQNPP3Uim7E6; answers in its db collection `answers`) and
+  the String Technique Levels page (https://claude.ai/artifact/FbzCkc2ptgyGn2JiBJWxKG).
+- **Research today** (OPEN_ITEMS 4, 11a, 40-42; numbers and file list in the private repo's
+  `private/2026-12-14-session.md`): K. 550 bars 14-19 balance (the render's misses are mostly the target's definition and
+  short notes measured against 3 s sweep notes; a real rms-vs-loudest-50-ms double count on the horns, ~3 dB at keys
+  70-73), real players' string technique levels (RWC, OrchideaSOL), section size vs players (no measured data), clarity
+  vs mic mix (no; release tails are the gap), SSO's hall release layer vs a real hall's ring-out.
+- **Map findings** (not fixed): staff text "harmonics" is read as a mute (the mute pattern's `harmon`) and not as
+  harmonics (`\bharm(?!on)`); "sul tasto" plays Long Super Sul Tasto on Violins 2, Violas, Celli and Basses (only
+  Violins 1 has a Long Sul Tasto). OPEN_ITEMS 43.
+- **Tests (Linux, 2026-12-14, test synth):** at b3ae7a2514 tst_soundlibrary 172 / 7 skipped, tst_liveequivalence 96 / 5,
+  tst_performancetechnique 26, tst_playbackaudit 14 / 1; the full `run_fork_tests.sh` run before it (with the engine race
+  fixes) also tst_luascripting 13, lua_standalone 161, every other test passing. That run's three librosa tests (test_heard_check,
+  test_clips, test_compare_renders) failed only because librosa wasn't installed yet; reinstalled in the user site, all
+  three pass run directly (23 / 1 skipped, 7, OK).
+- **Environment after the dev machine's reinstall:** build dirs `~/MuseScore/ms3fork/builds/main` and `builds/staff-players`
+  (plain dirs, one per branch); the build / test scripts live outside the repo (private note). The Windows VM is reached
+  as `ssh winvm` (an ssh config entry, Tailscale). The newest build on the VM is build 576
+  (https://github.com/Celeste-fr/MS3-MS4playback-SSO/actions/runs/45229697011, main bb4de11cb8). Copying from the
+  owner's PC to this machine needs the exact scp form in the private note. OrchideaSOL (Ircam Forum licence): measure
+  only, never publish its audio.
 
 ## The owner's pending decisions
+
+(2026-12-14: today's decisions and open pages are in Current state above and `docs/OPEN_ITEMS.md` › Owner decisions
+pending; the page below is from 2026-10-29.)
 
 One page lists them all with a recommendation each: **https://claude.ai/artifact/DfKwZURmPeTH4BFXBYpwUc** (Pending
 Decisions, 2026-10-29: 7 A/B listening pages, settings for his ear, data / method choices, Live questions). The same in
@@ -107,7 +123,7 @@ The owner's goal for October 2026: everything a later AI needs to make playback 
 
 # Work log (dated, roughly newest first; the top part wins where they differ)
 
-## Engine race fixes (branch `engine-race-fixes`, 2026-12-14, from main ab7c35258c; not merged)
+## Engine race fixes (branch `engine-race-fixes`, 2026-12-14, from main ab7c35258c; merged into main)
 
 A read-only review's ten findings on render ahead, the slots' lock and the helper processes (commit message: each one, real
 or not). Fixed: the helper's editor teardown erasing a map entry twice (`Child::closeEditor`); Linux helpers killed by
@@ -119,7 +135,7 @@ counted by `_inCallback`); the settle thread's post after its instance could be 
 scratch pre-sized, the helper's pipe ends not inherited). Left with a design in the commit message: a time limit on every
 waited helper call (5), the other GUI holds of the slots' lock during a hung helper (rest of 4), Windows' reader join (7).
 
-## Paused 2026-10-25 (the owner: "pause project"; superseded by "Current state (2026-10-29)")
+## Paused 2026-10-25 (the owner: "pause project"; superseded)
 
 State: integrate-1017 has everything through chunk-equal (live playback's chunks = the whole render); last build for the
 owner is #484 (https://github.com/Celeste-fr/MS3-MS4playback-SSO/actions/runs/40230637035: helper processes, crackle fix,
