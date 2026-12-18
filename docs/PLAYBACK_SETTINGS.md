@@ -96,8 +96,9 @@ short-bow re-attack under 3 where the composer writes it (› Plain Auto › Sta
 Phrase marks' swells (Phrase swell, below) are no setting: each phrase mark's own Amount and Peak, composer's marks
 played in every preset, as hairpins are (2026-11-07, branch `phrase-shape`).
 
-`levels/calibrated` 1 (as loud as the held note) is in neither preset since 2026-10-15 (Recommended plays 2, the
-match plus D, real players' difference: option B'): set by hand it shows "(Custom)".
+`levels/calibrated` 1 (as loud as the held note) is Recommended's since 2026-12-18 (2, the match plus D, real players'
+difference, option B', from 2026-10-15: D rests on one recording each); 2 set by hand shows "(Custom)". A playback.ini
+written before keeps its 2 until the Recommended preset is chosen again.
 
 `levels/realRange` 1 (the Meyer rule) is in neither preset since 2026-10-14 (Recommended plays 2, Clark & Luce
 spans): set by hand it shows "(Custom)".

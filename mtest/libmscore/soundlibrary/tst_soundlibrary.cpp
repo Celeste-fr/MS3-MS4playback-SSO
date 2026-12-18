@@ -19932,12 +19932,12 @@ void TestSoundLibrary::divisiLevel()
       struct Reset { ~Reset() { SoundLib::setCurrent(nullptr); SoundLib::setOutput(SoundLib::Output::PLUGIN); Playback::setIniValuesForTest({}); } } reset;
       QCOMPARE(Playback::definition("levels/divisi")->value, 1.0);
       // divisi (TextState::divisi, 2026-12-18): "div." / "divisi" until "non div." / "unis." / "unisono"; "ord." keeps it
-      for (const char* t : { "div.", "Div.", "divisi", "div", "a 2 div." }) {
+      for (const char* t : { "div.", "Div.", "divisi", "div", "a 2 div.", "divisés", "geteilt", "div a 3" }) {
             SoundLib::TextState d;
             SoundLib::TextTechniques::apply(t, d);
             QVERIFY2(d.divisi, t);
             }
-      for (const char* t : { "non div.", "unis.", "unisono", "Unison", "senza divisi" }) {
+      for (const char* t : { "non div.", "non-div.", "unis.", "unisono", "Unison", "unisoni", "senza divisi", "no div.", "nicht geteilt" }) {
             SoundLib::TextState d;
             d.divisi = true;
             SoundLib::TextTechniques::apply(t, d);
@@ -19951,6 +19951,13 @@ void TestSoundLibrary::divisiLevel()
             SoundLib::TextTechniques::apply(t, d);
             QVERIFY2(d.divisi, t);
             }
+      // a division is no technique: a "div." text keeps the technique text's Inspector level (TextTechniques::build)
+      {
+            SoundLib::TextState a;
+            SoundLib::TextState b = a;
+            b.divisi = true;
+            QVERIFY(a.sameTechnique(b));
+      }
       QCOMPARE(SoundLib::divisiDb(1), 0.0);
       QVERIFY(std::fabs(SoundLib::divisiDb(2) + 3.0103) < 1e-3);
       QVERIFY(std::fabs(SoundLib::divisiDb(3) + 4.7712) < 1e-3);

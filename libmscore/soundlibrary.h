@@ -1184,8 +1184,8 @@ struct TextState {
       double db { 0.0 };
       bool sameTechnique(const TextState& o) const {
             return pizzicato == o.pizzicato && colLegno == o.colLegno && tremolo == o.tremolo && harmonics == o.harmonics
-                   && modifiers == o.modifiers && performanceOff == o.performanceOff && detache == o.detache
-                   && divisi == o.divisi;
+                   && modifiers == o.modifiers && performanceOff == o.performanceOff && detache == o.detache;
+            // (not divisi: a division is the players', not a technique; a "div." text keeps the technique text's level)
             }
       };
 

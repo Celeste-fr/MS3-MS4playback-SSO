@@ -2020,6 +2020,10 @@ void Seq::swapEventsRT()
       // and the keyswitch in force on each route (an edit may have changed it)
       for (const NPlayEvent& e : PlayStart::inForce(events, playPos == events.cend() ? std::numeric_limits<int>::max() : playPos->first, false, true))
             playEvent(e, 0);
+      // a chunk's restated state exactly at the playing position: skips() drops it there (not the play start), so here
+      for (auto i = playPos; i != events.cend() && i->first == playPos->first; ++i)
+            if (i->second.restated())
+                  playEvent(i->second, 0);
       _swapState = 2;
       }
 
