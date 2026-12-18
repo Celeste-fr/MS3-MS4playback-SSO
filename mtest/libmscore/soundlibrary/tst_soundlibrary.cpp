@@ -6367,6 +6367,11 @@ void TestSoundLibrary::chunkSeekState()
                         for (MidiRenderer::Chunk c = o.getChunkAt(0); c; c = o.getChunkAt(c.utick2()))
                               order.push_back(c);
                   }
+                  // the whole render's bends and keyswitches by route, in order (scanning all of it per seek timed out on CI)
+                  std::map<QString, std::vector<std::pair<int, NPlayEvent>>> wholeBy;
+                  for (const auto& te : whole)
+                        if (te.second.type() == ME_PITCHBEND || (te.second.type() == ME_NOTEON && te.second.librarySwitch()))
+                              wholeBy[routeOf(te.second)].push_back(te);
                   for (size_t k = 1; k < order.size(); ++k) {
                         score->setPlaylistDirty();
                         MidiRenderer r(score);
@@ -6447,9 +6452,11 @@ void TestSoundLibrary::chunkSeekState()
                                                 const QString route = routeOf(e);
                                                 if (seen.insert(route).second) {
                                                       std::map<QString, QString> w;
-                                                      for (auto j = whole.begin(); j != whole.end() && j->first <= i->first; ++j)
-                                                            if (routeOf(j->second) == route)
-                                                                  apply(w, j->second);
+                                                      for (const auto& j : wholeBy[route]) {
+                                                            if (j.first > i->first)
+                                                                  break;
+                                                            apply(w, j.second);
+                                                            }
                                                       for (const QString kind : { " bend", " switch" }) {
                                                             const QString a = st.count(route + kind) ? st[route + kind] : "-";
                                                             const QString b = w.count(route + kind) ? w[route + kind] : "-";
