@@ -6395,16 +6395,41 @@ void TestSoundLibrary::chunkSeekState()
                                     }
                               }
                         for (int target : targets) {
+                              // the planted fault: every note re-sends its bend and keyswitch, so a seek misses nothing even
+                              // without inForce; a renderer sending them only on a change would. Strip the re-sent ones (equal
+                              // to what is in force at the start) up to each route's first note: with inForce nothing may be
+                              // missed, without it (the control) something must
+                              PlayStart ps0(score, events, target);
+                              std::map<QString, QString> before;
+                              for (const NPlayEvent& e : PlayStart::inForce(events, ps0.start()))
+                                    apply(before, e);
+                              std::map<QString, int> firstOn;
+                              for (auto i = events.lower_bound(ps0.start()); i != events.end(); ++i) {
+                                    const NPlayEvent& e = i->second;
+                                    if (!ps0.skips(i->first, e) && e.type() == ME_NOTEON && e.velo() > 0 && !e.librarySwitch() && e.isExternal())
+                                          firstOn.emplace(routeOf(e), i->first);
+                                    }
+                              EventMap planted;
+                              for (const auto& te : events) {
+                                    const QString r = routeOf(te.second);
+                                    if (te.first >= ps0.start() && firstOn.count(r) && te.first <= firstOn[r]) {
+                                          std::map<QString, QString> one;
+                                          apply(one, te.second);
+                                          if (!one.empty() && before.count(one.begin()->first) && before[one.begin()->first] == one.begin()->second)
+                                                continue;
+                                          }
+                                    planted.insert(te);
+                                    }
                               for (bool control : { false, true }) {
-                                    PlayStart ps(score, events, target);
+                                    PlayStart ps(score, planted, target);
                                     std::map<QString, QString> st;
                                     if (!control)
-                                          for (const NPlayEvent& e : PlayStart::inForce(events, ps.start()))
+                                          for (const NPlayEvent& e : PlayStart::inForce(planted, ps.start()))
                                                 apply(st, e);
                                     std::set<QString> seen;
                                     int diffs = 0;
                                     QString first;
-                                    for (auto i = events.lower_bound(ps.start()); i != events.end(); ++i) {
+                                    for (auto i = planted.lower_bound(ps.start()); i != planted.end(); ++i) {
                                           const NPlayEvent& e = i->second;
                                           if (ps.skips(i->first, e))
                                                 continue;
@@ -6464,7 +6489,7 @@ void TestSoundLibrary::chunkSeekState()
                   }
             }
       QVERIFY2(seeks >= 10, qPrintable(QString::number(seeks)));
-      QVERIFY2(controlDiffs > 0, "without PlayStart::inForce a seek inside a chunk should miss a bend or keyswitch");
+      QVERIFY2(controlDiffs > 0, "with the re-sent bends and keyswitches stripped, a seek without PlayStart::inForce should miss one");
       QVERIFY2(throughChecked > 0 && startChecked > 0, qPrintable(QString("%1 %2").arg(throughChecked).arg(startChecked)));
       }
 
