@@ -4725,7 +4725,8 @@ void TestSoundLibrary::levelTechniqueBalance()
             return notes;
             };
       const std::map<QString, QString> quiet { { "levels/realRange", "0" }, { "levels/sectionBalance", "0" }, { "levels/context", "0" },
-                                               { "levels/evenLevels", "0" }, { "levels/micCompensation", "0" } };
+                                               { "levels/evenLevels", "0" }, { "levels/micCompensation", "0" },
+                                               { "levels/calibrated", "2" } };   // the built-in default is 1 since 2026-12-18; this test is about 2
       auto with = [&](std::map<QString, QString> extra) {
             std::map<QString, QString> m = quiet;
             for (const auto& e : extra)
@@ -4733,7 +4734,9 @@ void TestSoundLibrary::levelTechniqueBalance()
             Playback::setIniValuesForTest(m);
             };
       auto cc11 = [](double db) { return qBound(1, int(std::lround(127 * std::pow(10.0, db / 20))), 127); };
-      // the default: 2
+      // the built-in default: 1 (2026-12-18); the rest of the test pins 2
+      Playback::setIniValuesForTest({});
+      QCOMPARE(int(Playback::value("levels/calibrated", score)), 1);
       with({});
       QCOMPARE(int(Playback::value("levels/calibrated", score)), 2);
       std::map<int, N> n = render();
@@ -6438,7 +6441,8 @@ void TestSoundLibrary::chunkSeekState()
                   {
                         PlayStart through(score, events, order[k - 1].utick1());
                         for (auto i = events.lower_bound(through.start()); i != events.end(); ++i)
-                              if (!through.skips(i->first, i->second))
+                              // chunk k-1's own restatement at its start is sent (play starts there); chunk k's must not be
+                              if (i->first > order[k - 1].utick1() && !through.skips(i->first, i->second))
                                     QVERIFY2(!i->second.restated(), qPrintable(QString("%1: a restated event sent at %2 coming through from %3")
                                                                                .arg(QFileInfo(file).completeBaseName()).arg(i->first).arg(order[k - 1].utick1())));
                         ++throughChecked;
