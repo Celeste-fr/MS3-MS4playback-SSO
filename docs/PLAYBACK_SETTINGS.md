@@ -342,6 +342,13 @@ The owner, 2026-10-10: "the same written dynamic sounds equally loud in every st
 music", by volume only (never by raising CC1, a timbre crossfade), one level per slur. `[levels] context` (1 by default
 and in Recommended, 0 in Library default; per score through `playbackSettings`; acts with `[slurs] performance`):
 
+**Staff text "sul tasto" on SSO** (2026-12-18, OPEN_ITEMS 43): only Violins 1 has a plain Long Sul Tasto; Violins 2,
+Violas, Celli and Basses have Long Super Sul Tasto alone (their Kontakt technique lists; the bank's Violins 2 Long Sul
+Tasto isn't in its patch: `SPITFIRE_DROP`), and "sul tasto" plays it there: a softer, airier sound than Violins 1's at the same
+text. Nothing stands in for a plain sul tasto (no sample of one exists); a level on the text (above) or the planned
+real-players' sul tasto level (OPEN_ITEMS 4) is how its loudness changes. Staff text "harmonics" / "harm." means
+harmonics, "harmon" / "harmon mute" the brass mute (before 2026-12-18 "harmonics" played muted, without harmonics).
+
 - A note on an articulation with a measured context level (the map's `<Articulation contextLevel="cc/ms/pitch:dB ...">`:
   SSO's five string sections' Performance Legato) plays CC1 at the written dynamic's value (`Ms4::expressionLevel`), not
   `[levels] calibrated`'s value, and gets its slur's gain: `Articulation::contextLevelAt` (linear in CC1 and pitch, in

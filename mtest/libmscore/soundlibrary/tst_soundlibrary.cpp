@@ -208,6 +208,7 @@ class TestSoundLibrary : public QObject, public MTest
       void chunkEndLevels();
       void chunkedEqualsWhole();
       void chunkAloneState();
+      void chunkSeekState();
       void engineLane();
       void leadingLane();
       void leadingLevels();
@@ -418,6 +419,17 @@ void TestSoundLibrary::textTechniques()
       QVERIFY(s.tremolo);
       SoundLib::TextTechniques::apply("non trem.", s);
       QVERIFY(!s.tremolo);
+      // harmonics against a harmon mute (2026-12-18, OPEN_ITEMS 43: "harmonics" read as the mute's "harmon", no harmonics)
+      for (const char* t : { "harmonics", "Harmonics", "harm.", "harmonic", "nat. harm.", "harmoniques" }) {
+            SoundLib::TextState h;
+            SoundLib::TextTechniques::apply(t, h);
+            QVERIFY2(h.harmonics && !h.modifiers.contains("muted"), t);
+            }
+      for (const char* t : { "harmon mute", "Harmon", "harmon." }) {
+            SoundLib::TextState h;
+            SoundLib::TextTechniques::apply(t, h);
+            QVERIFY2(!h.harmonics && h.modifiers.contains("muted"), t);
+            }
       SoundLib::TextTechniques::apply("harmon mute", s);  // a mute, not harmonics
       QVERIFY(s.modifiers.contains("muted") && !s.harmonics);
       }
@@ -2005,7 +2017,7 @@ void TestSoundLibrary::playbackPresets()
       // (and [levels] calibrated, missing: the section added at the end; context after it, under the header)
       const QString withPitch = QString(text).replace("[shorts]\n", "[shorts]\nstaccatoLength=%11\n").replace("[heldNotes]\n", "[heldNotes]\nbyPitch=%2\n").replace("early=30", "early=%1")
                                 + "\n[levels]\nleading=%12\nlowCut=%7\nevenKeys=%6\nattackLevels=%7\ntransitionLevels=%7\ndivisi=%6\nmicCompensation=%6\nevenLevels=%6\nrealRange=%7\nsectionBalance=%7\ncontext=%6\nhallGuard=0\ncalibrated=%3\n\n[slurs]\nplainAuto=%13\nplainAccents=%9\nrunBends=%6\nmicrotoneBends=%10\nfastTransitions=%6\nfixedTransitions=0\nspeedFromWritten=0\nplainTiming=0\nplainPerformance=%8\ntransitionsEarly=%5\nsmoothStart=%5\ntransitions=%5\nperformance=%5\nquickLevel=1\nquick=%4\n\n[notes]\ntransportReset=%6\n";
-      QCOMPARE(out, withPitch.arg(100).arg(0).arg(2).arg(2).arg(1).arg(1).arg(2).arg(1).arg(2).arg(3).arg(1).arg(1).arg(3));
+      QCOMPARE(out, withPitch.arg(100).arg(0).arg(1).arg(2).arg(1).arg(1).arg(2).arg(1).arg(2).arg(3).arg(1).arg(1).arg(3));
       // (Library default leaves quickLevel as it is: quick 0 swaps nothing)
       // (Library default also sets [guitar]'s three: off; Recommended leaves them, the owner decides)
       const QString guitarOff = "\n[guitar]\npinchHarmonics=0\nsoftStrums=0\nstrums=0\n";
@@ -6277,6 +6289,175 @@ void TestSoundLibrary::chunkAloneState()
                   }
             }
       QVERIFY2(checked >= 40, qPrintable(QString::number(checked)));
+      }
+
+//---------------------------------------------------------
+//   chunkSeekState
+//    a seek inside a chunk and a seek back before a chunk played first (2026-12-18, review follow-ups of render-lua-fixes).
+//    (1) Seq::setPos sends PlayStart::inForce (the pitch bends and keyswitches in force before the start): at each route's
+//    first note-on from a seek into the middle of a chunk played first, its bend and keyswitch are the whole render's.
+//    Positive control: without inForce some differ. (2) a chunk played first, then the chunk before it rendered into the
+//    same events (a seek back): playing through from the chunk before, no restated event is sent (PlayStart::skips), and
+//    played from the chunk's own start they are. (3) the restatement holds one keyswitch per route (the final one)
+//---------------------------------------------------------
+
+void TestSoundLibrary::chunkSeekState()
+      {
+      QString error;
+      auto sso = SoundLib::Library::load(root + "/../share/soundlibraries/Spitfire Symphony Orchestra.xml", &error);
+      QVERIFY2(sso, qPrintable(error));
+      auto cal = SoundLib::readCalibration(QString(), root + "/../share/soundlibraries/Spitfire Symphony Orchestra.dynamics.json");
+      QVERIFY(cal);
+      SoundLib::setOutput(SoundLib::Output::PLUGIN);
+      SoundLib::setCurrent(sso);
+      SoundLib::setDynamicsCalibration(cal);
+      struct Reset {
+            ~Reset() {
+                  SoundLib::setCurrent(nullptr);
+                  SoundLib::setDynamicsCalibration(nullptr);
+                  SoundLib::setOutput(SoundLib::Output::MIDI);
+                  Playback::setIniValuesForTest({});
+                  }
+            } reset;
+      auto routeOf = [](const NPlayEvent& e) {
+            return e.isExternal() ? QString("r%1").arg(e.extPort() * 16 + e.extChannel()) : QString("c%1").arg(e.channel());
+            };
+      // a route's bend and keyswitch after the events given, in order
+      auto apply = [&](std::map<QString, QString>& st, const NPlayEvent& e) {
+            if (e.type() == ME_PITCHBEND)
+                  st[routeOf(e) + " bend"] = QString("%1 %2").arg(e.dataA()).arg(e.dataB());
+            else if (e.type() == ME_NOTEON && e.librarySwitch() && e.velo() > 0)
+                  st[routeOf(e) + " switch"] = QString::number(e.pitch());
+            };
+      auto newContext = []() { return SynthesizerState(); };
+      std::map<QString, QString> ini;
+      for (const Playback::Preset& p : Playback::presets())
+            if (QString(p.id).contains("ecommended"))
+                  for (const auto& v : p.values)
+                        ini[v.first] = QString::number(v.second);
+      Playback::setIniValuesForTest(ini);
+      const QString share = root + "/../share/verifyplayback/";
+      int seeks = 0, controlDiffs = 0, throughChecked = 0, startChecked = 0;
+      for (const QString& file : { root + "/" + DIR + "chunk-state.musicxml", root + "/" + DIR + "quartertones-line.musicxml",
+                                   share + "Mixed techniques.musicxml" }) {
+            MasterScore* score = readCreatedScore(file);
+            QVERIFY2(score, qPrintable(file));
+            score->rebuildMidiMapping();
+            score->setExpandRepeats(true);
+            EventMap whole;
+            std::vector<MidiRenderer::Chunk> order;
+            {
+                  score->setPlaylistDirty();
+                  MidiRenderer r(score);
+                  SynthesizerState ss = newContext();
+                  MidiRenderer::Context ctx(ss);
+                  ctx.metronome = false;
+                  ctx.renderHarmony = true;
+                  for (MidiRenderer::Chunk c = r.getChunkAt(0); c; c = r.getChunkAt(c.utick2()))
+                        r.renderChunk(c, &whole, ctx);
+                  score->setPlaylistDirty();
+                  MidiRenderer o(score);
+                  o.setMinChunkSize(4);
+                  for (MidiRenderer::Chunk c = o.getChunkAt(0); c; c = o.getChunkAt(c.utick2()))
+                        order.push_back(c);
+            }
+            for (size_t k = 1; k < order.size(); ++k) {
+                  score->setPlaylistDirty();
+                  MidiRenderer r(score);
+                  r.setMinChunkSize(4);
+                  SynthesizerState ss = newContext();
+                  MidiRenderer::Context ctx(ss);
+                  ctx.metronome = false;
+                  ctx.renderHarmony = true;
+                  EventMap events;
+                  r.renderChunk(r.getChunkAt(order[k].utick1()), &events, ctx);
+                  if (events.empty())
+                        continue;
+                  // (3) one restated keyswitch per route
+                  std::map<QString, int> restatedSwitches;
+                  for (const auto& te : events)
+                        if (te.second.restated() && te.second.librarySwitch() && te.second.type() == ME_NOTEON && te.second.velo() > 0)
+                              QVERIFY2(++restatedSwitches[routeOf(te.second)] == 1, qPrintable(routeOf(te.second)));
+                  // (1) seeks to the written notes in the chunk's second half
+                  std::set<int> targets;
+                  for (const auto& te : events) {
+                        const NPlayEvent& e = te.second;
+                        if (e.type() == ME_NOTEON && e.velo() > 0 && !e.librarySwitch() && e.note()) {
+                              const int t = e.note()->chord()->tick().ticks();
+                              if (t > (order[k].utick1() + order[k].utick2()) / 2 && t < order[k].utick2())
+                                    targets.insert(t);
+                              }
+                        }
+                  for (int target : targets) {
+                        for (bool control : { false, true }) {
+                              PlayStart ps(score, events, target);
+                              std::map<QString, QString> st;
+                              if (!control)
+                                    for (const NPlayEvent& e : PlayStart::inForce(events, ps.start()))
+                                          apply(st, e);
+                              std::set<QString> seen;
+                              int diffs = 0;
+                              QString first;
+                              for (auto i = events.lower_bound(ps.start()); i != events.end(); ++i) {
+                                    const NPlayEvent& e = i->second;
+                                    if (ps.skips(i->first, e))
+                                          continue;
+                                    if (e.type() == ME_NOTEON && e.velo() > 0 && !e.librarySwitch() && e.isExternal()) {
+                                          const QString route = routeOf(e);
+                                          if (seen.insert(route).second) {
+                                                std::map<QString, QString> w;
+                                                for (auto j = whole.begin(); j != whole.end() && j->first <= i->first; ++j)
+                                                      if (routeOf(j->second) == route)
+                                                            apply(w, j->second);
+                                                for (const QString kind : { " bend", " switch" }) {
+                                                      const QString a = st.count(route + kind) ? st[route + kind] : "-";
+                                                      const QString b = w.count(route + kind) ? w[route + kind] : "-";
+                                                      if (a != b && diffs++ == 0)
+                                                            first = QString("%1 seek %2: %3%4 whole %5, seek %6").arg(QFileInfo(file).completeBaseName())
+                                                                    .arg(target).arg(route, kind, b, a);
+                                                      }
+                                                }
+                                          }
+                                    apply(st, e);
+                                    }
+                              if (control)
+                                    controlDiffs += diffs;
+                              else {
+                                    QVERIFY2(diffs == 0, qPrintable(first));
+                                    ++seeks;
+                                    }
+                              }
+                        }
+                  // (2) the chunk before rendered later into the same events (a seek back)
+                  bool restated = false;
+                  for (const auto& te : events)
+                        restated |= te.second.restated();
+                  if (!restated)
+                        continue;
+                  r.renderChunk(r.getChunkAt(order[k - 1].utick1()), &events, ctx);
+                  {
+                        PlayStart through(score, events, order[k - 1].utick1());
+                        for (auto i = events.lower_bound(through.start()); i != events.end(); ++i)
+                              if (!through.skips(i->first, i->second))
+                                    QVERIFY2(!i->second.restated(), qPrintable(QString("%1: a restated event sent at %2 coming through from %3")
+                                                                               .arg(QFileInfo(file).completeBaseName()).arg(i->first).arg(order[k - 1].utick1())));
+                        ++throughChecked;
+                  }
+                  {
+                        PlayStart atChunk(score, events, order[k].utick1());
+                        int sent = 0;
+                        for (auto i = events.lower_bound(atChunk.start()); i != events.end(); ++i)
+                              if (i->second.restated() && !atChunk.skips(i->first, i->second))
+                                    ++sent;
+                        QVERIFY2(sent > 0, qPrintable(QString("%1: played from %2, its restatement isn't sent").arg(QFileInfo(file).completeBaseName()).arg(order[k].utick1())));
+                        ++startChecked;
+                  }
+                  }
+            delete score;
+            }
+      QVERIFY2(seeks >= 10, qPrintable(QString::number(seeks)));
+      QVERIFY2(controlDiffs > 0, "without PlayStart::inForce a seek inside a chunk should miss a bend or keyswitch");
+      QVERIFY2(throughChecked > 0 && startChecked > 0, qPrintable(QString("%1 %2").arg(throughChecked).arg(startChecked)));
       }
 
 //---------------------------------------------------------

@@ -239,6 +239,15 @@ r = run("print(('key = value'):match('(%w+)%s*=%s*(%w+)'))\nprint((('a,b,c'):gsu
 check("ordinary patterns still match", not r.error and r.log[1].text == "key  value" and r.log[2].text == "a;b;c", r.error)
 r = run("print(string.rep('ab', 3):find('b', 1, true))")
 check("patterns after a run that spent its budget: a new budget each run", not r.error and r.log[1].text == "2  2", r.error)
+if debug and debug.getregistry then
+  -- (MuseScore's engine: limit 0, its own budget in the registry before M.run; a script that spent it and then failed)
+  debug.getregistry()["lua.matchbudget"] = 100000
+  local okRun, res = pcall(M.run, "local s = string.rep('a', 40)\npcall(string.match, s, string.rep('a-', 25) .. 'b')\nerror('boom')", {limit = 0})
+  check("the engine's budget spent, the error is still reported (budget cleared after pcall)",
+        okRun and res.error and res.error:find("boom", 1, true) and res.errorLine == 3, okRun and res.error or res)
+  check("… and the budget is gone after the run", debug.getregistry()["lua.matchbudget"] == nil)
+  debug.getregistry()["lua.matchbudget"] = nil
+end
 
 print("Console")
 M.resetConsole()
@@ -247,6 +256,10 @@ r = run("inc()", {persist = true, preview = true, echo = true})
 check("a console line calling a console function isn't previewed", r.skipped == "inc" and #r.log == 0 and not r.error, r.skipped)
 r = run("t.c = t.c + 1", {persist = true, preview = true})
 check("… nor one reaching a console table", r.skipped == "t", r.skipped)
+r = run("_G.inc()", {persist = true, preview = true})
+check("… nor one reaching a console function through _G", r.skipped == "_G" and not r.error, r.skipped)
+r = run("_ENV['in' .. 'c']()", {persist = true, preview = true})
+check("… nor through _ENV", r.skipped == "_ENV" and not r.error, r.skipped)
 r = run("n", {persist = true, echo = true})
 check("… so the console's state is as it was", not r.error and r.log[1].text == "0", r.error or (r.log[1] and r.log[1].text))
 r = run("n + 1", {persist = true, preview = true, echo = true})

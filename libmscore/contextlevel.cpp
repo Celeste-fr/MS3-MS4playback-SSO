@@ -29,7 +29,9 @@
 #include "lagprobe.h"
 #include "evenlevels.h"
 #include "recentresults.h"
+#include <QCoreApplication>
 #include <QMutex>
+#include <QThread>
 #include <QRegularExpression>
 #include <algorithm>
 #include <atomic>
@@ -1142,9 +1144,21 @@ void dropWarmup()
       trimJob.reset();
       }
 
+// (set while the caches above are being destroyed at the process's end: a score deleted after them forgets nothing.
+// Defined after them, so destroyed before them)
+static bool cachesGone = false;
+static struct CachesGuard {
+      ~CachesGuard() { cachesGone = true; }
+      } cachesGuard;
+
 void forgetScore(const MasterScore* score)
       {
-      if ((rangeJob && rangeJob->score == score) || (trimJob && trimJob->score == score))
+      if (cachesGone || !score)
+            return;
+      // (the warm-up is the main thread's: a score deleted on another thread, e.g. a render's copy, is never its score)
+      const QCoreApplication* app = QCoreApplication::instance();
+      if ((!app || QThread::currentThread() == app->thread())
+          && ((rangeJob && rangeJob->score == score) || (trimJob && trimJob->score == score)))
             dropWarmup();
       {
             QMutexLocker lock(&volumesMutex);

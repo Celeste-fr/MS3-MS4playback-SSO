@@ -97,6 +97,7 @@
 #include "mscore/icons.h"
 #include "libmscore/playbacksettings.h"
 #include "libmscore/tuning.h"
+#include "libmscore/stafftext.h"
 #include <QDoubleSpinBox>
 #include <QTreeWidget>
 #include "mtest/testutils.h"

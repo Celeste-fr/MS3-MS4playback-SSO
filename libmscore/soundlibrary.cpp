@@ -3457,7 +3457,7 @@ void TextTechniques::apply(const QString& text, TextState& s)
             }
       if (has("\\b(senza|via|without)\\s+(sord|sordin|sordino|sordini|mute|mutes)") || has("\\b(open|aperto|offen)\\b"))
             s.modifiers.removeAll("muted");
-      else if (has("\\b(con\\s+sord|sord\\.|sordin|mute|muted|harmon|stopped|gestopft|bouche|copert[oi]|muffled|damped)"))
+      else if (has("\\b(con\\s+sord|sord\\.|sordin|mute|muted|harmon\\b|stopped|gestopft|bouche|copert[oi]|muffled|damped)"))
             addModifier(s, "muted");
       // a guitar's sample set (Ample's Finger / Pick / Strum: an extra patch per set, guitarplayback.cpp; the whole text,
       // so "strum mute" stays an FX noise)
@@ -3530,7 +3530,7 @@ void TextTechniques::apply(const QString& text, TextState& s)
             s.detache = true;
       if (has("\\b(multi|double|triple)[\\s-]*tongu") || has("\\b(doppel|tripel)zunge"))
             addModifier(s, "multitongue");
-      if (has("\\bharm(?!on)"))
+      if (has("\\bharm(?!on\\b)"))
             s.harmonics = true;
       if (has("\\b(non|senza)\\s+(trem|flz|flutter)"))
             s.tremolo = false;

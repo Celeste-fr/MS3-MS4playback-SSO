@@ -34,9 +34,9 @@ roughly newest first, kept for its detail; `git log` has each step's measurement
   short notes measured against 3 s sweep notes; a real rms-vs-loudest-50-ms double count on the horns, ~3 dB at keys
   70-73), real players' string technique levels (RWC, OrchideaSOL), section size vs players (no measured data), clarity
   vs mic mix (no; release tails are the gap), SSO's hall release layer vs a real hall's ring-out.
-- **Map findings** (not fixed): staff text "harmonics" is read as a mute (the mute pattern's `harmon`) and not as
-  harmonics (`\bharm(?!on)`); "sul tasto" plays Long Super Sul Tasto on Violins 2, Violas, Celli and Basses (only
-  Violins 1 has a Long Sul Tasto). OPEN_ITEMS 43.
+- **Map findings**: staff text "harmonics" read as a mute: fixed on `followups-1218` (below); "sul tasto" plays Long Super
+  Sul Tasto on Violins 2, Violas, Celli and Basses (no plain one exists; documented, the owner decides: OPEN_ITEMS 43).
+- **Branch `followups-1218`** (2026-12-18, from local main 894f1f6003, pushed, not merged): Work log › Follow-ups.
 - **Tests (Linux, 2026-12-14, test synth):** at b3ae7a2514 tst_soundlibrary 172 / 7 skipped, tst_liveequivalence 96 / 5,
   tst_performancetechnique 26, tst_playbackaudit 14 / 1; the full `run_fork_tests.sh` run before it (with the engine race
   fixes) also tst_luascripting 13, lua_standalone 161, every other test passing. That run's three librosa tests (test_heard_check,

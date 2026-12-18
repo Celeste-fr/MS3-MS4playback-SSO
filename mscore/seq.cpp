@@ -61,6 +61,7 @@
 #include "soundlibraryhost.h"
 #include "evenautomeasurer.h"
 #include "libmscore/playstart.h"
+#include <limits>
 #include "liveclips.h"
 #include "livemidiout.h"
 #include "libmscore/tempo.h"
@@ -1996,7 +1997,7 @@ void Seq::renderAgainPlaying()
 //---------------------------------------------------------
 //   swapEventsRT
 //    renderAgainPlaying's playlist takes over at the playing position (realtime thread): the notes
-//    sounding end, and each controller and pitch bend gets the new playlist's value in force there
+//    sounding end, and each controller, pitch bend and keyswitch gets the new playlist's value in force there
 //---------------------------------------------------------
 
 void Seq::swapEventsRT()
@@ -2016,6 +2017,9 @@ void Seq::swapEventsRT()
             }
       for (const auto& c : inForce)
             playEvent(*c.second, 0);
+      // and the keyswitch in force on each route (an edit may have changed it)
+      for (const NPlayEvent& e : PlayStart::inForce(events, playPos == events.cend() ? std::numeric_limits<int>::max() : playPos->first, false, true))
+            playEvent(e, 0);
       _swapState = 2;
       }
 
@@ -2155,7 +2159,12 @@ void Seq::setPos(int utick)
       _playStart = PlayStart(cs, events, utick);
       playFrame = cs->utick2utime(_playStart.start()) * MScore::sampleRate;
       playPos   = events.lower_bound(_playStart.start());
+      // the pitch bends and keyswitches in force before the start, sent again (a seek inside a chunk: its restated
+      // state lies before the start, and the last play may have left others; as swapEventsRT does)
+      const std::vector<NPlayEvent> state = PlayStart::inForce(events, _playStart.start());
       mutex.unlock();
+      for (const NPlayEvent& e : state)
+            playEvent(e, 0);
       }
 
 //---------------------------------------------------------

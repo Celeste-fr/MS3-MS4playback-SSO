@@ -269,6 +269,8 @@ class NPlayEvent : public PlayEvent {
       bool _libDelayed = false;           // moved by its track's delay already (trackdelays.h)
       bool _libLevel = false;             // a value a note's level set (rendermidi.cpp libraryNoteLevels), not as written
       bool _libSpeed = false;             // a legato note-on's speed controller ([slurs] speedFromWritten: librarySpeeds)
+      bool _restated = false;             // a chunk played first restates it at its cut (MidiRenderer::renderChunk): sent
+                                          // only where playback starts (PlayStart::skips)
 
    public:
       NPlayEvent() : PlayEvent() {}
@@ -301,6 +303,8 @@ class NPlayEvent : public PlayEvent {
       bool libraryLevel() const { return _libLevel; }
       void setLibrarySpeed(bool v) { _libSpeed = v; }
       bool librarySpeed() const { return _libSpeed; }
+      void setRestated(bool v) { _restated = v; }
+      bool restated() const { return _restated; }
       void setPortamento(bool p) { _portamento = p; }
       bool portamento() const { 
             return (_portamento == true || 

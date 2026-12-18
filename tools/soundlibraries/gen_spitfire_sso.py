@@ -34,6 +34,9 @@ T={
  'Long Harmonics':('long legato','harmonics'), 'Flageolet':('long legato short','harmonics'),
  'Long Flautando':('long legato','flautando'),
  'Long Sul Pont':('long legato','sulpont'), 'Long CS Sul Pont':('long legato','muted sulpont'),
+ # (only Violins 1 has a plain Long Sul Tasto (its Core techniques; the bank's Violins 2 one isn't in its patch: SPITFIRE_DROP);
+ # Violins 2, Violas, Celli and Basses have Long Super Sul Tasto alone, so "sul tasto" plays it there: a softer,
+ # further-from-the-bridge sound, kept as SSO has it, no plain sul tasto made up. README.md › Techniques, 2026-12-18)
  'Long Sul Tasto':('long legato','sultasto'), 'Long Super Sul Tasto':('long legato','sultasto'),
  'Long Cuivre':('long legato','cuivre'),
  'Marcato Attack':('longmarcato',''),

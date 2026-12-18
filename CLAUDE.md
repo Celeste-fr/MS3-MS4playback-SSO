@@ -167,7 +167,7 @@ script queries the notes of a score and adds marks, `findall(strings, 1 <= measu
   General, `PREF_APP_PATHS_MYSCRIPTS`, `Documents/<app>/Scripts`; no fallback folder); highlighting, completion, error
   underline, hover help, live preview (`ScoreView::setScriptPreview`, on a worker thread). Headless: `mscore --lua script.lua
   score [-o out]`.
-- Tests: `lua_standalone libmscore/script/test/run.lua` (174 checks, no MuseScore), the playground's `test/run.js` (Fengari;
+- Tests: `lua_standalone libmscore/script/test/run.lua` (178 checks, no MuseScore), the playground's `test/run.js` (Fengari;
   `tools/scripting/update_playground.py <page>`), `tst_luascripting`.
 **Tuning** (`libmscore/tuning.h`): temperament (metaTag `temperament`, the Tuning plugin's JSON) + accidental rules
 (microtonal, HEJI, Johnston, stacked accidentals as hidden `Symbol`s) + the note's own tuning. `tuningtables.h` from
@@ -330,10 +330,16 @@ changes one tick after their chord; the technique comes from the notation.
   (`libWindow`, `WINDOW_BEFORE_S` 6 s / `WINDOW_AFTER_S` 4 s) and only the events from the chunk's start to its end are kept
   (`libCut`); what lasts longer than the window comes in from the window before (`libSnapshotAt` into `libCarry`,
   `LibCarry::evenRuns`, `libSpelled`). Proof: `tst_liveequivalence chunkCompare` + `tools/playbackverify/chunk_diff.py`,
-  `tst_soundlibrary::chunkedEqualsWhole`; `MS_CHUNK_WINDOWS_OFF=1` renders each chunk alone, to compare.
+  `tst_soundlibrary::chunkedEqualsWhole`; `MS_CHUNK_WINDOWS_OFF=1` renders each chunk alone, to compare. A chunk **played
+  first** (a seek, Play from a later bar) restates at its cut what is in force there (`MidiRenderer::stateBefore`: controllers,
+  programs, bends, parameters, low cut, each route's final keyswitch), marked `NPlayEvent::restated` and sent only where playback
+  starts (`PlayStart::skips`: playing through from the chunk before, rendered later, never); `tst_soundlibrary::chunkAloneState`,
+  `chunkSeekState`, `MS_CHUNK_RESTATE_OFF=1`.
 - **Play from a tick** (`libmscore/playstart.h`, `Seq::setPos`): notes that start early have their note-on, switch and controllers
   before their beat, so the transport starts at the earliest note-on of a note written at or after the tick (`PlayStart::start()`,
-  a pre-roll) and skips the previous notes' note-ons/offs there (`skips`); the cursor stays at the tick.
+  a pre-roll) and skips the previous notes' note-ons/offs there (`skips`); the cursor stays at the tick. Each seek also sends the
+  pitch bends and keyswitches in force before the start (`PlayStart::inForce`; a seek inside a chunk), as a swapped playlist
+  does (`Seq::swapEventsRT`).
 - **Clicked / entered notes** (`libmscore/notepreview.h`, `Seq::playNotes`): by the part's effective mode, MS3 3.6's click (velocity
   80), MS4 and library the note's own events from its playback chunk, sent at once; stopped only (› Clicked and entered notes).
 - **Dynamics calibration** (*Check articulations* › Dynamics or `--check-dynamics`) → `dynamics.json`; every patch it lacks
@@ -529,7 +535,7 @@ the last 8 results per score (`RecentResults`, recentresults.h; even levels writ
 `MasterScore::setEvenLevelsWritten`, count in `EvenLevels::generation`), `NoteLane::onPerformancePatch` keeps its answers, and `EditWarmup`
 (mscore/editwarmup.h) makes the edit's real-range and master-trim renders one chunk per event-loop pass while stopped. Rule (the
 owner): sound-identical or dropped; prove changes here with `editLagIdentical` and before/after `dumpEvents`; `MS_EDIT_LAG_OFF=1`
-turns the speedups off.
+turns the speedups off. A MasterScore's destructor drops its entries and warm-up (`ContextLevel::forgetScore`: every deletion, batch / `--lua` too).
 
 ## Building and testing
 
@@ -606,7 +612,7 @@ the Lua standalone check.
   fork differs on purpose; `eventsMs4` against the fork's own `-ms4-ref.txt`: regenerate only for an intended change of the note
   model).
 - `tst_luascripting` (mtest/libmscore/scripting; `tst_scripting` is the QML plug-in test): 13 passed; the library alone:
-  `lua_standalone libmscore/script/test/run.lua`, 174 checks (target `lua_standalone`, no Qt).
+  `lua_standalone libmscore/script/test/run.lua`, 178 checks (target `lua_standalone`, no Qt).
 - Node tests in `tools/live/test`, Python tests in `tools/soundlibraries` pass; `tools/playbackverify/test_heard_check.py`: 23
   run, 1 skipped (`KeptRun` without `HC_CONTROL_DUMP` / `HC_CONTROL_WAVS`; `KnownAnswer` = the heard check's positive controls).
 - Untried with Kontakt / SSO unless docs say so; LIVE.md lists what only real Live can show.
