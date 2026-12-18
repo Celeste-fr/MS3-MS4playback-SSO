@@ -2029,11 +2029,11 @@ void TestSoundLibrary::playbackPresets()
       // a missing section: added at the end
       const QString noSection = "[shorts]\nstaccato=44";
       QCOMPARE(Playback::applyPresetToText(noSection, *rec),
-               QString("[shorts]\nstaccatoLength=1\nstaccato=44\n\n[heldNotes]\nbyPitch=0\nearly=100\n\n[levels]\nleading=1\nlowCut=2\nevenKeys=1\nattackLevels=2\ntransitionLevels=2\ndivisi=1\nmicCompensation=1\nevenLevels=1\nrealRange=2\nsectionBalance=2\ncontext=1\nhallGuard=0\ncalibrated=2\n\n[slurs]\nplainAuto=3\nplainAccents=2\nrunBends=1\nmicrotoneBends=3\nfastTransitions=1\nfixedTransitions=0\nspeedFromWritten=0\nplainTiming=0\nplainPerformance=1\ntransitionsEarly=1\nsmoothStart=1\ntransitions=1\nperformance=1\nquickLevel=1\nquick=2\n\n[notes]\ntransportReset=1\n"));
+               QString("[shorts]\nstaccatoLength=1\nstaccato=44\n\n[heldNotes]\nbyPitch=0\nearly=100\n\n[levels]\nleading=1\nlowCut=2\nevenKeys=1\nattackLevels=2\ntransitionLevels=2\ndivisi=1\nmicCompensation=1\nevenLevels=1\nrealRange=2\nsectionBalance=2\ncontext=1\nhallGuard=0\ncalibrated=1\n\n[slurs]\nplainAuto=3\nplainAccents=2\nrunBends=1\nmicrotoneBends=3\nfastTransitions=1\nfixedTransitions=0\nspeedFromWritten=0\nplainTiming=0\nplainPerformance=1\ntransitionsEarly=1\nsmoothStart=1\ntransitions=1\nperformance=1\nquickLevel=1\nquick=2\n\n[notes]\ntransportReset=1\n"));
       // another section's key of the same name is not touched
       const QString other = "[x]\nearly=5\n";
       QCOMPARE(Playback::applyPresetToText(other, *rec),
-               QString("[x]\nearly=5\n\n[heldNotes]\nbyPitch=0\nearly=100\n\n[levels]\nleading=1\nlowCut=2\nevenKeys=1\nattackLevels=2\ntransitionLevels=2\ndivisi=1\nmicCompensation=1\nevenLevels=1\nrealRange=2\nsectionBalance=2\ncontext=1\nhallGuard=0\ncalibrated=2\n\n[slurs]\nplainAuto=3\nplainAccents=2\nrunBends=1\nmicrotoneBends=3\nfastTransitions=1\nfixedTransitions=0\nspeedFromWritten=0\nplainTiming=0\nplainPerformance=1\ntransitionsEarly=1\nsmoothStart=1\ntransitions=1\nperformance=1\nquickLevel=1\nquick=2\n\n[notes]\ntransportReset=1\n\n[shorts]\nstaccatoLength=1\n"));
+               QString("[x]\nearly=5\n\n[heldNotes]\nbyPitch=0\nearly=100\n\n[levels]\nleading=1\nlowCut=2\nevenKeys=1\nattackLevels=2\ntransitionLevels=2\ndivisi=1\nmicCompensation=1\nevenLevels=1\nrealRange=2\nsectionBalance=2\ncontext=1\nhallGuard=0\ncalibrated=1\n\n[slurs]\nplainAuto=3\nplainAccents=2\nrunBends=1\nmicrotoneBends=3\nfastTransitions=1\nfixedTransitions=0\nspeedFromWritten=0\nplainTiming=0\nplainPerformance=1\ntransitionsEarly=1\nsmoothStart=1\ntransitions=1\nperformance=1\nquickLevel=1\nquick=2\n\n[notes]\ntransportReset=1\n\n[shorts]\nstaccatoLength=1\n"));
       // the file: missing starts from the template, then only the key differs
       QTemporaryDir dir;
       QVERIFY(dir.isValid());
@@ -2102,13 +2102,13 @@ void TestSoundLibrary::playbackPresets()
       // performance left out: its default 1, Recommended's; Library default needs 0
       QCOMPARE(Playback::detectPreset({ { "heldNotes/early", 0 }, { "levels/calibrated", 0 }, { "slurs/quick", 0 } }), QString());
       QCOMPARE(Playback::detectPreset({ { "heldNotes/early", 100 }, { "slurs/performance", 0 }, { "slurs/transitions", 0 }, { "slurs/smoothStart", 0 } }), QString());
-      // calibrated left out: its default 2 (the library's own technique balance, since 2026-10-15), Recommended's;
-      // Library default needs 0; 1 (as loud as the held note) is neither
+      // calibrated left out: its default 1 (as loud as the held note, since 2026-12-18; 2 from 2026-10-15), Recommended's;
+      // Library default needs 0; 2 (with real players' D) is neither
       QCOMPARE(Playback::detectPreset({ { "heldNotes/early", 0 } }), QString());
       QCOMPARE(Playback::detectPreset({ { "heldNotes/early", 100 }, { "levels/calibrated", 0 } }), QString());
-      QCOMPARE(Playback::detectPreset({ { "levels/calibrated", 1 } }), QString());
-      QCOMPARE(Playback::detectPreset({ { "levels/calibrated", 2 } }), QString("recommended"));
-      QVERIFY(Playback::definition("levels/calibrated") && Playback::definition("levels/calibrated")->value == 2.0
+      QCOMPARE(Playback::detectPreset({ { "levels/calibrated", 2 } }), QString());
+      QCOMPARE(Playback::detectPreset({ { "levels/calibrated", 1 } }), QString("recommended"));
+      QVERIFY(Playback::definition("levels/calibrated") && Playback::definition("levels/calibrated")->value == 1.0
               && Playback::definition("levels/calibrated")->max == 2.0);
       QCOMPARE(Playback::detectPreset({ { "heldNotes/early", 55 } }), QString());
       // byPitch left out: its default 0, Recommended's; 1 (by pitch): custom (Library default whatever it is)

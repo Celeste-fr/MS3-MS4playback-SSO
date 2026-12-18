@@ -211,9 +211,10 @@ changes one tick after their chord; the technique comes from the notation.
   (Recommended / Library default: `Playback::presets()`, a rewrite of the whole playback.ini: preset values + every other
   key at its default, the old file kept as .bak; the widget's Preset box; › Presets).
 - **Levels** (default = Recommended; Library default 0 unless said; detail and sources in docs/PLAYBACK_SETTINGS.md):
-  - `[levels] calibrated` 2 (a technique on velocity as loud as the part's Long at the same dynamic, plus D dB from real
-    players, the map's `<Articulation heldOffset>`, `SoundLib::calibratedVelocity` / `techniqueOffsetDb` / `loudEndDb`, plus
-    MS4.7.5's offset and the Inspector's levels; techniques on CC1 keep the library's balance, except Performance legato notes,
+  - `[levels] calibrated` 1 (since 2026-12-18, the owner; 2 before: a technique on velocity as loud as the part's Long at the
+    same dynamic, plus MS4.7.5's offset and the Inspector's levels; 2 adds D dB from real players, the map's `<Articulation
+    heldOffset>`, dropped from Recommended because the staccato's −3.4 dB rests on one recording whose interval includes 0
+    and pizzicato's on one book; `SoundLib::calibratedVelocity` / `techniqueOffsetDb` / `loudEndDb`; techniques on CC1 keep the library's balance, except Performance legato notes,
     as loud as Long by CC1, `SoundLib::calibratedController`; the level rule's slur gains never take D: it would count twice);
     `[levels] context` 1 (the level rule; the owner: the same written dynamic
     equally loud in every string part and technique: one gain per slur from `<Articulation contextLevel>`, by CC11 and patch

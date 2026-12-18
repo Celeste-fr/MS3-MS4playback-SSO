@@ -147,6 +147,19 @@ presets, CC1 / CC11 / CC21 on channel 1; Linux Vial bundles in ~/MuseScore/ms3fo
 after vial sso's preset update, not shipped: paused too, its state in ~/vial-sso/HANDOFF.md; only CC1 works now). Owner limits: Max nearly out, then Pro (1/20 the usage): one subagent at a time, small
 targeted fixes, the owner picks what he hears.
 
+## Follow-ups (branch `followups-1218`, 2026-12-18, from main 894f1f6003; not merged)
+
+Three commits. (1) render-lua-fixes' review follow-ups and the map findings: a chunk played first restates each route's
+final keyswitch only, its restated events marked `NPlayEvent::restated` and sent only where playback starts
+(`PlayStart::skips`: never when playing through from the chunk before, rendered later); `Seq::setPos` sends the bends and
+keyswitches in force before the start (`PlayStart::inForce`), `swapEventsRT` the keyswitches too
+(`tst_soundlibrary::chunkSeekState`); Lua `M.run` clears the match budget right after its pcall (the error report matched
+on a spent budget); `ContextLevel::forgetScore` from `~MasterScore` (every deletion; guarded at exit and off the main
+thread); the console preview skips lines naming `_ENV` / `_G` when the console holds a function or table; "harmonics" /
+"harm." = harmonics, "harmon" / "harmon mute" = the mute; sul tasto documented (the generator unchanged in output: the
+regenerated SSO map is identical). (2) Divisi only under staff text "div." (the owner). (3) `[levels] calibrated` 1 in
+Recommended and by default (the owner). The commit messages hold the dumpEvents proofs and test counts.
+
 ## Render chain and Lua fixes (branch `render-lua-fixes`, 2026-12-14, from main ab7c35258c; not merged)
 
 From two read-only bug hunts (/data/scratch/ms-lanes/review2, review3). A chunk played first (a seek, Play from a later bar)

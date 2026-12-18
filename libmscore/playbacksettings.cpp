@@ -251,8 +251,10 @@ static const std::vector<Definition> DEFINITIONS = {
       // "MuseScore 4.7.5's articulation profiles for everything incl. marcato"; controller techniques keep the library's
       // balance: measured sensible, docs/PLAYBACK_SETTINGS.md › Calibrated levels; 2026-10-15, the owner, option B: "yes
       // this makes sense": matched + the recorded loud-end difference, 2, in Recommended and by default; option B', the
-      // owner: "if the data clearly point to b', then b' it is": D from real players where measured)
-      { "levels/calibrated", 2, 0, 2, "",
+      // owner: "if the data clearly point to b', then b' it is": D from real players where measured; 2026-12-18, the owner
+      // approved 1 in Recommended and by default: D's staccato -3.4 dB rests on one recording whose interval includes 0,
+      // the pizzicato values on one book: leads, not defaults. 2 stays a choice)
+      { "levels/calibrated", 1, 0, 2, "",
         "2: a technique on velocity (the map's <Dynamics velocity>: shorts, pizzicato ...), where measured, as loud as the "
         "part's held note at the same dynamic plus D, real players' difference where the map lists one (heldOffset: SSO's "
         "string staccatos -3.4 dB, pizzicato -5 .. -12 dB), else its level at velocity 127 less the held note's at 127 (both "
@@ -903,8 +905,8 @@ const std::vector<Preset>& presets()
             // levels/realRange 2 and levels/sectionBalance 2: the balance and the markings' levels from real data; 2026-10-15:
             // levels/micCompensation, the mics never change the balance; levels/calibrated 2, the technique balance (option
             // B'); slurs/transitionsEarly 1, the transitions sent by their modelled arrival: the owner by ear on Whence's fast
-            // quarter tones)
-            { "recommended", QT_TRANSLATE_NOOP("playbackSettings", "Recommended"), { { "heldNotes/early", 100 }, { "heldNotes/byPitch", 0 }, { "levels/calibrated", 2 },
+            // quarter tones; 2026-12-18: levels/calibrated 1, real players' D dropped: one recording / one book each)
+            { "recommended", QT_TRANSLATE_NOOP("playbackSettings", "Recommended"), { { "heldNotes/early", 100 }, { "heldNotes/byPitch", 0 }, { "levels/calibrated", 1 },
                                               { "slurs/quick", 2 }, { "slurs/quickLevel", 1 }, { "slurs/performance", 1 }, { "slurs/transitions", 1 }, { "slurs/smoothStart", 1 }, { "slurs/transitionsEarly", 1 },
                                               { "slurs/plainPerformance", 1 }, { "slurs/plainTiming", 0 }, { "slurs/speedFromWritten", 0 }, { "slurs/fixedTransitions", 0 }, { "slurs/fastTransitions", 1 }, { "slurs/microtoneBends", 3 }, { "slurs/runBends", 1 }, { "notes/transportReset", 1 }, { "levels/hallGuard", 0 }, { "slurs/plainAccents", 2 }, { "slurs/plainAuto", 3 }, { "levels/context", 1 }, { "levels/sectionBalance", 2 }, { "levels/realRange", 2 },
                                               { "levels/evenLevels", 1 }, { "levels/micCompensation", 1 }, { "levels/divisi", 1 }, { "levels/transitionLevels", 2 }, { "levels/attackLevels", 2 }, { "levels/evenKeys", 1 }, { "levels/lowCut", 2 }, { "shorts/staccatoLength", 1 }, { "levels/leading", 1 } } },
