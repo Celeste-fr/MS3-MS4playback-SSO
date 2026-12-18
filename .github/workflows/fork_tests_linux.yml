@@ -1,0 +1,67 @@
+name: 'Test: Fork tests on Linux'
+
+# The fork's own tests on a plain Ubuntu with its Qt 5.15 (the upstream mtest job's setup.sh installs an older Qt the
+# fork no longer compiles with). By hand only: Actions → this workflow → Run workflow on a branch.
+# Nothing private is used: tests needing the owner's files (MS_ROUTES_SCORE, SSO_NKI …) skip themselves.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: 'mtest targets to build and run (space-separated)'
+        default: 'tst_luascripting tst_playbackaudit tst_soundlibrary tst_liveequivalence tst_marcatolevel'
+        type: string
+        required: true
+
+jobs:
+  fork_tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+    - uses: actions/checkout@v4
+    - name: Install packages
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ninja-build ccache qtbase5-dev qtbase5-private-dev qttools5-dev qttools5-dev-tools \
+          qtdeclarative5-dev qtscript5-dev libqt5svg5-dev libqt5xmlpatterns5-dev \
+          libqt5opengl5-dev qtquickcontrols2-5-dev libqt5networkauth5-dev libsndfile1-dev \
+          libasound2-dev portaudio19-dev libportmidi-dev libpulse-dev libmp3lame-dev \
+          libfreetype6-dev zlib1g-dev libvorbis-dev libogg-dev libflac-dev
+    - name: ccache
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ccache
+        key: ccache-forktests-${{ github.sha }}
+        restore-keys: ccache-forktests-
+    - name: Configure
+      run: |
+        mkdir build.dir && cd build.dir
+        cmake -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_JACK=OFF -DBUILD_TELEMETRY_MODULE=OFF \
+          -DDOWNLOAD_SOUNDFONT=OFF -DBUILD_WEBENGINE=OFF \
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache ..
+    - name: Build
+      run: |
+        export CCACHE_MAXSIZE=2G
+        ninja -C build.dir -j4 lua_standalone ${{ inputs.tests }}
+    - name: Lua standalone
+      run: build.dir/thirdparty/lua/lua_standalone libmscore/script/test/run.lua
+    - name: Run tests
+      run: |
+        fail=0
+        for t in ${{ inputs.tests }}; do
+          exe=$(find build.dir/mtest -type f -name "$t" -perm -u+x | head -1)
+          echo "::group::$t ($exe)"
+          (cd "$(dirname "$exe")" && QT_QPA_PLATFORM=offscreen ./"$t") > "$t.log" 2>&1; rc=$?
+          grep -E "^(FAIL|SKIP|Totals)" "$t.log"
+          echo "::endgroup::"
+          echo "$t exit $rc: $(grep '^Totals' "$t.log")" | tee -a summary.txt
+          [ $rc -eq 0 ] || fail=1
+        done
+        cat summary.txt >> "$GITHUB_STEP_SUMMARY"
+        exit $fail
+    - name: Logs
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: fork-test-logs
+        path: '*.log'
