@@ -16,9 +16,9 @@ library's articulation for each note from the notation. For example:
 | fall, scoop | Fall, rip |
 | "pizz." / "arco", snap pizzicato, "col legno" | Pizzicato, Bartók pizzicato, col legno |
 | "con sord." / "senza sord.", mute symbols | Con sordino (muted, stopped) variants |
-| "sul pont.", "sul tasto", "flautando", "cuivré", "ord." | Those variants, where the library has them |
+| "sul pont.", "sul tasto", "flautando", "cuivré", "ord." | Those variants, where the library has them (SSO's "sul tasto": Long Sul Tasto on Violins 1 only; Violins 2, Violas, Celli and Basses have only Long Super Sul Tasto, a softer sound, and play it) |
 | "espr.", "espressivo", "molto vib." (until "non vib." or "ord.") | Long (Rachm.) for held notes, section strings (slurred notes keep the legato) |
-| harmonic notehead (diamond), "harm." | Harmonics |
+| harmonic notehead (diamond), "harm.", "harmonics" | Harmonics ("harmon" / "harmon mute" alone is the brass mute: con sordino) |
 
 MuseScore sends each note's dynamics as note velocity plus a continuous dynamics controller
 (Spitfire: CC1). It drives the library with articulation switches (Spitfire: UACC on CC32,

@@ -167,7 +167,7 @@ script queries the notes of a score and adds marks, `findall(strings, 1 <= measu
   General, `PREF_APP_PATHS_MYSCRIPTS`, `Documents/<app>/Scripts`; no fallback folder); highlighting, completion, error
   underline, hover help, live preview (`ScoreView::setScriptPreview`, on a worker thread). Headless: `mscore --lua script.lua
   score [-o out]`.
-- Tests: `lua_standalone libmscore/script/test/run.lua` (174 checks, no MuseScore), the playground's `test/run.js` (Fengari;
+- Tests: `lua_standalone libmscore/script/test/run.lua` (178 checks, no MuseScore), the playground's `test/run.js` (Fengari;
   `tools/scripting/update_playground.py <page>`), `tst_luascripting`.
 **Tuning** (`libmscore/tuning.h`): temperament (metaTag `temperament`, the Tuning plugin's JSON) + accidental rules
 (microtonal, HEJI, Johnston, stacked accidentals as hidden `Symbol`s) + the note's own tuning. `tuningtables.h` from
@@ -211,9 +211,10 @@ changes one tick after their chord; the technique comes from the notation.
   (Recommended / Library default: `Playback::presets()`, a rewrite of the whole playback.ini: preset values + every other
   key at its default, the old file kept as .bak; the widget's Preset box; › Presets).
 - **Levels** (default = Recommended; Library default 0 unless said; detail and sources in docs/PLAYBACK_SETTINGS.md):
-  - `[levels] calibrated` 2 (a technique on velocity as loud as the part's Long at the same dynamic, plus D dB from real
-    players, the map's `<Articulation heldOffset>`, `SoundLib::calibratedVelocity` / `techniqueOffsetDb` / `loudEndDb`, plus
-    MS4.7.5's offset and the Inspector's levels; techniques on CC1 keep the library's balance, except Performance legato notes,
+  - `[levels] calibrated` 1 (since 2026-12-18, the owner; 2 before: a technique on velocity as loud as the part's Long at the
+    same dynamic, plus MS4.7.5's offset and the Inspector's levels; 2 adds D dB from real players, the map's `<Articulation
+    heldOffset>`, dropped from Recommended because the staccato's −3.4 dB rests on one recording whose interval includes 0
+    and pizzicato's on one book; `SoundLib::calibratedVelocity` / `techniqueOffsetDb` / `loudEndDb`; techniques on CC1 keep the library's balance, except Performance legato notes,
     as loud as Long by CC1, `SoundLib::calibratedController`; the level rule's slur gains never take D: it would count twice);
     `[levels] context` 1 (the level rule; the owner: the same written dynamic
     equally loud in every string part and technique: one gain per slur from `<Articulation contextLevel>`, by CC11 and patch
@@ -330,10 +331,16 @@ changes one tick after their chord; the technique comes from the notation.
   (`libWindow`, `WINDOW_BEFORE_S` 6 s / `WINDOW_AFTER_S` 4 s) and only the events from the chunk's start to its end are kept
   (`libCut`); what lasts longer than the window comes in from the window before (`libSnapshotAt` into `libCarry`,
   `LibCarry::evenRuns`, `libSpelled`). Proof: `tst_liveequivalence chunkCompare` + `tools/playbackverify/chunk_diff.py`,
-  `tst_soundlibrary::chunkedEqualsWhole`; `MS_CHUNK_WINDOWS_OFF=1` renders each chunk alone, to compare.
+  `tst_soundlibrary::chunkedEqualsWhole`; `MS_CHUNK_WINDOWS_OFF=1` renders each chunk alone, to compare. A chunk **played
+  first** (a seek, Play from a later bar) restates at its cut what is in force there (`MidiRenderer::stateBefore`: controllers,
+  programs, bends, parameters, low cut, each route's final keyswitch), marked `NPlayEvent::restated` and sent only where playback
+  starts (`PlayStart::skips`: playing through from the chunk before, rendered later, never); `tst_soundlibrary::chunkAloneState`,
+  `chunkSeekState`, `MS_CHUNK_RESTATE_OFF=1`.
 - **Play from a tick** (`libmscore/playstart.h`, `Seq::setPos`): notes that start early have their note-on, switch and controllers
   before their beat, so the transport starts at the earliest note-on of a note written at or after the tick (`PlayStart::start()`,
-  a pre-roll) and skips the previous notes' note-ons/offs there (`skips`); the cursor stays at the tick.
+  a pre-roll) and skips the previous notes' note-ons/offs there (`skips`); the cursor stays at the tick. Each seek also sends the
+  pitch bends and keyswitches in force before the start (`PlayStart::inForce`; a seek inside a chunk), as a swapped playlist
+  does (`Seq::swapEventsRT`).
 - **Clicked / entered notes** (`libmscore/notepreview.h`, `Seq::playNotes`): by the part's effective mode, MS3 3.6's click (velocity
   80), MS4 and library the note's own events from its playback chunk, sent at once; stopped only (› Clicked and entered notes).
 - **Dynamics calibration** (*Check articulations* › Dynamics or `--check-dynamics`) → `dynamics.json`; every patch it lacks
@@ -404,9 +411,12 @@ changes one tick after their chord; the technique comes from the notation.
   slots, the renders' instances, the plain set's multi, route set, clips, MIDI out. On a bending patch a plain chord note
   touching its voice's note before stays on its copy (a transition; `otherLane` in rendermidi.cpp). Audit CHORD (fail). **A
   unison is one note** (same pitch and tuning starting together, `Lanes::unison`, `MidiRenderer::libUnison`).
-  **Divisi level** (`[levels] divisi` 1 in Recommended, 0 in Library default; the owner approved): while n voices of a mono
-  patch's part sound together (`Lanes::sounding`), each chord note plays 10 log10(n) dB softer by CC11 (`SoundLib::divisiDb`,
-  `divisiLevel`), so the chord adds up to one section; **an assumption from player counts**, no measured divisi data.
+  **Divisi level** (`[levels] divisi` 1 in Recommended, 0 in Library default; the owner approved): **only under staff text
+  "div."** ("div", "divisi", any case, whole word; until "non div.", "unis.", "unison" or "unisono"; "ord." doesn't end it:
+  `TextState::divisi`; the owner, 2026-12-18), while n voices of a mono patch's part sound together (`Lanes::sounding`), each
+  chord note plays 10 log10(n) dB softer by CC11 (`SoundLib::divisiDb`, `divisiLevel`), so the chord adds up to one section;
+  **an assumption from player counts**, no measured divisi data. A chord without "div." is a double stop: every note at the
+  section's level (still spread over the voice copies).
 - **Mixer on library parts**: `Vst3Synth::setMix` per slot (hosted), CC7/10/91/93 on the routes (MIDI out). Mixer and
   playback edits never leave playback stopped (the owner): track delays / levels render again while playing
   (`Seq::renderAgainPlaying`, swapped in by the realtime thread); changes that may load patches (part playback, lanes
@@ -529,7 +539,7 @@ the last 8 results per score (`RecentResults`, recentresults.h; even levels writ
 `MasterScore::setEvenLevelsWritten`, count in `EvenLevels::generation`), `NoteLane::onPerformancePatch` keeps its answers, and `EditWarmup`
 (mscore/editwarmup.h) makes the edit's real-range and master-trim renders one chunk per event-loop pass while stopped. Rule (the
 owner): sound-identical or dropped; prove changes here with `editLagIdentical` and before/after `dumpEvents`; `MS_EDIT_LAG_OFF=1`
-turns the speedups off.
+turns the speedups off. A MasterScore's destructor drops its entries and warm-up (`ContextLevel::forgetScore`: every deletion, batch / `--lua` too).
 
 ## Building and testing
 
@@ -586,7 +596,7 @@ Last recorded counts (with init and cleanup; the date of each is in the commit t
 "Moved from CLAUDE.md, 2026-11-11"). Say which you ran; nothing here was re-run on the Linux dev machine for this file except
 the Lua standalone check.
 
-- `tst_soundlibrary`: 171 passed, 7 skipped with the default helpers (2026-12-14, with chunkAloneState; `vst3UnloadModules` skips with helpers); in-process
+- `tst_soundlibrary`: 174 passed, 7 skipped with the default helpers (2026-12-18, with chunkSeekState; on GitHub's Linux runner, workflow `fork_tests_linux.yml`, run 50328355324; `vst3UnloadModules` skips with helpers); in-process
   (`MS_VST3_HOST_PROCESSES=0`) 170 passed, 6 skipped before remoteNoStall (not re-run). The skips need the owner's files: `MS_ROUTES_SCORE`, `SSO_NKI` /
   `SSO_EMPTY`, `MS_EXTRACT_PLUGIN` + `MS_EXTRACT_OUT`; `SSO_KICKSTART_NKI` extends two Kontakt tests;
   `playbackVerifyRegression` needs `MS_VERIFY_REGRESSION` (VERIFY.md › Detector regression). `Playback::setIniValuesForTest`
@@ -606,7 +616,7 @@ the Lua standalone check.
   fork differs on purpose; `eventsMs4` against the fork's own `-ms4-ref.txt`: regenerate only for an intended change of the note
   model).
 - `tst_luascripting` (mtest/libmscore/scripting; `tst_scripting` is the QML plug-in test): 13 passed; the library alone:
-  `lua_standalone libmscore/script/test/run.lua`, 174 checks (target `lua_standalone`, no Qt).
+  `lua_standalone libmscore/script/test/run.lua`, 178 checks (target `lua_standalone`, no Qt).
 - Node tests in `tools/live/test`, Python tests in `tools/soundlibraries` pass; `tools/playbackverify/test_heard_check.py`: 23
   run, 1 skipped (`KeptRun` without `HC_CONTROL_DUMP` / `HC_CONTROL_WAVS`; `KnownAnswer` = the heard check's positive controls).
 - Untried with Kontakt / SSO unless docs say so; LIVE.md lists what only real Live can show.

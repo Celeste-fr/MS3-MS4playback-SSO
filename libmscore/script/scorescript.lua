@@ -1337,14 +1337,20 @@ function M.run(src, opts)
     -- (a shallow copy: a console function or table the line reaches could change the console's state, and the
     -- line would then act twice, once previewed and once run: such a line isn't previewed. Selections and note
     -- handles change nothing; numbers, strings and booleans are copies)
+    -- (_ENV and _G reach every console value by any key, _G.inc(), _ENV["in" .. "c"](): a line naming either isn't
+    -- previewed when the console holds such a function or table)
+    local function owned(v)
+      return type(v) == "function" or (type(v) == "table" and v ~= REPL_ENV and not isSel(v) and not HANDLE_NOTE[v]
+                                       and not MARK_OF[v] and not DYN_RANK[v])
+    end
+    local anyOwned = false
+    for _, v in rawnext, REPL_ENV do if owned(v) then anyOwned = true break end end
     local ok, toks = pcall(tokenize, src)
     if ok then
       for i, t in ipairs(toks) do
         local prev = toks[i - 1]
         if t.t == "name" and not (prev and prev.t == "op" and (prev.v == "." or prev.v == ":")) then
-          local v = rawget(REPL_ENV, t.v)
-          if type(v) == "function" or (type(v) == "table" and v ~= REPL_ENV and not isSel(v) and not HANDLE_NOTE[v]
-                                       and not MARK_OF[v] and not DYN_RANK[v]) then
+          if owned(rawget(REPL_ENV, t.v)) or (anyOwned and (t.v == "_ENV" or t.v == "_G")) then
             result.skipped = t.v
             SHADOW = nil
             return result
@@ -1382,7 +1388,9 @@ function M.run(src, opts)
   if hooked then debug.sethook(function() error(KILL, 0) end, "", limit) end
   local r = tpack(pcall(fn))
   if hooked then debug.sethook() end
-  if limit > 0 and debug and debug.getregistry then debug.getregistry()["lua.matchbudget"] = nil end
+  -- (the budget gone at once, whoever set it, this run or MuseScore's engine (limit 0): the error report below matches
+  -- patterns too, and a script that spent the budget left none for it)
+  if debug and debug.getregistry then debug.getregistry()["lua.matchbudget"] = nil end
   if not r[1] then
     local e = r[2]
     if e == KILL then return finish(tostring(KILL)) end

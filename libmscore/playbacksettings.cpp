@@ -251,8 +251,10 @@ static const std::vector<Definition> DEFINITIONS = {
       // "MuseScore 4.7.5's articulation profiles for everything incl. marcato"; controller techniques keep the library's
       // balance: measured sensible, docs/PLAYBACK_SETTINGS.md › Calibrated levels; 2026-10-15, the owner, option B: "yes
       // this makes sense": matched + the recorded loud-end difference, 2, in Recommended and by default; option B', the
-      // owner: "if the data clearly point to b', then b' it is": D from real players where measured)
-      { "levels/calibrated", 2, 0, 2, "",
+      // owner: "if the data clearly point to b', then b' it is": D from real players where measured; 2026-12-18, the owner
+      // approved 1 in Recommended and by default: D's staccato -3.4 dB rests on one recording whose interval includes 0,
+      // the pizzicato values on one book: leads, not defaults. 2 stays a choice)
+      { "levels/calibrated", 1, 0, 2, "",
         "2: a technique on velocity (the map's <Dynamics velocity>: shorts, pizzicato ...), where measured, as loud as the "
         "part's held note at the same dynamic plus D, real players' difference where the map lists one (heldOffset: SSO's "
         "string staccatos -3.4 dB, pizzicato -5 .. -12 dB), else its level at velocity 127 less the held note's at 127 (both "
@@ -306,7 +308,8 @@ static const std::vector<Definition> DEFINITIONS = {
         "balance; 0: the mix's own level", true },
       // (the owner, 2026-10-20, "yes": a chord on a monophonic patch (SSO's Performance patches, voice lanes) as a real
       // section divided, the chord as loud as one section; an assumption from player counts, no divisi data; on in
-      // Recommended and by default, off in Library default; SoundLib::divisiDb)
+      // Recommended and by default, off in Library default; SoundLib::divisiDb; since 2026-12-18 only under staff text
+      // "div.", the owner: an unmarked chord is a double stop, TextState::divisi)
       // (branch slur-joins, 2026-10-22: Whence's Violas bars 12 / 16, a slur's F#4 into the G4 half note on one copy, the half's
       // lower CC11 sent with its note-on turned the F#4 down 6-7 dB over its last 100 ms; 0 in both presets until the owner
       // has heard it, proposed 1 in Recommended)
@@ -333,10 +336,12 @@ static const std::vector<Definition> DEFINITIONS = {
         "while that stays before the route's next note or written CC11 / dynamics; 0: the new level with the note-on, "
         "lifting the note before's release before the attack is heard", true },
       { "levels/divisi", 1, 0, 1, "on/off",
-        "1: while n notes of a monophonic patch's part sound together (a chord on SSO's Performance patches, each note its "
+        "1: under staff text \"div.\" (\"divisi\"; until \"non div.\", \"unis.\" or \"unisono\"), while n notes of a "
+        "monophonic patch's part sound together (a chord on SSO's Performance patches, each note its "
         "own voice copy), each plays 10 log10(n) dB softer by CC11 (2: -3.0 dB, 3: -4.8 dB), the line's note too, as a "
         "section divided into n groups adds up to one section (an assumption from player counts, not measured divisi "
-        "data); a note keeps the level of its own start; 0: every voice at the whole section's level", true },
+        "data); a note keeps the level of its own start; a chord without \"div.\" is a double stop, every note at the "
+        "section's level; 0: every voice at the whole section's level", true },
       // (the owner, 2026-11-05: which line leads is the composer's choice, marked by the Leading lane, leadinglane.h; the
       // amount a measured lead; the owner, 2026-11-06, "let's do the simple 3.5 dB now, we'll refine as we go": 1 by default
       // and in Recommended, 0 in Library default; it acts only where a part's Leading lane is On)
@@ -900,8 +905,8 @@ const std::vector<Preset>& presets()
             // levels/realRange 2 and levels/sectionBalance 2: the balance and the markings' levels from real data; 2026-10-15:
             // levels/micCompensation, the mics never change the balance; levels/calibrated 2, the technique balance (option
             // B'); slurs/transitionsEarly 1, the transitions sent by their modelled arrival: the owner by ear on Whence's fast
-            // quarter tones)
-            { "recommended", QT_TRANSLATE_NOOP("playbackSettings", "Recommended"), { { "heldNotes/early", 100 }, { "heldNotes/byPitch", 0 }, { "levels/calibrated", 2 },
+            // quarter tones; 2026-12-18: levels/calibrated 1, real players' D dropped: one recording / one book each)
+            { "recommended", QT_TRANSLATE_NOOP("playbackSettings", "Recommended"), { { "heldNotes/early", 100 }, { "heldNotes/byPitch", 0 }, { "levels/calibrated", 1 },
                                               { "slurs/quick", 2 }, { "slurs/quickLevel", 1 }, { "slurs/performance", 1 }, { "slurs/transitions", 1 }, { "slurs/smoothStart", 1 }, { "slurs/transitionsEarly", 1 },
                                               { "slurs/plainPerformance", 1 }, { "slurs/plainTiming", 0 }, { "slurs/speedFromWritten", 0 }, { "slurs/fixedTransitions", 0 }, { "slurs/fastTransitions", 1 }, { "slurs/microtoneBends", 3 }, { "slurs/runBends", 1 }, { "notes/transportReset", 1 }, { "levels/hallGuard", 0 }, { "slurs/plainAccents", 2 }, { "slurs/plainAuto", 3 }, { "levels/context", 1 }, { "levels/sectionBalance", 2 }, { "levels/realRange", 2 },
                                               { "levels/evenLevels", 1 }, { "levels/micCompensation", 1 }, { "levels/divisi", 1 }, { "levels/transitionLevels", 2 }, { "levels/attackLevels", 2 }, { "levels/evenKeys", 1 }, { "levels/lowCut", 2 }, { "shorts/staccatoLength", 1 }, { "levels/leading", 1 } } },

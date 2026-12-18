@@ -34,9 +34,9 @@ roughly newest first, kept for its detail; `git log` has each step's measurement
   short notes measured against 3 s sweep notes; a real rms-vs-loudest-50-ms double count on the horns, ~3 dB at keys
   70-73), real players' string technique levels (RWC, OrchideaSOL), section size vs players (no measured data), clarity
   vs mic mix (no; release tails are the gap), SSO's hall release layer vs a real hall's ring-out.
-- **Map findings** (not fixed): staff text "harmonics" is read as a mute (the mute pattern's `harmon`) and not as
-  harmonics (`\bharm(?!on)`); "sul tasto" plays Long Super Sul Tasto on Violins 2, Violas, Celli and Basses (only
-  Violins 1 has a Long Sul Tasto). OPEN_ITEMS 43.
+- **Map findings**: staff text "harmonics" read as a mute: fixed on `followups-1218` (below); "sul tasto" plays Long Super
+  Sul Tasto on Violins 2, Violas, Celli and Basses (no plain one exists; documented, the owner decides: OPEN_ITEMS 43).
+- **Branch `followups-1218`** (2026-12-18, from local main 894f1f6003, pushed, not merged): Work log › Follow-ups.
 - **Tests (Linux, 2026-12-14, test synth):** at b3ae7a2514 tst_soundlibrary 172 / 7 skipped, tst_liveequivalence 96 / 5,
   tst_performancetechnique 26, tst_playbackaudit 14 / 1; the full `run_fork_tests.sh` run before it (with the engine race
   fixes) also tst_luascripting 13, lua_standalone 161, every other test passing. That run's three librosa tests (test_heard_check,
@@ -146,6 +146,19 @@ left: re-run vialHosted on all 13 when the CC11 / CC21 pack ships, the final CC2
 presets, CC1 / CC11 / CC21 on channel 1; Linux Vial bundles in ~/MuseScore/ms3fork/private/vial-vst3; the presets answer CC11 only
 after vial sso's preset update, not shipped: paused too, its state in ~/vial-sso/HANDOFF.md; only CC1 works now). Owner limits: Max nearly out, then Pro (1/20 the usage): one subagent at a time, small
 targeted fixes, the owner picks what he hears.
+
+## Follow-ups (branch `followups-1218`, 2026-12-18, from main 894f1f6003; not merged)
+
+Three commits. (1) render-lua-fixes' review follow-ups and the map findings: a chunk played first restates each route's
+final keyswitch only, its restated events marked `NPlayEvent::restated` and sent only where playback starts
+(`PlayStart::skips`: never when playing through from the chunk before, rendered later); `Seq::setPos` sends the bends and
+keyswitches in force before the start (`PlayStart::inForce`), `swapEventsRT` the keyswitches too
+(`tst_soundlibrary::chunkSeekState`); Lua `M.run` clears the match budget right after its pcall (the error report matched
+on a spent budget); `ContextLevel::forgetScore` from `~MasterScore` (every deletion; guarded at exit and off the main
+thread); the console preview skips lines naming `_ENV` / `_G` when the console holds a function or table; "harmonics" /
+"harm." = harmonics, "harmon" / "harmon mute" = the mute; sul tasto documented (the generator unchanged in output: the
+regenerated SSO map is identical). (2) Divisi only under staff text "div." (the owner). (3) `[levels] calibrated` 1 in
+Recommended and by default (the owner). The commit messages hold the dumpEvents proofs and test counts.
 
 ## Render chain and Lua fixes (branch `render-lua-fixes`, 2026-12-14, from main ab7c35258c; not merged)
 

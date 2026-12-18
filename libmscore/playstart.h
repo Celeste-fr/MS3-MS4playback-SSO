@@ -39,6 +39,14 @@ class NPlayEvent;
 //    the library's switches (state) are sent, in order, so the first notes find the state they
 //    would have found coming through. Nothing changes when no note starts early (start() == utick).
 //
+//    A chunk played first restates at its cut what is in force there (MidiRenderer::renderChunk; events marked
+//    restated()): skips() lets them through only at start(), where playback starts; coming through from the chunk
+//    before (rendered later, after a seek back) they are skipped: that chunk sent the state itself.
+//
+//    A seek inside a chunk (start() after its first events) finds the keyswitches and pitch bends in force before
+//    start() with inForce(): Seq::setPos sends them, as swapEventsRT sends a new playlist's (the controllers before
+//    start() are Seq::updateSynthesizerState's).
+//
 //    The displayed position stays utick (the sequencer's cursor follows its own events from there).
 //    Not for Live's clips or MIDI export: they render whole scores.
 //---------------------------------------------------------
@@ -61,6 +69,9 @@ class PlayStart {
       bool preRoll(int key) const { return key >= _start && key < _utick; }
       // an event at key (< utick) that stays unsent (not const: it follows which notes it let through)
       bool skips(int key, const NPlayEvent&);
+      // the events before `before` leave in force, to send again: per route (MuseScore's channel and the library route)
+      // the last pitch bend (bends) and the last keyswitch, its note on then a note off (switches), in their order
+      static std::vector<NPlayEvent> inForce(const EventMap&, int before, bool bends = true, bool switches = true);
       };
 
 }     // namespace Ms

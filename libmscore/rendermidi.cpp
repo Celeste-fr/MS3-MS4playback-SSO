@@ -1519,7 +1519,9 @@ void MidiRenderer::collectMeasureEventsMs4(EventMap* events, Measure const * m, 
                         if (db != 0.0)
                               libLevels[note].volumeDb += db;
                         };
-                  // [levels] divisi (SoundLib::divisiDb; the owner, 2026-10-20): a note of a monophonic patch's chord (its
+                  // [levels] divisi (SoundLib::divisiDb; the owner, 2026-10-20; only under staff text "div.", the owner
+                  // 2026-12-18: TextState::divisi, a chord without it is a double stop, every note at the section's level;
+                  // its notes still spread over the voice copies): a note of a monophonic patch's chord (its
                   // voices sounding at its start as written: SoundLib::Lanes::sounding, n > 1) plays 10 log10(n) dB softer
                   // by CC11 (a volume on top of the others: dB add up), every voice the line's too, so the chord adds up to
                   // one section; the level at the note's own start for as long as it sounds (a held note keeps it under a
@@ -1527,6 +1529,8 @@ void MidiRenderer::collectMeasureEventsMs4(EventMap* events, Measure const * m, 
                   const bool divisiOn = li && Playback::on("levels/divisi", score) && plib->dynamicsCC != CTRL_EXPRESSION;
                   auto divisiLevel = [&](const Note* note, const SoundLib::Choice& c) {
                         if (!divisiOn || !c || c.patch < 0 || c.patch >= int(libPatches.size()) || !libPatches[size_t(c.patch)]->mono)
+                              return;
+                        if (!lp->text.at(note->chord()->tick().ticks()).divisi)
                               return;
                         auto d = libDivisi.find(note);
                         if (d != libDivisi.end() && d->second > 1)
@@ -7322,12 +7326,17 @@ void MidiRenderer::renderChunk(const Chunk& chunk, EventMap* events, const Conte
       // Controllers, automation, CC11, the following low cut) and the switch its first note shares with the note before
       // (finishLibraryEvents keeps one per patch); cut, the chunk played on the state the last play left (review2 F1,
       // 2026-12-14). Rendered after the chunk before (playback going on, the export) nothing is restated: that chunk sent
-      // them. MS_CHUNK_RESTATE_OFF=1: none (tst_soundlibrary::chunkAloneState's positive control)
+      // them. MS_CHUNK_RESTATE_OFF=1: none (tst_soundlibrary::chunkAloneState's positive control). The restated events
+      // are marked (NPlayEvent::restated): Seq keeps them in its events when the chunk before is rendered later (a seek
+      // back), and the realtime thread reads those events unlocked, so they can't be erased there; they are sent only
+      // where playback starts (PlayStart::skips), never when playback comes through from the chunk before
       if (playedFirst && !qEnvironmentVariableIsSet("MS_CHUNK_RESTATE_OFF")) {
             const std::vector<NPlayEvent> state = stateBefore(all, low);
             const auto at = events->lower_bound(low);
-            for (const NPlayEvent& e : state)
+            for (NPlayEvent e : state) {
+                  e.setRestated(true);
                   events->insert(at, std::make_pair(low, e));
+                  }
             }
       }
 
@@ -7335,14 +7344,17 @@ void MidiRenderer::renderChunk(const Chunk& chunk, EventMap* events, const Conte
 //   stateBefore
 //    renderChunk: what the events before tick `low` leave in force, as events in their order: per route (a library
 //    route's port and channel, else the synthesizer's channel) the last of each controller (programs and banks too; not
-//    channel mode messages), pitch bend, program, plug-in parameter (by its index) and low cut, and the last of each
-//    keyswitch (its note-off after it when that came before low too)
+//    channel mode messages), pitch bend, program, plug-in parameter (by its index) and low cut, and the keyswitch in
+//    force: the route's last one (a patch's keyswitches latch: one articulation at a time; its note-off after it when
+//    that came before low too). Before (2026-12-14) the last of every key the route had used was restated, in their
+//    order, the final one last: the same state, but each an articulation change Kontakt made on the way (review
+//    follow-up, 2026-12-18)
 //---------------------------------------------------------
 
 std::vector<NPlayEvent> MidiRenderer::stateBefore(const EventMap& all, int low)
       {
       std::map<std::tuple<int, int, int>, std::pair<size_t, NPlayEvent>> last;
-      std::map<std::tuple<int, int, int>, size_t> offAfter;     // a keyswitch's note-off, by the index of its note-on's key
+      std::map<std::tuple<int, int, int>, size_t> offAfter;     // the route's keyswitch's note-off, after its note-on
       size_t index = 0;
       for (auto i = all.begin(); i != all.end() && i->first < low; ++i, ++index) {
             const NPlayEvent& e = i->second;
@@ -7367,13 +7379,16 @@ std::vector<NPlayEvent> MidiRenderer::stateBefore(const EventMap& all, int low)
                   case ME_NOTEON:
                   case ME_NOTEOFF:
                         if (e.librarySwitch()) {
-                              const auto key = std::make_tuple(route, int(ME_NOTEON), int(e.pitch()));
+                              const auto key = std::make_tuple(route, int(ME_NOTEON), 0);
                               if (e.type() == ME_NOTEON && e.velo() > 0) {
                                     last[key] = { index, e };
                                     offAfter.erase(key);
                                     }
-                              else if (last.count(key))
-                                    offAfter[key] = index;
+                              else {
+                                    auto l = last.find(key);
+                                    if (l != last.end() && l->second.second.pitch() == e.pitch())
+                                          offAfter[key] = index;
+                                    }
                               }
                         break;
                   default:

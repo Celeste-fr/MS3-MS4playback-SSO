@@ -47,6 +47,7 @@ jobs:
       run: build.dir/thirdparty/lua/lua_standalone libmscore/script/test/run.lua
     - name: Run tests
       run: |
+        set +e   # run every test, fail at the end
         fail=0
         for t in ${{ inputs.tests }}; do
           exe=$(find build.dir/mtest -type f -name "$t" -perm -u+x | head -1)

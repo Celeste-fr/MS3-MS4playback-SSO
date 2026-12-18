@@ -17,6 +17,8 @@
 #include "score.h"
 
 #include <algorithm>
+#include <map>
+#include <tuple>
 #include <cstdlib>
 
 namespace Ms {
@@ -69,6 +71,8 @@ PlayStart::PlayStart(const Score* score, const EventMap& events, int utick, doub
 
 bool PlayStart::skips(int key, const NPlayEvent& ev)
       {
+      if (ev.restated())
+            return key != _start;                 // (a chunk's restated state: only where playback starts)
       if (key >= _utick)
             return false;
       const int type = ev.type();
@@ -90,6 +94,38 @@ bool PlayStart::skips(int key, const NPlayEvent& ev)
             return true;                          // the note off of a note not started
       _started.erase(s);
       return false;
+      }
+
+//---------------------------------------------------------
+//   inForce
+//---------------------------------------------------------
+
+std::vector<NPlayEvent> PlayStart::inForce(const EventMap& events, int before, bool bends, bool switches)
+      {
+      std::map<std::tuple<int, int, int, int>, std::pair<int, NPlayEvent>> last;    // channel, port, route channel, kind
+      int index = 0;
+      for (auto i = events.cbegin(); i != events.cend() && i->first < before; ++i, ++index) {
+            const NPlayEvent& e = i->second;
+            const bool bend = bends && e.type() == ME_PITCHBEND;
+            const bool keyswitch = switches && e.librarySwitch() && e.type() == ME_NOTEON && e.velo() > 0;
+            if (bend || keyswitch)
+                  last[std::make_tuple(int(e.channel()), e.extPort(), e.extChannel(), int(e.type()))] = { index, e };
+            }
+      std::vector<std::pair<int, NPlayEvent>> ordered;
+      for (const auto& l : last)
+            ordered.push_back(l.second);
+      std::sort(ordered.begin(), ordered.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+      std::vector<NPlayEvent> out;
+      for (const auto& o : ordered) {
+            NPlayEvent e(o.second);
+            e.setRestated(false);
+            out.push_back(e);
+            if (e.type() == ME_NOTEON) {
+                  e.setVelo(0);
+                  out.push_back(e);
+                  }
+            }
+      return out;
       }
 
 }     // namespace Ms

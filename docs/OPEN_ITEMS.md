@@ -1,6 +1,6 @@
 # Open items: every known imperfection in playback, ranked
 
-Updated 2026-12-14 (Do next, items 4, 11a, 39-43); re-ranked 2026-10-29 (bowed-join @ dcfb69bf60); first written 2026-10-21 (integrate-1017 @ 0ab003951f). Gathered from CLAUDE.md, HANDOFF.md, LIVE.md, VERIFY.md,
+Updated 2026-12-18 (items 39, 43: branch followups-1218); 2026-12-14 (Do next, items 4, 11a, 39-43); re-ranked 2026-10-29 (bowed-join @ dcfb69bf60); first written 2026-10-21 (integrate-1017 @ 0ab003951f). Gathered from CLAUDE.md, HANDOFF.md, LIVE.md, VERIFY.md,
 PLAYABILITY.md, docs/*.md, the commit messages since 2026-10-08 and the private investigation reports (private, not in
 repo: `~/MuseScore/ms3fork/private/<folder>/RESULT.md` and others). The tools named here are described in
 `docs/TOOLS.md`; tools that don't exist yet are in **Missing tools** at the end.
@@ -26,10 +26,9 @@ sections, not the number, is the rank. Renumber nothing; a new item takes the ne
 | 2 | Sul tasto at real players' level (approved 2026-12-14): a `[levels]` setting, on in Recommended, the Long-matched level plus −2 dB | Linux, then a build | 4 |
 | 3 | `staff-players` (d270883e95): merge once the owner approves the screenshots | the owner | HANDOFF.md › Current state |
 | 4 | Read the Hall Guard A/B answers (db collection `answers`) and the String Technique Levels page; apply what he decides | the owner | 11a, 4 |
-| 5 | Staff text "harmonics" read as a mute; "sul tasto" on Super Sul Tasto | Linux | 43 |
+| 5 | "sul tasto" on Violins 2 / Violas / Celli / Basses plays Super Sul Tasto (no plain one exists): keep, or ordinario | the owner | 43 |
 | 6 | K. 550 balance: length-matched targets (F1, no sound change), then the horns' rms / loudest-50-ms double count (F2, by ear) | Linux, VM | 40 |
 | 7 | Mic compensation moved section balance up to 4.3 dB in the clarity renders: find why | Linux, VM | 42 |
-| 8 | The five follow-ups of render-lua-fixes' review | Linux | 39 |
 
 The 2026-10-29 list (runBends A/B page, the Basses' glide, build 491's report, the accented onset) is in `git log` of this
 file; its open parts stay in items 5, 3, 9 and Owner decisions pending.
@@ -566,13 +565,12 @@ last (the AGM trial has ended; they wait for the bought guitars).
   under the Spheres recording's, and the gap is in the rests (release tails / recorded room: strings' quarter rests 5-7
   dB deep against 13-14 in the recording). Not audited, not listened to.
 
-### 43. Staff text "harmonics" plays muted; "sul tasto" plays Super Sul Tasto (2026-12-14)
-- **W**: `TextTechniques::apply` (soundlibrary.cpp) matches the mute pattern's `harmon` (for a harmon mute) inside
-  "harmonics", so the text adds the `muted` modifier; the harmonics rule `\bharm(?!on)` excludes it, so no harmonics
-  either (read in the code, not run). Only Violins 1 has a Long Sul Tasto in the SSO map; on Violins 2, Violas, Celli and
-  Basses the `sultasto` modifier chooses Long Super Sul Tasto (a different, much softer technique: item 4).
-- **Fix**: `harmon\b` / "harmon mute" for the mute, "harmonics" for harmonics, with a test; for sul tasto, the owner
-  decides whether Super Sul Tasto stands in (with its own level) or those sections play ordinario with a note.
+### 43. Staff text "sul tasto" plays Super Sul Tasto on four sections (2026-12-14; harmonics part fixed 2026-12-18)
+- **W**: only Violins 1 has a Long Sul Tasto in SSO; on Violins 2, Violas, Celli and Basses the `sultasto` modifier chooses
+  Long Super Sul Tasto (a different, much softer technique: item 4). No plain sul tasto patch exists for them (their Kontakt
+  technique lists; the bank lists one for Violins 2, its patch's technique list hasn't: `SPITFIRE_DROP`); documented in README.md › Techniques and
+  PLAYBACK_SETTINGS.md › Levels in the Inspector, branch `followups-1218`. ("harmonics" read as a harmon mute: fixed there.)
+- **Own**: whether Super Sul Tasto stands in (with its own level) or those sections play ordinario with a note.
 
 ### 17. Even levels: benefit doubtful outside Whence; background measurer untried with Kontakt
 - **W benefit**: Whence step medians roughly halve (V1 1.70 → 0.90, Va 0.88 → 0.48, Vc 0.97 → 0.44 dB); on Heard
@@ -731,11 +729,10 @@ last (the AGM trial has ended; they wait for the bought guitars).
     don't move; level unchanged. Recommended already sends shorts early by their onset, so a setting would change the
     attack (less pre-noise), and timing only as written (Library default). Needs `onset=` re-measured at the chosen value.
     Owner. docs/PLAYBACK_SETTINGS.md › Tightness.
-39. **render-lua-fixes' review follow-ups** (48a71a302e, 2026-12-14; merged locally, not pushed): restated keyswitches
-    are cached in Seq's events (a restated switch may stay after an edit); seeks inside a chunk (the restatement is at
-    the chunk's start); the Lua pattern-match budget isn't charged in `M.run`'s error path; `forgetScore` isn't called
-    when a batch / `--lua` run deletes a score; the preview's purity check can be bypassed through `_ENV` / `_G`. Also
-    from the engine review, designed but not done: a time limit on every waited helper call, the other GUI holds of the
+39. **render-lua-fixes' review follow-ups** (48a71a302e, 2026-12-14): the five (restated keyswitches in Seq's events,
+    mid-chunk seeks, the Lua match budget in `M.run`'s error path, `forgetScore` on every deletion, the preview through
+    `_ENV` / `_G`) fixed on branch `followups-1218` (2026-12-18, not merged). Left from the engine review, designed but
+    not done: a time limit on every waited helper call, the other GUI holds of the
     slots' lock during a hung helper, Windows' reader join (Work log › Engine race fixes).
 41. **Players per section is an assumption** (2026-12-14 research): no measured data on an orchestral section's level
     against its player count; every "+3 dB per doubling" is computed from incoherent power addition. `staff-players`'

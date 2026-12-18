@@ -264,8 +264,9 @@ MasterTrim masterTrim(const MasterScore* score);
 // change. true: both kept for these inputs (nothing left). The main thread's; dropWarmup: before its score goes
 bool warmStep(const MasterScore* score);
 void dropWarmup();
-// a score that goes (MuseScore::removeTab, before deleting it): its kept volumes and trims and any warm-up render of it
-// dropped, so that a score later made at the same address never finds them (the caches are keyed by the pointer)
+// a score that goes (~MasterScore, so every deletion: a closed tab, a batch conversion's, --lua's, a file that failed to
+// load; MuseScore::removeTab earlier too): its kept volumes and trims and any warm-up render of it dropped, so that a
+// score later made at the same address never finds them (the caches are keyed by the pointer)
 void forgetScore(const MasterScore* score);
 // the estimate itself on the score's untrimmed gains (masterTrim's work; for tests and the audit)
 MasterTrim computeMasterTrim(const MasterScore* score);

@@ -1174,12 +1174,18 @@ struct TextState {
       // "no détaché") or "ord." (it ends techniques, and détaché is a bowing); nothing else ends it. Does nothing on a part
       // or note that doesn't play plain (Choice::plain)
       bool detache { false };
+      // "div." (also "div", "divisi", any case, the whole word; the owner, 2026-12-18): the section is divided here, so a
+      // chord on a monophonic patch plays at the divisi level ([levels] divisi, SoundLib::divisiDb); without it a chord is
+      // a double stop, every note at the section's level. Until "non div." (also "senza" / "no div."), "unis.",
+      // "unison" or "unisono"; "ord." doesn't end it (it ends techniques; a division is the players', not a technique)
+      bool divisi { false };
       // the level of the text that set the technique (Inspector, articulation.h MarcatoLevel), dB: until the next
       // text that changes the technique
       double db { 0.0 };
       bool sameTechnique(const TextState& o) const {
             return pizzicato == o.pizzicato && colLegno == o.colLegno && tremolo == o.tremolo && harmonics == o.harmonics
                    && modifiers == o.modifiers && performanceOff == o.performanceOff && detache == o.detache;
+            // (not divisi: a division is the players', not a technique; a "div." text keeps the technique text's level)
             }
       };
 

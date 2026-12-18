@@ -71,6 +71,7 @@
 #include "undo.h"
 #include "utils.h"
 #include "volta.h"
+#include "contextlevel.h"
 #include "xml.h"
 
 #ifdef OMR
@@ -5332,6 +5333,9 @@ MasterScore::MasterScore(const MStyle& s)
 
 MasterScore::~MasterScore()
       {
+      // (every deletion, not only a closed tab's: a batch conversion's, --lua's and file.cpp's scores too. Its cached
+      // volumes and trims, keyed by the pointer, would be found by a score later made at the same address)
+      ContextLevel::forgetScore(this);
       delete _revisions;
       delete _repeatList;
       delete _repeatList2;
