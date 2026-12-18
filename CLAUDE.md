@@ -410,9 +410,12 @@ changes one tick after their chord; the technique comes from the notation.
   slots, the renders' instances, the plain set's multi, route set, clips, MIDI out. On a bending patch a plain chord note
   touching its voice's note before stays on its copy (a transition; `otherLane` in rendermidi.cpp). Audit CHORD (fail). **A
   unison is one note** (same pitch and tuning starting together, `Lanes::unison`, `MidiRenderer::libUnison`).
-  **Divisi level** (`[levels] divisi` 1 in Recommended, 0 in Library default; the owner approved): while n voices of a mono
-  patch's part sound together (`Lanes::sounding`), each chord note plays 10 log10(n) dB softer by CC11 (`SoundLib::divisiDb`,
-  `divisiLevel`), so the chord adds up to one section; **an assumption from player counts**, no measured divisi data.
+  **Divisi level** (`[levels] divisi` 1 in Recommended, 0 in Library default; the owner approved): **only under staff text
+  "div."** ("div", "divisi", any case, whole word; until "non div.", "unis.", "unison" or "unisono"; "ord." doesn't end it:
+  `TextState::divisi`; the owner, 2026-12-18), while n voices of a mono patch's part sound together (`Lanes::sounding`), each
+  chord note plays 10 log10(n) dB softer by CC11 (`SoundLib::divisiDb`, `divisiLevel`), so the chord adds up to one section;
+  **an assumption from player counts**, no measured divisi data. A chord without "div." is a double stop: every note at the
+  section's level (still spread over the voice copies).
 - **Mixer on library parts**: `Vst3Synth::setMix` per slot (hosted), CC7/10/91/93 on the routes (MIDI out). Mixer and
   playback edits never leave playback stopped (the owner): track delays / levels render again while playing
   (`Seq::renderAgainPlaying`, swapped in by the realtime thread); changes that may load patches (part playback, lanes

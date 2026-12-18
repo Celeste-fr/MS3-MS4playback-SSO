@@ -306,7 +306,8 @@ static const std::vector<Definition> DEFINITIONS = {
         "balance; 0: the mix's own level", true },
       // (the owner, 2026-10-20, "yes": a chord on a monophonic patch (SSO's Performance patches, voice lanes) as a real
       // section divided, the chord as loud as one section; an assumption from player counts, no divisi data; on in
-      // Recommended and by default, off in Library default; SoundLib::divisiDb)
+      // Recommended and by default, off in Library default; SoundLib::divisiDb; since 2026-12-18 only under staff text
+      // "div.", the owner: an unmarked chord is a double stop, TextState::divisi)
       // (branch slur-joins, 2026-10-22: Whence's Violas bars 12 / 16, a slur's F#4 into the G4 half note on one copy, the half's
       // lower CC11 sent with its note-on turned the F#4 down 6-7 dB over its last 100 ms; 0 in both presets until the owner
       // has heard it, proposed 1 in Recommended)
@@ -333,10 +334,12 @@ static const std::vector<Definition> DEFINITIONS = {
         "while that stays before the route's next note or written CC11 / dynamics; 0: the new level with the note-on, "
         "lifting the note before's release before the attack is heard", true },
       { "levels/divisi", 1, 0, 1, "on/off",
-        "1: while n notes of a monophonic patch's part sound together (a chord on SSO's Performance patches, each note its "
+        "1: under staff text \"div.\" (\"divisi\"; until \"non div.\", \"unis.\" or \"unisono\"), while n notes of a "
+        "monophonic patch's part sound together (a chord on SSO's Performance patches, each note its "
         "own voice copy), each plays 10 log10(n) dB softer by CC11 (2: -3.0 dB, 3: -4.8 dB), the line's note too, as a "
         "section divided into n groups adds up to one section (an assumption from player counts, not measured divisi "
-        "data); a note keeps the level of its own start; 0: every voice at the whole section's level", true },
+        "data); a note keeps the level of its own start; a chord without \"div.\" is a double stop, every note at the "
+        "section's level; 0: every voice at the whole section's level", true },
       // (the owner, 2026-11-05: which line leads is the composer's choice, marked by the Leading lane, leadinglane.h; the
       // amount a measured lead; the owner, 2026-11-06, "let's do the simple 3.5 dB now, we'll refine as we go": 1 by default
       // and in Recommended, 0 in Library default; it acts only where a part's Leading lane is On)

@@ -3528,6 +3528,11 @@ void TextTechniques::apply(const QString& text, TextState& s)
             s.detache = false;
       else if (has("\\bdetache\\b"))
             s.detache = true;
+      // divisi (TextState::divisi): "div." / "divisi" starts it, "non div." / "unis." / "unison(o)" ends it ("ord." doesn't)
+      if (has("\\b(non|senza|no)\\s+div(isi)?\\b") || has("\\b(unis|unison|unisono)\\b"))
+            s.divisi = false;
+      else if (has("\\bdiv(isi)?\\b"))
+            s.divisi = true;
       if (has("\\b(multi|double|triple)[\\s-]*tongu") || has("\\b(doppel|tripel)zunge"))
             addModifier(s, "multitongue");
       if (has("\\bharm(?!on\\b)"))

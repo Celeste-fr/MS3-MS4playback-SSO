@@ -19878,13 +19878,36 @@ void TestSoundLibrary::evenKeys()
 //    divisi.musicxml at 120: m1 C5 | C5 E5 | C5 E5 G5 | C5 (quarters), m2 voice 1 a half note D5, voice 2 F5 on beat 2
 //    (D5 held under it). The CC11 in force at each note-on on its route against a lone note's: 0 | -3.01 x 2 |
 //    -4.77 x 3 | 0 (back after the chord) | D5 0 (it keeps the level of its own start), F5 -3.01. Hosted (varispeed),
-//    Live's clips, MIDI out alike; the setting off, or the patch not monophonic: every note as the lone one
+//    Live's clips, MIDI out alike; the setting off, or the patch not monophonic: every note as the lone one.
+//    Only under staff text "div." (the owner, 2026-12-18, TextState::divisi): unmarked, every chord a double stop at the
+//    lone note's level (the voices spread as before); "div." at bar 1 the levels above; "unis." at bar 2 ends it there
+//    (D5 and F5 0), "ord." doesn't
 //---------------------------------------------------------
 
 void TestSoundLibrary::divisiLevel()
       {
       struct Reset { ~Reset() { SoundLib::setCurrent(nullptr); SoundLib::setOutput(SoundLib::Output::PLUGIN); Playback::setIniValuesForTest({}); } } reset;
       QCOMPARE(Playback::definition("levels/divisi")->value, 1.0);
+      // divisi (TextState::divisi, 2026-12-18): "div." / "divisi" until "non div." / "unis." / "unisono"; "ord." keeps it
+      for (const char* t : { "div.", "Div.", "divisi", "div", "a 2 div." }) {
+            SoundLib::TextState d;
+            SoundLib::TextTechniques::apply(t, d);
+            QVERIFY2(d.divisi, t);
+            }
+      for (const char* t : { "non div.", "unis.", "unisono", "Unison", "senza divisi" }) {
+            SoundLib::TextState d;
+            d.divisi = true;
+            SoundLib::TextTechniques::apply(t, d);
+            QVERIFY2(!d.divisi, t);
+            }
+      for (const char* t : { "ord.", "individual", "pizz.", "dividing" }) {
+            SoundLib::TextState d;
+            SoundLib::TextTechniques::apply(t, d);
+            QVERIFY2(!d.divisi, t);
+            d.divisi = true;
+            SoundLib::TextTechniques::apply(t, d);
+            QVERIFY2(d.divisi, t);
+            }
       QCOMPARE(SoundLib::divisiDb(1), 0.0);
       QVERIFY(std::fabs(SoundLib::divisiDb(2) + 3.0103) < 1e-3);
       QVERIFY(std::fabs(SoundLib::divisiDb(3) + 4.7712) < 1e-3);
@@ -19954,6 +19977,23 @@ void TestSoundLibrary::divisiLevel()
       SoundLib::setCurrent(lib);
       SoundLib::setOutput(SoundLib::Output::PLUGIN);
       Playback::setIniValuesForTest({});
+      // unmarked: double stops, every note at the section's level (the voices spread all the same)
+      check(levels(render(false)), none, "no \"div.\" (hosted)");
+      check(levels(render(true)), none, "no \"div.\" (Live's clips)");
+      auto addText = [score](Measure* m, const QString& text) {
+            StaffText* t = new StaffText(score);
+            t->setXmlText(text);
+            t->setTrack(0);
+            t->setParent(m->first(SegmentType::ChordRest));
+            score->startCmd();
+            score->undoAddElement(t);
+            score->endCmd();
+            return t;
+            };
+      Measure* m1 = score->firstMeasure();
+      Measure* m2 = m1->nextMeasure();
+      addText(m1, "div.");
+      StaffText* ord = addText(m2, "ord.");                 // (ends techniques, not divisi)
       check(levels(render(false)), expected, "hosted (varispeed)");
       check(levels(render(true)), expected, "Live's clips");
       SoundLib::setOutput(SoundLib::Output::MIDI);
@@ -19967,6 +20007,14 @@ void TestSoundLibrary::divisiLevel()
       Playback::setIniValuesForTest({});
       SoundLib::setCurrent(map(false));
       check(levels(render(false)), none, "not monophonic");
+      // "unis." at bar 2: its notes at the section's level again (D5's start, F5 0), bar 1's chords still divided
+      SoundLib::setCurrent(lib);
+      score->startCmd();
+      score->undoRemoveElement(ord);
+      score->endCmd();
+      addText(m2, "unis.");
+      check(levels(render(false)), { 0, -3.01, -3.01, -4.77, -4.77, -4.77, 0, 0, 0 }, "\"unis.\" at bar 2");
+      check(levels(render(true)), { 0, -3.01, -3.01, -4.77, -4.77, -4.77, 0, 0, 0 }, "\"unis.\" at bar 2, Live's clips");
       delete score;
       }
 

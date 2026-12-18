@@ -1519,7 +1519,9 @@ void MidiRenderer::collectMeasureEventsMs4(EventMap* events, Measure const * m, 
                         if (db != 0.0)
                               libLevels[note].volumeDb += db;
                         };
-                  // [levels] divisi (SoundLib::divisiDb; the owner, 2026-10-20): a note of a monophonic patch's chord (its
+                  // [levels] divisi (SoundLib::divisiDb; the owner, 2026-10-20; only under staff text "div.", the owner
+                  // 2026-12-18: TextState::divisi, a chord without it is a double stop, every note at the section's level;
+                  // its notes still spread over the voice copies): a note of a monophonic patch's chord (its
                   // voices sounding at its start as written: SoundLib::Lanes::sounding, n > 1) plays 10 log10(n) dB softer
                   // by CC11 (a volume on top of the others: dB add up), every voice the line's too, so the chord adds up to
                   // one section; the level at the note's own start for as long as it sounds (a held note keeps it under a
@@ -1527,6 +1529,8 @@ void MidiRenderer::collectMeasureEventsMs4(EventMap* events, Measure const * m, 
                   const bool divisiOn = li && Playback::on("levels/divisi", score) && plib->dynamicsCC != CTRL_EXPRESSION;
                   auto divisiLevel = [&](const Note* note, const SoundLib::Choice& c) {
                         if (!divisiOn || !c || c.patch < 0 || c.patch >= int(libPatches.size()) || !libPatches[size_t(c.patch)]->mono)
+                              return;
+                        if (!lp->text.at(note->chord()->tick().ticks()).divisi)
                               return;
                         auto d = libDivisi.find(note);
                         if (d != libDivisi.end() && d->second > 1)

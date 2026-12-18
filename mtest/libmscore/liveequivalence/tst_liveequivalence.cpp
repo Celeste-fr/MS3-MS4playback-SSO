@@ -10901,6 +10901,16 @@ void TestLiveEquivalence::divisiLive()
       MasterScore* score = readScore(DIR + "divisi.musicxml");
       QVERIFY(score);
       score->rebuildMidiMapping();
+      // (divisi plays only under staff text "div.", 2026-12-18: at bar 1)
+      {
+            StaffText* t = new StaffText(score);
+            t->setXmlText("div.");
+            t->setTrack(0);
+            t->setParent(score->firstMeasure()->first(SegmentType::ChordRest));
+            score->startCmd();
+            score->undoAddElement(t);
+            score->endCmd();
+      }
       const int two = int(std::lround(127 * std::pow(10.0, SoundLib::divisiDb(2) / 20)));
       const int three = int(std::lround(127 * std::pow(10.0, SoundLib::divisiDb(3) / 20)));
       QCOMPARE(two, 90);
