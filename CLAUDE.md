@@ -596,7 +596,7 @@ Last recorded counts (with init and cleanup; the date of each is in the commit t
 "Moved from CLAUDE.md, 2026-11-11"). Say which you ran; nothing here was re-run on the Linux dev machine for this file except
 the Lua standalone check.
 
-- `tst_soundlibrary`: 171 passed, 7 skipped with the default helpers (2026-12-14, with chunkAloneState; `vst3UnloadModules` skips with helpers); in-process
+- `tst_soundlibrary`: 174 passed, 7 skipped with the default helpers (2026-12-18, with chunkSeekState; on GitHub's Linux runner, workflow `fork_tests_linux.yml`, run 50328355324; `vst3UnloadModules` skips with helpers); in-process
   (`MS_VST3_HOST_PROCESSES=0`) 170 passed, 6 skipped before remoteNoStall (not re-run). The skips need the owner's files: `MS_ROUTES_SCORE`, `SSO_NKI` /
   `SSO_EMPTY`, `MS_EXTRACT_PLUGIN` + `MS_EXTRACT_OUT`; `SSO_KICKSTART_NKI` extends two Kontakt tests;
   `playbackVerifyRegression` needs `MS_VERIFY_REGRESSION` (VERIFY.md › Detector regression). `Playback::setIniValuesForTest`
