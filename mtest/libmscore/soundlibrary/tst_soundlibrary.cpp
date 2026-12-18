@@ -6333,131 +6333,135 @@ void TestSoundLibrary::chunkSeekState()
                   st[routeOf(e) + " switch"] = QString::number(e.pitch());
             };
       auto newContext = []() { return SynthesizerState(); };
-      std::map<QString, QString> ini;
-      for (const Playback::Preset& p : Playback::presets())
-            if (QString(p.id).contains("ecommended"))
-                  for (const auto& v : p.values)
-                        ini[v.first] = QString::number(v.second);
-      Playback::setIniValuesForTest(ini);
       const QString share = root + "/../share/verifyplayback/";
       int seeks = 0, controlDiffs = 0, throughChecked = 0, startChecked = 0;
-      for (const QString& file : { root + "/" + DIR + "chunk-state.musicxml", root + "/" + DIR + "quartertones-line.musicxml",
-                                   share + "Mixed techniques.musicxml" }) {
-            MasterScore* score = readCreatedScore(file);
-            QVERIFY2(score, qPrintable(file));
-            score->rebuildMidiMapping();
-            score->setExpandRepeats(true);
-            EventMap whole;
-            std::vector<MidiRenderer::Chunk> order;
-            {
-                  score->setPlaylistDirty();
-                  MidiRenderer r(score);
-                  SynthesizerState ss = newContext();
-                  MidiRenderer::Context ctx(ss);
-                  ctx.metronome = false;
-                  ctx.renderHarmony = true;
-                  for (MidiRenderer::Chunk c = r.getChunkAt(0); c; c = r.getChunkAt(c.utick2()))
-                        r.renderChunk(c, &whole, ctx);
-                  score->setPlaylistDirty();
-                  MidiRenderer o(score);
-                  o.setMinChunkSize(4);
-                  for (MidiRenderer::Chunk c = o.getChunkAt(0); c; c = o.getChunkAt(c.utick2()))
-                        order.push_back(c);
-            }
-            for (size_t k = 1; k < order.size(); ++k) {
-                  score->setPlaylistDirty();
-                  MidiRenderer r(score);
-                  r.setMinChunkSize(4);
-                  SynthesizerState ss = newContext();
-                  MidiRenderer::Context ctx(ss);
-                  ctx.metronome = false;
-                  ctx.renderHarmony = true;
-                  EventMap events;
-                  r.renderChunk(r.getChunkAt(order[k].utick1()), &events, ctx);
-                  if (events.empty())
-                        continue;
-                  // (3) one restated keyswitch per route
-                  std::map<QString, int> restatedSwitches;
-                  for (const auto& te : events)
-                        if (te.second.restated() && te.second.librarySwitch() && te.second.type() == ME_NOTEON && te.second.velo() > 0)
-                              QVERIFY2(++restatedSwitches[routeOf(te.second)] == 1, qPrintable(routeOf(te.second)));
-                  // (1) seeks to the written notes in the chunk's second half
-                  std::set<int> targets;
-                  for (const auto& te : events) {
-                        const NPlayEvent& e = te.second;
-                        if (e.type() == ME_NOTEON && e.velo() > 0 && !e.librarySwitch() && e.note()) {
-                              const int t = e.note()->chord()->tick().ticks();
-                              if (t > (order[k].utick1() + order[k].utick2()) / 2 && t < order[k].utick2())
-                                    targets.insert(t);
+      // both presets: under Recommended a string part's arco notes play on the Performance patches, so its keyswitched
+      // All techniques route never changes switch (the planted control below finds nothing there); Library default does
+      for (const char* preset : { "ecommended", "ibrary" }) {
+            std::map<QString, QString> ini;
+            for (const Playback::Preset& p : Playback::presets())
+                  if (QString(p.id).contains(preset))
+                        for (const auto& v : p.values)
+                              ini[v.first] = QString::number(v.second);
+            Playback::setIniValuesForTest(ini);
+            for (const QString& file : { root + "/" + DIR + "chunk-state.musicxml", root + "/" + DIR + "quartertones-line.musicxml",
+                                         share + "Mixed techniques.musicxml" }) {
+                  MasterScore* score = readCreatedScore(file);
+                  QVERIFY2(score, qPrintable(file));
+                  score->rebuildMidiMapping();
+                  score->setExpandRepeats(true);
+                  EventMap whole;
+                  std::vector<MidiRenderer::Chunk> order;
+                  {
+                        score->setPlaylistDirty();
+                        MidiRenderer r(score);
+                        SynthesizerState ss = newContext();
+                        MidiRenderer::Context ctx(ss);
+                        ctx.metronome = false;
+                        ctx.renderHarmony = true;
+                        for (MidiRenderer::Chunk c = r.getChunkAt(0); c; c = r.getChunkAt(c.utick2()))
+                              r.renderChunk(c, &whole, ctx);
+                        score->setPlaylistDirty();
+                        MidiRenderer o(score);
+                        o.setMinChunkSize(4);
+                        for (MidiRenderer::Chunk c = o.getChunkAt(0); c; c = o.getChunkAt(c.utick2()))
+                              order.push_back(c);
+                  }
+                  for (size_t k = 1; k < order.size(); ++k) {
+                        score->setPlaylistDirty();
+                        MidiRenderer r(score);
+                        r.setMinChunkSize(4);
+                        SynthesizerState ss = newContext();
+                        MidiRenderer::Context ctx(ss);
+                        ctx.metronome = false;
+                        ctx.renderHarmony = true;
+                        EventMap events;
+                        r.renderChunk(r.getChunkAt(order[k].utick1()), &events, ctx);
+                        if (events.empty())
+                              continue;
+                        // (3) one restated keyswitch per route
+                        std::map<QString, int> restatedSwitches;
+                        for (const auto& te : events)
+                              if (te.second.restated() && te.second.librarySwitch() && te.second.type() == ME_NOTEON && te.second.velo() > 0)
+                                    QVERIFY2(++restatedSwitches[routeOf(te.second)] == 1, qPrintable(routeOf(te.second)));
+                        // (1) seeks to the written notes in the chunk's second half
+                        std::set<int> targets;
+                        for (const auto& te : events) {
+                              const NPlayEvent& e = te.second;
+                              if (e.type() == ME_NOTEON && e.velo() > 0 && !e.librarySwitch() && e.note()) {
+                                    const int t = e.note()->chord()->tick().ticks();
+                                    if (t > (order[k].utick1() + order[k].utick2()) / 2 && t < order[k].utick2())
+                                          targets.insert(t);
+                                    }
                               }
-                        }
-                  for (int target : targets) {
-                        for (bool control : { false, true }) {
-                              PlayStart ps(score, events, target);
-                              std::map<QString, QString> st;
-                              if (!control)
-                                    for (const NPlayEvent& e : PlayStart::inForce(events, ps.start()))
-                                          apply(st, e);
-                              std::set<QString> seen;
-                              int diffs = 0;
-                              QString first;
-                              for (auto i = events.lower_bound(ps.start()); i != events.end(); ++i) {
-                                    const NPlayEvent& e = i->second;
-                                    if (ps.skips(i->first, e))
-                                          continue;
-                                    if (e.type() == ME_NOTEON && e.velo() > 0 && !e.librarySwitch() && e.isExternal()) {
-                                          const QString route = routeOf(e);
-                                          if (seen.insert(route).second) {
-                                                std::map<QString, QString> w;
-                                                for (auto j = whole.begin(); j != whole.end() && j->first <= i->first; ++j)
-                                                      if (routeOf(j->second) == route)
-                                                            apply(w, j->second);
-                                                for (const QString kind : { " bend", " switch" }) {
-                                                      const QString a = st.count(route + kind) ? st[route + kind] : "-";
-                                                      const QString b = w.count(route + kind) ? w[route + kind] : "-";
-                                                      if (a != b && diffs++ == 0)
-                                                            first = QString("%1 seek %2: %3%4 whole %5, seek %6").arg(QFileInfo(file).completeBaseName())
-                                                                    .arg(target).arg(route, kind, b, a);
+                        for (int target : targets) {
+                              for (bool control : { false, true }) {
+                                    PlayStart ps(score, events, target);
+                                    std::map<QString, QString> st;
+                                    if (!control)
+                                          for (const NPlayEvent& e : PlayStart::inForce(events, ps.start()))
+                                                apply(st, e);
+                                    std::set<QString> seen;
+                                    int diffs = 0;
+                                    QString first;
+                                    for (auto i = events.lower_bound(ps.start()); i != events.end(); ++i) {
+                                          const NPlayEvent& e = i->second;
+                                          if (ps.skips(i->first, e))
+                                                continue;
+                                          if (e.type() == ME_NOTEON && e.velo() > 0 && !e.librarySwitch() && e.isExternal()) {
+                                                const QString route = routeOf(e);
+                                                if (seen.insert(route).second) {
+                                                      std::map<QString, QString> w;
+                                                      for (auto j = whole.begin(); j != whole.end() && j->first <= i->first; ++j)
+                                                            if (routeOf(j->second) == route)
+                                                                  apply(w, j->second);
+                                                      for (const QString kind : { " bend", " switch" }) {
+                                                            const QString a = st.count(route + kind) ? st[route + kind] : "-";
+                                                            const QString b = w.count(route + kind) ? w[route + kind] : "-";
+                                                            if (a != b && diffs++ == 0)
+                                                                  first = QString("%1 seek %2: %3%4 whole %5, seek %6").arg(QFileInfo(file).completeBaseName())
+                                                                          .arg(target).arg(route, kind, b, a);
+                                                            }
                                                       }
                                                 }
+                                          apply(st, e);
                                           }
-                                    apply(st, e);
-                                    }
-                              if (control)
-                                    controlDiffs += diffs;
-                              else {
-                                    QVERIFY2(diffs == 0, qPrintable(first));
-                                    ++seeks;
+                                    if (control)
+                                          controlDiffs += diffs;
+                                    else {
+                                          QVERIFY2(diffs == 0, qPrintable(first));
+                                          ++seeks;
+                                          }
                                     }
                               }
+                        // (2) the chunk before rendered later into the same events (a seek back)
+                        bool restated = false;
+                        for (const auto& te : events)
+                              restated |= te.second.restated();
+                        if (!restated)
+                              continue;
+                        r.renderChunk(r.getChunkAt(order[k - 1].utick1()), &events, ctx);
+                        {
+                              PlayStart through(score, events, order[k - 1].utick1());
+                              for (auto i = events.lower_bound(through.start()); i != events.end(); ++i)
+                                    // chunk k-1's own restatement at its start is sent (play starts there); chunk k's must not be
+                                    if (i->first > order[k - 1].utick1() && !through.skips(i->first, i->second))
+                                          QVERIFY2(!i->second.restated(), qPrintable(QString("%1: a restated event sent at %2 coming through from %3")
+                                                                                     .arg(QFileInfo(file).completeBaseName()).arg(i->first).arg(order[k - 1].utick1())));
+                              ++throughChecked;
                         }
-                  // (2) the chunk before rendered later into the same events (a seek back)
-                  bool restated = false;
-                  for (const auto& te : events)
-                        restated |= te.second.restated();
-                  if (!restated)
-                        continue;
-                  r.renderChunk(r.getChunkAt(order[k - 1].utick1()), &events, ctx);
-                  {
-                        PlayStart through(score, events, order[k - 1].utick1());
-                        for (auto i = events.lower_bound(through.start()); i != events.end(); ++i)
-                              // chunk k-1's own restatement at its start is sent (play starts there); chunk k's must not be
-                              if (i->first > order[k - 1].utick1() && !through.skips(i->first, i->second))
-                                    QVERIFY2(!i->second.restated(), qPrintable(QString("%1: a restated event sent at %2 coming through from %3")
-                                                                               .arg(QFileInfo(file).completeBaseName()).arg(i->first).arg(order[k - 1].utick1())));
-                        ++throughChecked;
+                        {
+                              PlayStart atChunk(score, events, order[k].utick1());
+                              int sent = 0;
+                              for (auto i = events.lower_bound(atChunk.start()); i != events.end(); ++i)
+                                    if (i->second.restated() && !atChunk.skips(i->first, i->second))
+                                          ++sent;
+                              QVERIFY2(sent > 0, qPrintable(QString("%1: played from %2, its restatement isn't sent").arg(QFileInfo(file).completeBaseName()).arg(order[k].utick1())));
+                              ++startChecked;
+                        }
+                        }
+                  delete score;
                   }
-                  {
-                        PlayStart atChunk(score, events, order[k].utick1());
-                        int sent = 0;
-                        for (auto i = events.lower_bound(atChunk.start()); i != events.end(); ++i)
-                              if (i->second.restated() && !atChunk.skips(i->first, i->second))
-                                    ++sent;
-                        QVERIFY2(sent > 0, qPrintable(QString("%1: played from %2, its restatement isn't sent").arg(QFileInfo(file).completeBaseName()).arg(order[k].utick1())));
-                        ++startChecked;
-                  }
-                  }
-            delete score;
             }
       QVERIFY2(seeks >= 10, qPrintable(QString::number(seeks)));
       QVERIFY2(controlDiffs > 0, "without PlayStart::inForce a seek inside a chunk should miss a bend or keyswitch");

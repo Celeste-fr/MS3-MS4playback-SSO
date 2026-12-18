@@ -707,7 +707,7 @@ void TestMarcatoLevel::calibrated()
       const int w = SoundLib::calibratedVelocity(shipped, "Trumpet Solo", 52, "Trumpet Solo", 1, 80, 40 * std::log10(103.0 / 80));
       QCOMPARE(v, qBound(1, w, 127));
 
-      // 2 (the default since 2026-10-15, option B: matched + the recorded loud-end difference D): a Marcato not parallel to
+      // 2 (the default 2026-10-15 to 2026-12-18, option B: matched + the recorded loud-end difference D): a Marcato not parallel to
       // the Long: -40 / -25 / -10 at 32 / 80 / 127, D = -10 - (-20) = +10; mf: the Long's -30 + 10 + 4.39 = -15.61 dB,
       // between 80 and 127 on the Marcato: 80 + 9.39 * 47 / 15 = 109.4 (1: -25.61 at 78; A, its own curve from 80: 94)
       s->setMetaTag(Playback::metaTag, QString());
@@ -724,12 +724,13 @@ void TestMarcatoLevel::calibrated()
       QVERIFY(std::isnan(SoundLib::loudEndDb(*cal, "Trumpet Solo", 1, "Trumpet Solo", 1)));      // (not on velocity)
       const int b = int(std::lround(80 + (10 + ms4 - 5) * 47 / 15.0));
       QVERIFY(b == 109 || b == 110);
-      QCOMPARE(noteOn(render(s, lib, 0, 1), 72), b);
+      // the built-in default is 1 since 2026-12-18 (the D offsets rest on one recording each): 1's value, as below
+      QCOMPARE(noteOn(render(s, lib, 0, 1), 72), int(std::lround(32 + (ms4 + 10) * 48 / 15.0)));
       s->setMetaTag(Playback::metaTag, "levels/calibrated=2");
       QCOMPARE(noteOn(render(s, lib, 0, 1), 72), b);
       s->setMetaTag(Playback::metaTag, "levels/calibrated=1");
       QCOMPARE(noteOn(render(s, lib, 0, 1), 72), int(std::lround(32 + (ms4 + 10) * 48 / 15.0)));
-      s->setMetaTag(Playback::metaTag, QString());
+      s->setMetaTag(Playback::metaTag, "levels/calibrated=2");   // (2 pinned: the built-in default is 1)
       // a held note 20 dB softer everywhere changes nothing: D takes it back (1 would follow it)
       SoundLib::DynamicsCurve soft = held;
       soft.points = { { 32, -60 }, { 80, -50 }, { 127, -40 } };
@@ -779,7 +780,7 @@ void TestMarcatoLevel::calibrated()
       QVERIFY(!std::isnan(d));
       QCOMPARE(noteOn(render(s, lib, 0, 1), 72),
                qBound(1, SoundLib::calibratedVelocity(shipped, "Trumpet Solo", 52, "Trumpet Solo", 1, 80, d + ms4, 72), 127));
-      s->setMetaTag(Playback::metaTag, QString());
+      s->setMetaTag(Playback::metaTag, "levels/calibrated=2");   // (2 pinned: the built-in default is 1)
       delete s;
       }
 
