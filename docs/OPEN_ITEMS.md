@@ -550,8 +550,10 @@ last (the AGM trial has ended; they wait for the bought guitars).
   70-73, −0.8 … −1.6 at 74-77 (VM, exact, round robins aside), so ~3 dB is counted twice there.
 - **Target data**: the horn's anechoic shift −8.3 stays (Aalto −7.6, TU −9.0, Spheres; t 90 % over the three datasets
   contains it: neither a cut nor a raise supported).
-- **Fix** (none applied): F1 length-matched / per-pitch targets and a window ending at the next onset (analysis only);
-  F2 longLevel from the same measure as balance (map regenerate; moves every library note a little: the owner by ear);
+- **Fix**: F2 applied 2026-12-19 (the owner approved the fix): longLevel in loudDb, the balance's measure (`real_range.py`
+  `MEASURE`; SSO and Vial maps regenerated, only the 43 / 13 longLevel attributes changed; dumpEvents on a score of my own
+  matched the computed change per note within 0.1 dB after a planted 6 dB read back exactly; horn re Vln I at f: key 70
+  −3.2, 72 −3.0, 74 +1.6). Open: F1 length-matched / per-pitch targets and a window ending at the next onset (analysis only);
   F3 a register term needs a second per-pitch source; F4 a chord's CC11 by its power mean (±1.5 dB per chord note).
 - **Own**: "trumpet" = loudness or brassy tone; F2 by ear. **Src**: private session note 2026-12-14.
 

@@ -73,7 +73,9 @@
 //   instrument, scales at pp, mf, ff; the Spheres dataset's whole sections agree within ~2 dB where they recorded 3+
 //   dynamics, a cross-check only), ppp / fff one step more, whatever the single-note span; a patch without realSteps
 //   plays the Meyer rule. long(x, p) SSO's All techniques Long at CC1 x less at CC1 64
-//   (the sustain's power, sso_cc1_curves.json; linear in CC1 and in pitch between the measured points, the nearest end's
+//   (loudDb, the loudest 50 ms plus 0.5 s of release: the measure the section balance, even keys and the calibration
+//   put SSO's Long on the real scale by; until 2026-12-19 the sustain's power, which counted a Long whose attack grows
+//   with CC1 more than its sustain twice; sso_cc1_curves.json; linear in CC1 and in pitch between the measured points, the nearest end's
 //   beyond). At mp (CC1 64, where the section balance M was set) realDb is 0: M stays as it is, on top.
 //   Every technique of the section takes it: a note on velocity (a short) is calibrated to the Long at its dynamic with
 //   [levels] calibrated 1, a Performance legato note to the Long by CC1 ([levels] calibrated 1 and 2) or, with [levels]
@@ -103,8 +105,8 @@
 //   Mic Mix Distance set the plug-in plays its mix whatever the mic values sent with it (measured: in one block, as a
 //   part's values go, SSO's script overrides them, Outrigger and Leader included): Close, Tree, Ambient by its law
 //   (<Mics mix>), Outrigger and Leader at their default. Mics add as powers (Kontakt sums their sample groups; measured: sso_mic_levels.json has the
-//   prediction's error). A mix in which no mic sounds is left silent (C = 0). The measure: the sustain's power (rmsDb,
-//   as the real range's longLevel), SSO's Long at CC1 64, median over three pitches.
+//   prediction's error). A mix in which no mic sounds is left silent (C = 0). The measure: the sustain's power (rmsDb;
+//   the real range's longLevel moved to loudDb on 2026-12-19, this not yet: OPEN_ITEMS 42), SSO's Long at CC1 64, median over three pitches.
 //   C goes where the section level goes: the patches' gain stage (Volumes::patchDb), so with fixed values nothing else
 //   changes, in Live too (MuseScore's Utility). Automated mics change C over time: the
 //   volume carries the part's largest C over its notes (Volumes::micTop), each note plays its own C at its start less

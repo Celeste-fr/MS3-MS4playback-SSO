@@ -1917,7 +1917,7 @@ A written dynamic is one gesture (bow speed, pressure, contact point): tone and 
 
 Design: contextlevel.h › Real range, docs/PLAYBACK_SETTINGS.md › Real range. Each string note plays by CC11
 realDb = steps(written CC1) × span / 7 - SSO Long's change from CC1 64 (span: Weinzierl's ff - pp at the pitch,
-smoothed, k = 5 by leave-one-out; SSO: `sso_cc1_curves.json` rmsDb), following CC1 through hairpins; a capped short's
+smoothed, k = 5 by leave-one-out; SSO: `sso_cc1_curves.json` loudDb since 2026-12-19, rmsDb before), following CC1 through hairpins; a capped short's
 rest by CC11; each part's largest R as its patches' volume within the level rule's / section balance's S'. Windows
 build of 8ce52a7: https://github.com/Celeste-fr/MS3-MS4playback-SSO/actions/runs/38294617925 (on the VM:
 `C:\claude\realrange\ms`).

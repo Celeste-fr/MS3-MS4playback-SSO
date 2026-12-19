@@ -914,8 +914,10 @@ Meyer rule applies; each entry of the JSON has both rules' levels at its middle 
   takes jump by several dB a semitone): local linear least squares over ±k semitones, k = 5 chosen by leave-one-out
   cross-validation pooled over the four instruments (RMS 2.39 dB; k 1 … 12: 2.69 … 2.49). Beyond the database's range: the
   nearest end's.
-- SSO side: `sso_cc1_curves.json` (Windows VM, Kontakt 8 + SSO, 2026-10-11), rmsDb (the sustain's mean power 1.5-3.0 s after
-  the note-on: like for like with sound power), each measured pitch less its CC1 64, unsmoothed (repeat spread ~1 dB);
+- SSO side: `sso_cc1_curves.json` (Windows VM, Kontakt 8 + SSO, 2026-10-11), loudDb (the loudest 50 ms plus 0.5 s of
+  release: the measure sectionLevel2's SSO side, evenKeys and the calibration use; since 2026-12-19, before rmsDb, the
+  sustain's power 1.5-3.0 s after the note-on, which counted an attack growing with CC1 twice: Horn Solo keys 70-73 played
+  ~3 dB too loud at f, 74-77 ~1.5 dB too soft; OPEN_ITEMS 40 F2), each measured pitch less its CC1 64, unsmoothed (repeat spread ~1 dB);
   linear in CC1 and pitch between the points.
 
 At a middle pitch (dB from mp; the player's level and realDb, the CC11 before the headroom, at ppp / pp / p / mp / mf / f /

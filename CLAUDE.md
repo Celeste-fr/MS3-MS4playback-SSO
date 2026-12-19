@@ -226,7 +226,7 @@ changes one tick after their chord; the technique comes from the notation.
     docs/BALANCE_LOG.md. 1 = the TU Berlin balance (`<Instrument sectionLevel>`).
   - `[levels] realRange` 2 (the owner: "let's use the section data wherever it's reliable"): each note plays a real player's
     change from mp at the written CC1 less SSO's own, by CC11: steps x S / 5, S the map's `<Instrument realSteps>` (Clark &
-    Luce Table I, equal steps an assumption); ppp / fff one step more; 1 = the Meyer rule (`realPlay`, `realSpan`, `longLevel`: `real_range.py`; also 2's fallback for a
+    Luce Table I, equal steps an assumption; SSO's change in loudDb, the balance's measure, since 2026-12-19); ppp / fff one step more; 1 = the Meyer rule (`realPlay`, `realSpan`, `longLevel`: `real_range.py`; also 2's fallback for a
     patch without realSteps); the
     part's largest R by one render (`ContextLevel::realRangeTops`) goes on the gain stage. `evenKeys` 1 (plays only with realRange: a wind /
     brass Long's key more than 1.5 dB off its neighbours' trend plays the excess back: `<Articulation keyLevels>`, `even_keys.py`).

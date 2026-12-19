@@ -61,8 +61,12 @@ database's range per instrument; MuseScore takes the nearest end's beyond it.
 SSO side: sso_cc1_curves.json (Windows test VM, Kontakt 8 + SSO, 2026-10-11; Celli and Basses again 2026-10-14):
 All techniques Long at CC1 = velocity 16 .. 127, median of 4 (two round robins, each twice), Violins and Violas every 3
 semitones, Celli and Basses every semitone (between the old points the 3-semitone grid's interpolation was up to 2.2 /
-7.3 dB off). The measure: rmsDb, the mean power of the sustain 1.5-3.0 s after the note-on (like for like with the
-database's sound power of a held tone; loudDb, the loudest 50 ms, is the dynamics check's peak measure). Written as
+7.3 dB off). The measure: MEASURE, loudDb (the loudest 50 ms of the note plus 0.5 s of release), the measure every
+other level term puts SSO's Long on the real scale by (sectionLevel2's SSO side, even_keys.py, the dynamics
+calibration); until 2026-12-19 rmsDb (the sustain's mean power 1.5-3.0 s after the note-on), which counted a patch's
+attack growing with CC1 twice: the balance at mp is in loudDb, so a CC1 change measured in rmsDb left loudDb's extra
+change on top of the player's (Horn Solo key 70, CC1 64 -> 96: loud +2.92, rms -0.31; /data/scratch/realrange-fix,
+outside the repo). Written as
 each measured pitch's level less its level at CC1 64 (mp), unsmoothed (offline a round robin's takes are identical, so
 the median of 4 is the two round robins' mean; they differ by ~1 dB, Basses up to 5.5; between pitches MuseScore
 interpolates linearly).
@@ -316,6 +320,9 @@ def curves(path):
     return {'sections': out}
 
 
+MEASURE = 'loudDb'   # SSO's Long on the same measure as the balance, even keys and calibration (2026-12-19)
+
+
 def sso(path, names=SECTIONS):
     d = curves(path)
     out = {}
@@ -323,7 +330,7 @@ def sso(path, names=SECTIONS):
         pts = d['sections'][s]['points']
         per = {}
         for p, rows in pts.items():
-            at = {r['cc']: r['rmsDb'] for r in rows if r.get('rmsDb') is not None}
+            at = {r['cc']: r[MEASURE] for r in rows if r.get(MEASURE) is not None}
             if 64 not in at:
                 continue
             per[int(p)] = {cc: round(v - at[64], 2) for cc, v in sorted(at.items())}
@@ -355,7 +362,7 @@ def winds(csvPath, windsPath, k):
     inst = {n: entry(WINDS[n], smooth[WINDS[n]], data[WINDS[n]], ssoRel[n]) for n in names}
     method = {
         'what': 'as the sections: the Meyer rule (rule D without Meyer figures) with one player\'s span (an a2 / a6 patch takes its instrument\'s), long = SSO\'s '
-                'All techniques Long (UACC 1), rmsDb less CC1 64\'s',
+                'All techniques Long (UACC 1), loudDb less CC1 64\'s',
         'smoothing': 'local linear least squares over +-k semitones, k the strings\' (by their leave-one-out); the winds\' '
                      'own leave-one-out, pooled over their twelve instruments (k = 1 .. %d), picks kOwn by a flat curve '
                      '(cvRmsDb) and leaves semitone jumps of the span up to 7.6 dB (Clarinet): not used' % KMAX,
@@ -363,7 +370,7 @@ def winds(csvPath, windsPath, k):
         'kOwn': kOwn,
         'cvRmsDb': {str(i): round(v, 3) for i, v in cv.items()},
         'sso': ' + '.join(p.split('/')[-1] for p in windsPath.split(',')) + ' (file names, a later one\'s sections win: since 2026-10-28 '
-               'every semitone, sso_winds_cc1_semitone.json), rmsDb (mean power 1.5-3.0 s after the note-on), each pitch '
+               'every semitone, sso_winds_cc1_semitone.json), loudDb (loudest 50 ms + 0.5 s release), each pitch '
                'less its CC1 64',
         'noData': NO_DATA,
     }
@@ -402,8 +409,8 @@ def gap(csvPath, gapPath, k, ruleD):
         'own': GAP_OWN,
         'family': GAP_FAMILY,
         'sso': 'sso_gap_cc1_curves.json + sso_gap_cc1_semitone.json (since 2026-10-28 every semitone, Solo Violin 2 '
-               'still every 3: the semitone sweep played Solo Violin 1\'s patch for it), rmsDb (mean power 1.5-3.0 s after '
-               'the note-on), each pitch less its CC1 64',
+               'still every 3: the semitone sweep played Solo Violin 1\'s patch for it), loudDb (loudest 50 ms + 0.5 s '
+               'release), each pitch less its CC1 64',
     }
     return method, inst
 
@@ -443,7 +450,7 @@ def main():
                     '"meyer" has the section and figures), p .. f in 5 equal dB steps pp -> ff, ppp -> pp and ff -> fff '
                     'one step each. Rule D (the owner, 2026-10-12): 7 equal steps of span / 7 (a = 1/7, b = 6/7). Both '
                     'relative to mp; span = ff - pp of one player\'s sound power, smoothed; long = SSO\'s All techniques '
-                    'Long, rmsDb less CC1 64\'s. marksMid: the player\'s dB from mp at midPitch, both rules; realDbMid: '
+                    'Long, loudDb less CC1 64\'s. marksMid: the player\'s dB from mp at midPitch, both rules; realDbMid: '
                     'less long at the marking\'s CC1 (16 .. 127): MuseScore\'s CC11 before the headroom',
             'meyerNone': MEYER_NONE,
             'meyerSibling': {k: v + "'s fractions: an assumption, not a measurement (the owner, 2026-10-14: plays like "
@@ -454,7 +461,7 @@ def main():
                          'over violin, viola, cello, double bass (k = 1 .. %d)' % KMAX,
             'k': k,
             'cvRmsDb': {str(i): round(v, 3) for i, v in cv.items()},
-            'sso': 'sso_cc1_curves.json, rmsDb (mean power 1.5-3.0 s after the note-on), each pitch less its CC1 64',
+            'sso': 'sso_cc1_curves.json, loudDb (loudest 50 ms + 0.5 s release), each pitch less its CC1 64',
         },
         'sections': sections,
     }
