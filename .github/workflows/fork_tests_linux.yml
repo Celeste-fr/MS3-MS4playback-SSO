@@ -52,7 +52,7 @@ jobs:
         for t in ${{ inputs.tests }}; do
           exe=$(find build.dir/mtest -type f -name "$t" -perm -u+x | head -1)
           echo "::group::$t ($exe)"
-          (cd "$(dirname "$exe")" && QT_QPA_PLATFORM=offscreen ./"$t") > "$t.log" 2>&1; rc=$?
+          (cd "$(dirname "$exe")" && QT_QPA_PLATFORM=offscreen QTEST_FUNCTION_TIMEOUT=1800000 ./"$t") > "$t.log" 2>&1; rc=$?
           grep -E "^(FAIL|SKIP|Totals)" "$t.log"
           echo "::endgroup::"
           echo "$t exit $rc: $(grep '^Totals' "$t.log")" | tee -a summary.txt

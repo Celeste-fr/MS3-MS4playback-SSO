@@ -24,11 +24,10 @@ roughly newest first, kept for its detail; `git log` has each step's measurement
   tst_liveintegration 72). Merge once the owner approves the screenshots (kept outside the repo).
 - **The owner's decisions today** (2026-12-14): string section size per part (Players), not a preset (above); re-attacked short
   bows are the composer's choice (→ "détaché", merged); **sul tasto at real players' level approved** (RWC, −2 dB
-  against ordinario; the stats audit keeps −2, uncertainty about −6 … +2, violas maybe −4): to build as a `[levels]`
-  setting, on in Recommended (OPEN_ITEMS 4, Do next 2); flautando "not sure" (no measured real-player level for
+  against ordinario; the stats audit keeps −2, uncertainty about −6 … +2, violas maybe −4): not built after all: dropped
+  2026-12-18 with the other thin-evidence open items (OPEN_ITEMS 4); flautando "not sure" (no measured real-player level for
   flautando exists anywhere: stays as SSO plays it); the Full vs Chamber comparison dropped. Open: the Hall Guard A/B page, now with
-  real-hall references (https://claude.ai/artifact/Fr2fjX2otCEQNPP3Uim7E6; answers in its db collection `answers`) and
-  the String Technique Levels page (https://claude.ai/artifact/FbzCkc2ptgyGn2JiBJWxKG).
+  real-hall references (https://claude.ai/artifact/Fr2fjX2otCEQNPP3Uim7E6; answers in its db collection `answers`).
 - **Research today** (OPEN_ITEMS 4, 11a, 40-42; numbers and file list in the private repo's
   `private/2026-12-14-session.md`): K. 550 bars 14-19 balance (the render's misses are mostly the target's definition and
   short notes measured against 3 s sweep notes; a real rms-vs-loudest-50-ms double count on the horns, ~3 dB at keys
@@ -74,8 +73,8 @@ Run each as a background job writing a log (`nohup … > <log> 2>&1 &`), check a
 3. **Done 2026-10-29 (phase 1) and 2026-10-30 (phase 2, 31 plans, finished 03:28)**: results and both proposals in
    docs/RESEARCH.md › 1.1a › SSO sweep, phase 1 / phase 2; private `~/MuseScore/ms3fork/private/cc1tech/json` +
    `analysis/phase{1,2}_offsets.json` / `.txt` (phase 2 by `~/MuseScore/ms3fork/private/queued/cc1tech/ph2_analyze.py
-   <work> <out.json> tools/soundlibraries/sso_cc1_curves.json`), backed up in ms3fork-private; WAVs deleted. Left: the
-   owner's decision on the proposals (OPEN_ITEMS 4), then the implementation (match + heldOffset for CC1 techniques).
+   <work> <out.json> tools/soundlibraries/sso_cc1_curves.json`), backed up in ms3fork-private; WAVs deleted. The level
+   proposals were dropped 2026-12-18 (thin evidence: OPEN_ITEMS 4); the onsets remain useful for item 4's timing.
 4. **Done 2026-10-29** (VERIFY.md › Plain notes: the glide depends on the interval, but a table would worsen Whence's +64; no map change). **Basses' bowed glide by interval** (OPEN_ITEMS 3):
    `python3 tools/soundlibraries/legato_glide/gen.py <work> --sections=cb --iois=600,1000,2182 --steps=-6,-3,-2,-1,1,2,3,6`,
    render `<work>/ev/*.txt` with kthost on the VM with the Basses - Performance state (as
@@ -1917,7 +1916,7 @@ A written dynamic is one gesture (bow speed, pressure, contact point): tone and 
 
 Design: contextlevel.h › Real range, docs/PLAYBACK_SETTINGS.md › Real range. Each string note plays by CC11
 realDb = steps(written CC1) × span / 7 - SSO Long's change from CC1 64 (span: Weinzierl's ff - pp at the pitch,
-smoothed, k = 5 by leave-one-out; SSO: `sso_cc1_curves.json` rmsDb), following CC1 through hairpins; a capped short's
+smoothed, k = 5 by leave-one-out; SSO: `sso_cc1_curves.json` loudDb since 2026-12-19, rmsDb before), following CC1 through hairpins; a capped short's
 rest by CC11; each part's largest R as its patches' volume within the level rule's / section balance's S'. Windows
 build of 8ce52a7: https://github.com/Celeste-fr/MS3-MS4playback-SSO/actions/runs/38294617925 (on the VM:
 `C:\claude\realrange\ms`).

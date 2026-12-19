@@ -23,7 +23,7 @@ range plays by CC11). Numbers only: no preset content.
 fit: what MuseScore plays for a Long under Recommended ([levels] realRange 2, sectionBalance 2; contextlevel.h):
     heard(x, p) = A(cc1(x), p) + realDb(x, p) + O
     realDb(x, p) = steps(x) * S / 5 - longLevel(cc1(x), p)          (realSteps S: Clark & Luce's, the instrument's)
-A the patch's measured level, longLevel (SSO: its rmsDb at CC1 x less at 64, real_range.py), O its sectionLevel2. SSO's
+A the patch's measured level, longLevel (SSO: its loudDb at CC1 x less at 64, real_range.py; rmsDb until 2026-12-19), O its sectionLevel2. SSO's
 patch plays the SSO map's. Vial's preset gets the same S, realSpan, realPlay (same instrument, same players' data) and
     O_vial = O_sso + D,   longLevel_vial(x, p) = longLevel_sso(x, p) + A_vial(x, p) - A_sso(x, p) + D
 D = the mean over the measured pitches of A_sso(64, p) - A_vial(64, p) (so longLevel_vial at CC1 64 averages 0), A in

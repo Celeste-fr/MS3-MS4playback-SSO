@@ -346,8 +346,8 @@ only marcatos had one; a text's entry `{"tick","track","text","db"}`).
 **Staff text "sul tasto" on SSO** (2026-12-18, OPEN_ITEMS 43): only Violins 1 has a plain Long Sul Tasto; Violins 2,
 Violas, Celli and Basses have Long Super Sul Tasto alone (their Kontakt technique lists; the bank's Violins 2 Long Sul
 Tasto isn't in its patch: `SPITFIRE_DROP`), and "sul tasto" plays it there: a softer, airier sound than Violins 1's at the same
-text. Nothing stands in for a plain sul tasto (no sample of one exists); a level on the text (above) or the planned
-real-players' sul tasto level (OPEN_ITEMS 4) is how its loudness changes. Staff text "harmonics" / "harm." means
+text. Nothing stands in for a plain sul tasto (no sample of one exists); a level on the text (above) is how its loudness
+changes (a real-players' sul tasto level was dropped 2026-12-18: thin evidence). Staff text "harmonics" / "harm." means
 harmonics, "harmon" / "harmon mute" the brass mute (before 2026-12-18 "harmonics" played muted, without harmonics).
 
 ## Level rule
@@ -914,8 +914,10 @@ Meyer rule applies; each entry of the JSON has both rules' levels at its middle 
   takes jump by several dB a semitone): local linear least squares over ±k semitones, k = 5 chosen by leave-one-out
   cross-validation pooled over the four instruments (RMS 2.39 dB; k 1 … 12: 2.69 … 2.49). Beyond the database's range: the
   nearest end's.
-- SSO side: `sso_cc1_curves.json` (Windows VM, Kontakt 8 + SSO, 2026-10-11), rmsDb (the sustain's mean power 1.5-3.0 s after
-  the note-on: like for like with sound power), each measured pitch less its CC1 64, unsmoothed (repeat spread ~1 dB);
+- SSO side: `sso_cc1_curves.json` (Windows VM, Kontakt 8 + SSO, 2026-10-11), loudDb (the loudest 50 ms plus 0.5 s of
+  release: the measure sectionLevel2's SSO side, evenKeys and the calibration use; since 2026-12-19, before rmsDb, the
+  sustain's power 1.5-3.0 s after the note-on, which counted an attack growing with CC1 twice: Horn Solo keys 70-73 played
+  ~3 dB too loud at f, 74-77 ~1.5 dB too soft), each measured pitch less its CC1 64, unsmoothed (repeat spread ~1 dB);
   linear in CC1 and pitch between the points.
 
 At a middle pitch (dB from mp; the player's level and realDb, the CC11 before the headroom, at ppp / pp / p / mp / mf / f /
