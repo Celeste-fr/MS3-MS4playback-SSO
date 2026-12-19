@@ -10,6 +10,11 @@ set(TARGET tst_soundlibrary)
 
 include(${PROJECT_SOURCE_DIR}/mtest/CreateMtestTarget.cmake)
 
+# The test file passed MSVC's 65,536-section limit (C1128, build 588, 2026-12-19)
+if (MSVC)
+      target_compile_options(${TARGET} PRIVATE /bigobj)
+endif (MSVC)
+
 # MS Test Synth: a VST 3 instrument standing in for the library's plug-in (testsynth/)
 if (BUILD_VST3)
       if (WIN32)
