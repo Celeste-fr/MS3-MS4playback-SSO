@@ -5632,12 +5632,12 @@ void TestSoundLibrary::levelRealRange()
       QCOMPARE(mains.size(), sections.size());
       QVERIFY(with >= 40);
       // Celli at E4 (64; span and Long measured there): span 21.75, fractions 11/35 and 33/35, mp at 0.5657: the player
-      // ppp -12.30, fff +9.45 from mp, less the Long at CC1 16 / 127 against 64 (-5.55 / +4.54): real_range.py's
-      // realDbMid, ppp -6.75 and fff +4.91
+      // ppp -12.30, fff +9.45 from mp, less the Long at CC1 16 / 127 against 64 (-4.84 / +3.35, loudDb since 2026-12-19;
+      // -5.55 / +4.54 in rmsDb before): real_range.py's realDbMid, ppp -7.46 and fff +6.10
       for (const SoundLib::LibInstrument& li : sso->instruments)
             if (li.name == "Celli") {
                   const double lo = ContextLevel::realRangeDb(li, 16, 64), hi = ContextLevel::realRangeDb(li, 127, 64);
-                  QVERIFY2(std::fabs(lo + 6.75) < 0.006 && std::fabs(hi - 4.91) < 0.006, qPrintable(QString("%1 %2").arg(lo).arg(hi)));
+                  QVERIFY2(std::fabs(lo + 7.46) < 0.006 && std::fabs(hi - 6.10) < 0.006, qPrintable(QString("%1 %2").arg(lo).arg(hi)));
                   }
       // the timpani at a written B2 (47, key 59: keyShift): S 43.8, 8.76 dB a step (BALANCE_LOG Iteration 14); its hit's
       // energy at velocity 48 / 96 against 64, -3.53 / +3.23 (linear between the measured 32 / 64 and 80 / 112): p (one
