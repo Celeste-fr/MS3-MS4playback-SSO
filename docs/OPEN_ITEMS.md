@@ -1,6 +1,7 @@
 # Open items: every known imperfection in playback, ranked
 
-Updated 2026-12-18 (items 39, 43: branch followups-1218); 2026-12-14 (Do next, items 4, 11a, 39-43); re-ranked 2026-10-29 (bowed-join @ dcfb69bf60); first written 2026-10-21 (integrate-1017 @ 0ab003951f). Gathered from CLAUDE.md, HANDOFF.md, LIVE.md, VERIFY.md,
+Updated 2026-12-19 (Do next; items 40 and 41 deleted, item 4 cut to its timing half: the owner, 2026-12-18, "discard any
+open items with thin evidence"; item 40's F2, realRange's double count, fixed on branch realrange-1219); 2026-12-18 (items 39, 43: branch followups-1218); 2026-12-14 (Do next, items 4, 11a, 39-43); re-ranked 2026-10-29 (bowed-join @ dcfb69bf60); first written 2026-10-21 (integrate-1017 @ 0ab003951f). Gathered from CLAUDE.md, HANDOFF.md, LIVE.md, VERIFY.md,
 PLAYABILITY.md, docs/*.md, the commit messages since 2026-10-08 and the private investigation reports (private, not in
 repo: `~/MuseScore/ms3fork/private/<folder>/RESULT.md` and others). The tools named here are described in
 `docs/TOOLS.md`; tools that don't exist yet are in **Missing tools** at the end.
@@ -19,16 +20,14 @@ sections, not the number, is the rank. Renumber nothing; a new item takes the ne
 
 ## Tier 1: clearly audible, or makes results untrustworthy
 
-### Do next (2026-12-14), in order
+### Do next (2026-12-19), in order
 | # | what | needs | item |
 |---|---|---|---|
-| 1 | Re-run the merge check of `render-lua-fixes` (local `main` 887e50110c, unpushed; the build was stopped for low RAM), then push `main` | Linux, RAM | 39 |
-| 2 | Sul tasto at real players' level (approved 2026-12-14): a `[levels]` setting, on in Recommended, the Long-matched level plus −2 dB | Linux, then a build | 4 |
-| 3 | `staff-players` (d270883e95): merge once the owner approves the screenshots | the owner | HANDOFF.md › Current state |
-| 4 | Read the Hall Guard A/B answers (db collection `answers`) and the String Technique Levels page; apply what he decides | the owner | 11a, 4 |
-| 5 | "sul tasto" on Violins 2 / Violas / Celli / Basses plays Super Sul Tasto (no plain one exists): keep, or ordinario | the owner | 43 |
-| 6 | K. 550 balance: length-matched targets (F1, no sound change), then the horns' rms / loudest-50-ms double count (F2, by ear) | Linux, VM | 40 |
-| 7 | Mic compensation moved section balance up to 4.3 dB in the clarity renders: find why | Linux, VM | 42 |
+| 1 | Re-test early starts of held notes (`[heldNotes] early` 100 in Recommended lost the 2026-11 blind test 4 / 4; no follow-up ran): a blind A/B by the project's rules | Linux, VM, the owner | HANDOFF.md |
+| 2 | `staff-players` (d270883e95): merge once the owner approves the screenshots | the owner | HANDOFF.md › Current state |
+| 3 | Read the Hall Guard A/B answers (db collection `answers`); apply what he decides | the owner | 11a |
+| 4 | "sul tasto" on Violins 2 / Violas / Celli / Basses plays Super Sul Tasto (no plain one exists): keep, or ordinario | the owner | 43 |
+| 5 | Mic compensation moved section balance up to 4.3 dB in the clarity renders: find why | Linux, VM | 42 |
 
 The 2026-10-29 list (runBends A/B page, the Basses' glide, build 491's report, the accented onset) is in `git log` of this
 file; its open parts stay in items 5, 3, 9 and Owner decisions pending.
@@ -112,72 +111,21 @@ Exact commands: HANDOFF.md › Queued VM work. The closed items 1 and 8 are at t
   the owner by ear; runBends stays 0.
 - **Own**: yes, how to play them; runBends by ear.
 
-### 4. Sul tasto / flautando / harmonics and other CC1 techniques: levels and timing (offsets researched 2026-10-29; SSO sweep phase 1 measured 2026-10-29, phase 2 2026-10-30)
-- **W levels** (Mixed techniques, perceived peak against the Performance attacks at mf): sul tasto V1 −30.2, V2 −19.5,
-  Va −53.5, Vc −41.8, Cb −32.7 dB; flautando −27.5/−16.0/−30.6/−23.5/−25.1; Basses harmonics −31.4. Others: pizz. −8 …
-  −13, col legno −19.1 … +3.5, Bartók +0.9 … +12.2, tremolo −2 … −7, trem. sul pont. −6 … −15, con sord. −4 … −6.
-  The shipped dynamics.json agrees (Super Sul Tasto perceives 3-8 at CC1 80 against Long's 40-58).
+### 4. Sul tasto / flautando / harmonics and other CC1 techniques: timing (levels dropped 2026-12-18)
 - **W timing**: Long Sul Tasto / Super Sul Tasto / Flautando / Long Harmonics start 380-770 ms early and are heard
   −580 … +870 ms from the beat (sul tasto −188 ms median, at 144 bpm −537; flautando −123; harmonics −55); Violins 2 bar
   38 Super Sul Tasto's 767 ms early start is cut 211 ms after a 417 ms note (2 ARRIVAL fails, also under plainTiming).
   Violins 1 flautando's low register +256 ms (2026-10-02, never closed).
+- **Measured onsets** (2026-10-29, VM kthost, SSO sweep phase 1, 2 takes; RESEARCH.md › 1.1a): Flautando 420–620 ms,
+  Super Sul Tasto 520–930, Harmonics 210–470, Sul Tasto 490 (Long 73–242), 100–400 ms later at CC1 ≤ 48.
 - **Src**: private `mixed-techniques/RESULT.md`; HANDOFF.md › Plain timing › Open 3, Mixed techniques.
-- **Cause**: techniques on CC1 keep the library's balance (uncalibrated); slow attacks have no onset rule that fits
-  (item 16).
-- **Tool**: `--check-dynamics`, `sso_cc1_sweep.py`, heard check, `measure_patch.py`.
-- **Fix**: calibrate CC1 techniques to the Long plus a real-player offset (HANDOFF proposal 3): D = offset − SSO's
-  measured offset, by the calibrated CC1 or CC11.
-- **Real-player offsets** (docs/RESEARCH.md › 1.1a, 2026-10-29): sul tasto −5, flautando −5 (both −3 … −9, physics,
-  an assumption), sul pont. −3 (−6 … 0, an assumption), con sord. violin −4 (−3 … −5, three one-violin sources incl.
-  Philharmonia f −3.1), viola / cello / bass mutes as the violin (an assumption), harmonics −5 at mf (±5, Philharmonia
-  only), tremolo and trills 0 (no data, ±5). The Philharmonia strings were measured: not normalised, but their
-  technique files fail controls by ±3-7 dB (non-vibrato mp +3.3, con sord. mp +6.3), so corroboration only.
-- **Plan** (prepared, not run: the VM was held): `~/MuseScore/ms3fork/private/queued/cc1tech/vm_plan.sh` (private: it
-  names the owner's paths; copied there 2026-10-29 from the session's temporary job folder, with the Philharmonia
-  scripts `ph_*.py`; their numbers in `/data/cc1tech`) (`plan` / `run` / `analyze`; `PHASE=1|2`, `SECTION=`): 54 `measure_patch.py` plans, the five All-techniques patches,
-  every CC1 technique and the Long as the same-session reference, CC1 16-127 in 8 points, pitches every 5 semitones
-  (harmonics 3-4) over each range, 2.5 s notes, 2 takes ABBA; peak over 2.5 s, mean, onset15 / onset6, releases.
-  Phase 1 (Long, Flautando, Sul Tasto, Super Sul Tasto, Harmonics; 21 plans, 5.0 h audio) ~1-1.5 h VM; phase 2 (mutes,
-  sul pont., tremolos, trill; 33 plans, 7.5 h) ~1.5-2.2 h. It also gives every technique's onset by pitch with 2 takes
-  (the timing half of this item).
-- **Measured, phase 1** (2026-10-29, VM kthost, 21 plans, all with sound, none clipped; RESEARCH.md › 1.1a › SSO sweep,
-  phase 1): offset against the same section's Long at the same CC1 and pitch (perceived peak, median, CC1 64): Flautando
-  V1 −21, V2 −15, Va −22, Vc −21, Cb −25; Sul Tasto (V1) −24; Super Sul Tasto −38 / −44 / −47 / −39 / −34; Harmonics
-  −7 / −8 / −11 / −13 / −18 (Basses' against the Long's top pitch). Most grow 6–13 dB more than the Long from CC1 16 to
-  ~64, then parallel: CC1 pairs needed; no steady pitch slope but up to 16 dB pitch-to-pitch scatter: per-pitch values.
-  Measure choice ±4 dB (loud50 4–11 dB smaller offsets). Onsets: Flautando 420–620 ms, Super Sul Tasto 520–930, Harmonics
-  210–470, Sul Tasto 490 (Long 73–242), 100–400 ms later at CC1 ≤ 48.
-- **Proposal** (not applied, the owner's): match each to the Long by these per-pitch / per-CC1 offsets, then
-  `heldOffset` −5 (real players, assumptions ±4–5): +11 … +20 dB on the flautandos, +19 Sul Tasto, +29 … +42 Super Sul
-  Tasto (beyond CC11's ~42 dB of headroom with the Long on the same patch: a route of its own or a cap), +2 … +8 harmonics
-  (Basses +13). Played by the patch's gain stage with the other notes' CC11 lower (CC1 can't reach it).
-- **Miss**: real players' levels with a known gain for sul tasto / flautando / harmonics / tremolo (OrchideaSOL needs
-  the owner's Ircam account; RESEARCH.md › 6 task 1); viola / cello / bass mutes.
-- **Measured, phase 2** (2026-10-30, VM kthost, 31 plans, all with sound, none clipped; RESEARCH.md › 1.1a › SSO sweep,
-  phase 2): offset against the Long at CC1 64 (V1 / V2 / Va / Vc / Cb): CS −5.1 / −5.1 / −6.0 / −7.9 / –; Sul Pont −2.3 /
-  −3.0 / −3.4 / −7.7 / +5.1 (+8 at CC1 80); CS Sul Pont −4.0 / −12.8 / −19.1 / −10.4 / –; Tremolo 0 / −2.4 / −2.4 / −3.7 /
-  +0.4; Trem Sul Pont −13.6 / −16.0 / −11.5 / −14.1 / −3.6; Trem CS – / −15.5 / −17.0 / −15.9 / –; Trill −4.0 / −3.0 / −4.8 /
-  −4.6 / +4.3. All 9-30 dB softer at CC1 16, closing in by CC1 64-127 (CC1 pairs needed); pitch scatter about ±3 dB.
-  Real players: violins' mute and the upper strings' sul pont. already within the real ranges; Celli 2-5 dB too soft,
-  Basses' sul pont. 8 too loud; tremolos / trills / combined techniques have no real data (assumed 0 / sums, ±5).
-- **Proposal, phase 2** (not applied, the owner's): match to the Long by per-pitch / per-CC1 offsets, then `heldOffset`
-  CS −4, Sul Pont −3, CS Sul Pont −7, Tremolo 0, Trem Sul Pont −3, Trem CS −4, Trill 0 (all but the violin mute
-  assumptions): at CC1 64 CS +1 … +4, Sul Pont −1 … +5 (Basses −8), CS Sul Pont −3 … +12, Tremolo 0 … +4, Trem Sul Pont
-  +9 … +13, Trem CS +12 … +13, Trill +3 … +5 (Basses −4); +10-25 more at CC1 16. Within CC11's headroom.
-- **Own**: whether to play the assumed offsets (all but the violin mute are assumptions); Super Sul Tasto: its own route,
-  a cap, or SSO's level as the effect; for phase 2, the full proposal or only the match plus the combined techniques.
-  **Left**: the implementation (match + heldOffset for CC1 techniques).
-- **Real players, 2026-12-14** (research lanes, stats-audited; private session note): RWC-MDB-I-2001 (3 instruments /
-  players per string instrument, bass 2; gain not documented, not normalised; perceived peak, technique minus ordinario,
-  same player and pitch; t 90 % over player x instrument units, n 10-11): sul tasto (p) −1.7 [−3.8, +0.4], sul pont (f)
-  +0.2 [−1.5, +1.9], con sord. (mf) −5.0 [−6.7, −3.3], tremolo (mf) +1.0 [−0.8, +2.9] (instruments differ: violas +5,
-  basses −4), harmonics (mf) −7.7 [−9.4, −5.9] (basses one player). OrchideaSOL (one player per instrument, gain between
-  folders unknown; momentary loudness, not perceived peak): mutes −2 … −4, sul pont mf −2 … −7, harmonics −3 … −6; agrees
-  with RWC within 2 dB in 4 of 16 cells only. No measured data anywhere for flautando, super sul tasto, trills.
-- **Decided 2026-12-14**: sul tasto at −2 dB against the Long (RWC, measured at p; uncertainty about −6 … +2; one indirect
-  source points softer for violas / celli, maybe −4: not applied) **approved**: build it as a `[levels]` setting, on in
-  Recommended. Flautando: the owner is "not sure" (no data exists): stays as SSO plays it. Page: String Technique Levels,
-  https://claude.ai/artifact/FbzCkc2ptgyGn2JiBJWxKG.
+- **Cause**: slow attacks have no onset rule that fits (item 16).
+- **Tool**: heard check, `measure_patch.py`.
+- **Levels: dropped** (the owner, 2026-12-18: "discard any open items with thin evidence"): real players' sul tasto,
+  sul pont., mutes, tremolo and harmonics levels rest on two datasets that disagree by 3-8 dB (RWC, OrchideaSOL), flautando,
+  super sul tasto and trills on none; the sul tasto −2 dB setting approved 2026-12-14 is not built (its range −6 … +2
+  includes no change). These techniques play at SSO's own level, or at a level the composer sets in the Inspector. The
+  measurements and proposals stay in RESEARCH.md › 1.1a and this file's `git log`.
 
 ### 11c. Live doesn't play a plain set's first note when it starts early (real Live, 2026-10-22)
 - **W**: a note at the song's start that MuseScore plays early (onset, smooth attack) is played by its technique track's
@@ -536,27 +484,6 @@ last (the AGM trial has ended; they wait for the bought guitars).
 - **Untried**: none of calibrated 2, sectionBalance 2, realRange 2 with music that has dynamics, micCompensation or
   divisi has been heard by the owner.
 
-### 40. K. 550 bars 14-19: sections off the map's own level target (2026-12-14)
-- **W** (one render, build 574, re-test 3's R; loudDb section medians re Violins 1, bars 16-19 f): horns +7.9 / +4.8 dB
-  over target, oboes −7.5, violas / celli −6.0, bassoons +3.8. The owner's notes on excerpt b: "trumpet balance", "both
-  balance awful" (the "trumpet" = the two horns).
-- **Cause** (Linux dump identical to the VM render's events; positive control: a planted 6 dB read back in gain and CC11;
-  VM kthost checks): (1) the target is a range mean, the music plays at its own pitches: Violins 1's D4 sits +3.4 dB over
-  its range mean, so every other section reads 3.5 dB under; (2) **short notes against 3 s sweep notes**: the oboe and
-  clarinet Longs swell over their first second, a 0.3-0.6 s note peaks 2.4-7.7 dB under (oboe chords add up as the power
-  sum: no chord shortfall); (3) the loudest-50-ms window runs 0.5 s past the note-off and takes the next note's attack;
-  (4) **a real chain inconsistency**: realRange subtracts SSO's CC1 change measured as rms (`real_range.py` longLevel),
-  balance and calibration use the loudest 50 ms; on Horn Solo Long, CC1 64 → 96, loud − rms = +3.0 … +3.6 dB at keys
-  70-73, −0.8 … −1.6 at 74-77 (VM, exact, round robins aside), so ~3 dB is counted twice there.
-- **Target data**: the horn's anechoic shift −8.3 stays (Aalto −7.6, TU −9.0, Spheres; t 90 % over the three datasets
-  contains it: neither a cut nor a raise supported).
-- **Fix**: F2 applied 2026-12-19 (the owner approved the fix): longLevel in loudDb, the balance's measure (`real_range.py`
-  `MEASURE`; SSO and Vial maps regenerated, only the 43 / 13 longLevel attributes changed; dumpEvents on a score of my own
-  matched the computed change per note within 0.1 dB after a planted 6 dB read back exactly; horn re Vln I at f: key 70
-  −3.2, 72 −3.0, 74 +1.6). Open: F1 length-matched / per-pitch targets and a window ending at the next onset (analysis only);
-  F3 a register term needs a second per-pitch source; F4 a chord's CC11 by its power mean (±1.5 dB per chord note).
-- **Own**: "trumpet" = loudness or brassy tone; F2 by ear. **Src**: private session note 2026-12-14.
-
 ### 42. Mic compensation moved section balance in the clarity renders (2026-12-14)
 - **W**: K. 550 bars 1-6 / 14-19 on the VM (build 576, Recommended), Close + Tree mixes by flat lanes against the Tree
   alone: sections moved up to 2.4 dB (Tree + Close 96) and 4.3 dB (Close + Tree 96), against 0.14 dB between two renders
@@ -736,10 +663,6 @@ last (the AGM trial has ended; they wait for the bought guitars).
     `_ENV` / `_G`) fixed on branch `followups-1218` (2026-12-18, not merged). Left from the engine review, designed but
     not done: a time limit on every waited helper call, the other GUI holds of the
     slots' lock during a hung helper, Windows' reader join (Work log › Engine race fixes).
-41. **Players per section is an assumption** (2026-12-14 research): no measured data on an orchestral section's level
-    against its player count; every "+3 dB per doubling" is computed from incoherent power addition. `staff-players`'
-    10 log10(n / N) and the divisi level keep it, stated as 3 ± 1.5 dB per doubling (an assumed band). Best next source:
-    Spheres' section scales against the section leader's solo scales (same orchestra and mics).
 
 ---
 
@@ -848,10 +771,9 @@ last (the AGM trial has ended; they wait for the bought guitars).
 ## Owner decisions pending
 
 **2026-12-14**: decided: Players per part, Playback adjustments global only (`staff-players`, waiting for his approval of
-the screenshots); re-attacked short bows = the composer's "détaché" (merged); sul tasto −2 dB approved (item 4, to build);
-the Full / Chamber comparison dropped. Open: flautando ("not sure", no data); Hall Guard A/B
-(https://claude.ai/artifact/Fr2fjX2otCEQNPP3Uim7E6, item 11a); String Technique Levels
-(https://claude.ai/artifact/FbzCkc2ptgyGn2JiBJWxKG); K. 550 "trumpet" = level or tone, and F2 by ear (item 40); whether
+the screenshots); re-attacked short bows = the composer's "détaché" (merged); sul tasto −2 dB approved, then dropped
+2026-12-18 with the other thin-evidence items (4, 40, 41); the Full / Chamber comparison dropped. Open: Hall Guard A/B
+(https://claude.ai/artifact/Fr2fjX2otCEQNPP3Uim7E6, item 11a); whether
 the score-level `soundLibraryOnsetEarly` / `soundLibraryLanes` metaTags go the way of `playbackSettings` (`staff-players`);
 sul tasto on the sections without a Sul Tasto patch (43). The rest below is from 2026-10-29.
 
