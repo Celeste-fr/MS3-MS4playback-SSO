@@ -175,9 +175,9 @@ script queries the notes of a score and adds marks, `findall(strings, 1 <= measu
 Microtonal Tuner plugin is frozen: update or drop `tst_tuning::pluginParity` when needed.
 
 **Playability** (PLAYABILITY.md): `libmscore/playabilityrules.*`, `playability.*`, `playabilitydiagram.*`,
-`mscore/playabilitypanel.*`. With the checker on, `Note::draw` takes its colour from `Playability::noteColor`: MuseScore's
-own range colour is left out where the checker has its own range for the note and the note lies inside it
-(PLAYABILITY.md › MuseScore's range colours).
+`mscore/playabilitypanel.*`. `Note::draw` always takes its colour from `Playability::noteColor`, which gives the stock
+range colour when the checker is off; with it on, MuseScore's own range colour is left out where the checker has its own
+range for the note and the note lies inside it (PLAYABILITY.md › MuseScore's range colours).
 
 **Sound libraries** (`libmscore/soundlibrary.h`; map format `share/soundlibraries/README.md`)
 - `SoundLib`: loads maps, matches instruments by `Instrument::getId()`, builds the `Want` from MS4 articulations and
