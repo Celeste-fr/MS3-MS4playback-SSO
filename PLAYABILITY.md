@@ -1114,8 +1114,11 @@ expected rows).
   accidentals, stopped horn, left-hand pizzicato, timpani glissando, double-reed flutter, mallet chords, clarinet key,
   string glissando, vocal notation and tessitura, choir range, C3 slurs, brass entries, the T1 range colour. Kept:
   clefs (read as an organ: no tuba / brass clef rule, no horn-in-bass rule), ledger lines, techniques without a cancel
-  (N5: "senza vibrato" twice), the entrance dynamic. **Known limit** (N6): on a split pedal part with a brass id,
-  MuseScore's own template range colours (the tuba's) can still show.
+  (N5: "senza vibrato" twice), the entrance dynamic. **Known limits**: on a split pedal part with a brass id,
+  MuseScore's own template range colours (the tuba's) can still show (N6); a name that mixes organ with another
+  instrument ("Violoncello, Basso ed Organo", "Cello/Organ") loses that instrument's wind, brass and bowed checks too
+  (R2, the coordinator's decision 2026-12-23: N7 kept as it is). Recorder (REC) and saxophone altissimo rows are among
+  the skipped id checks; a recorder part is never an organ (its name has no organ word).
 - **The key**: the written note, `pitch()` less an octave clef's sign (the pipe-organ template's F8vb pedal reads as
   written), ottava lines left out. The books' ranges are written ranges; 16' / 8' / 4' change the sound, not the key
   (Blatter p. 269; K&G p. 354). Rows name the key, "(written)" (K1 names the notes as stored, as every K1 row).
@@ -1152,7 +1155,8 @@ expected rows).
   from before, critic N2), and the best division wins (D2
   under A3 D4 + F4 A4 D5 was red, it is clean now; critic S2: a 3-staff part with the pedal resting and A1 + E3 in the
   left hand was red). A manual note whose key a sounding pedal note plays is no feet candidate (critic N3b); it is
-  left out of the span when nothing else fits: dark yellow, "leave out the D3 the pedal doubles" (it was red). Keys
+  left out of the span when nothing else fits, with the feet candidates still free to leave the hands (R1): dark
+  yellow, "leave out the D3 the pedal doubles" (it was red). Keys
   compared, so the pipe-organ template's F8vb pedal counts (N3a). Rows and limits as K1.
 - **Limitation**: a **3-staff piano** still leaves its third staff out of K1 (the plan keeps pianos unchanged).
 

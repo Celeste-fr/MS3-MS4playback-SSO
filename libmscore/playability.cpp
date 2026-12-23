@@ -5864,12 +5864,22 @@ void Pass::checkOrgan(Part* part, const QString& staffName)
                   std::vector<const PartNote*> doubled, rest;
                   for (const PartNote* pn : hands)
                         (pedalKeys.count(key(*pn)) ? doubled : rest).push_back(pn);
+                  // R1 (the critic's second review): with the doubled notes left out, the feet candidates may still
+                  // leave the hands, as many as the room allows (the doubled notes are no candidates, N3b)
                   bool fitsWithout = false;
                   if (!doubled.empty() && !rest.empty()) {
-                        std::stable_sort(rest.begin(), rest.end(), [](const PartNote* a, const PartNote* b) {
-                              return a->note->ppitch() < b->note->ppitch(); });
-                        HandSplit sp;
-                        fitsWithout = bestHands(m, rest, &sp) && sp.over.empty();
+                        for (int k = 0; k <= std::min(room, int(candidates.size())) && !fitsWithout; ++k) {
+                              std::vector<const PartNote*> struck;
+                              for (const PartNote* pn : rest)
+                                    if (std::find(candidates.begin(), candidates.begin() + k, pn) == candidates.begin() + k)
+                                          struck.push_back(pn);
+                              if (struck.empty())
+                                    continue;
+                              std::stable_sort(struck.begin(), struck.end(), [](const PartNote* a, const PartNote* b) {
+                                    return a->note->ppitch() < b->note->ppitch(); });
+                              HandSplit sp;
+                              fitsWithout = bestHands(m, struck, &sp) && sp.over.empty();
+                              }
                         }
                   if (fitsWithout) {
                         QStringList dn;

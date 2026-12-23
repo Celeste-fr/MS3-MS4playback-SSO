@@ -25,8 +25,9 @@ Pipe Organ (keyboard.organ.pipe, staves G, F, F8vb: the pedal is staff 3)
   16  pedal: keys D3 + A3                      clean (double pedal)
   17  pedal: keys C3 E3 G3                     Y O5 (three keys, no cluster; the row names the keys, written)
   18  pedal: keys C3 D3 E3                     clean (a cluster)
-  19  staff 1: C4 E4 G4 C5 E5, staff 2: C2 G2 C3, pedal key C2
-                                               Y K1 (the right hand a major 10th; the pedal never joins a hand)
+  19  staff 1: C4 E4 G4 C5 E5, staff 2: C2 G2 C3, pedal key F2
+                                               Y K1 (the right hand a major 10th; the pedal never joins a hand; F2, not
+                                               C2: a pedal C2 would double the left hand's C2, R1's remedy row)
   20  the same with F5 on top                  R K1 (17 semitones)
   21  staff 1: C4, a Pedal line (palette "with ped and line")
                                                N O6
@@ -110,6 +111,11 @@ Organ Y (keyboard.organ.pipe, staves G, F, F8vb)
                                                N3b: one pedal note, D3 is still no feet candidate)
    2  pedal C2 + G2 held (whole); beat 3: upper C5 E5 G5 C6, lower C3 E3 G3 F4
                                                R K1 (N2: the held pedal notes take both feet, C3 cannot go to them)
+   3  upper A4 D5 F#5 A5 D6, lower D3 + E3, pedal key D3
+                                               Y K1 "leave out the D3" (R1: without the doubled D3, E3 may still go to
+                                               the feet)
+Organ Rec (wind.flutes.recorder.alto: a name that says organ), 1 staff: D4
+                                               no recorder row (organSkip); Alto Recorder (the same id) D4: its rows
 Organ 2 (strings.violin: an export that named the instrument "Violin"), 1 staff: D3 + F#3
                                                no row from a bowed check (N7: the name says organ)
 Organ T2 (keyboard.organ, 2 staves) + Pédale (brass.tuba, treble clef): C4 on the pedal
@@ -233,7 +239,7 @@ pipe2 = {1: w('C2'), 2: w('B1'), 5: ''.join(e('B1') for _ in range(4)) + HALF_RE
 pedal_run = ''.join(e(n, P8) for n in 'C2 D2 E2 F2 G2 F2 E2 D2'.split())
 pipe3 = {3: w('C2', P8), 4: w('B1', P8), 10: OTTAVA_8VB + pedal_run, 11: OTTAVA_8VB_END + w('G4', P8), 12: w('G#4', P8),
          14: ''.join(e('G#4', P8) for _ in range(8)), 15: w('C4', P8), 16: w('D3 A3', P8), 17: w('C3 E3 G3', P8),
-         18: w('C3 D3 E3', P8), 19: w('C2', P8), 20: w('C2', P8)}
+         18: w('C3 D3 E3', P8), 19: w('F2', P8), 20: w('F2', P8)}
 
 KUP, KLO = 'F4 A4 D5', 'D2 A3 D4'
 parts = [
@@ -265,6 +271,8 @@ parts = [
     part('Organ 2', 'strings.violin', ['F'], 40),
     part('Organ T2', 'keyboard.organ', ['G', 'F']),
     part(u'P\u00e9dale', 'brass.tuba', ['G'], 58),
+    part('Organ Rec', 'wind.flutes.recorder.alto', ['G'], 74),
+    part('Alto Recorder', 'wind.flutes.recorder.alto', ['G'], 74),
 ]
 staves = [
     staff(pipe1, 'G', True), staff(pipe2, 'F'), staff(pipe3, 'F8vb'),
@@ -307,13 +315,15 @@ staves = [
     staff({1: text('senza vibrato') + w('C5 E5 G5'), 2: text('senza vibrato') + w('C5 E5 G5')}, 'G'),
     staff({1: w('C3 E3 G3'), 2: w('C3 E3 G3')}, 'F'), staff({1: w('C2'), 2: w('C2')}, 'F'),
     # Organ Y
-    staff({1: w('A4 D5 F#5 A5 D6'), 2: HALF_REST + h('C5 E5 G5 C6')}, 'G'),
-    staff({1: w('D3'), 2: HALF_REST + h('C3 E3 G3 F4')}, 'F'),
-    staff({1: w('D3', P8), 2: w('C2 G2', P8)}, 'F8vb'),
+    staff({1: w('A4 D5 F#5 A5 D6'), 2: HALF_REST + h('C5 E5 G5 C6'), 3: w('A4 D5 F#5 A5 D6')}, 'G'),
+    staff({1: w('D3'), 2: HALF_REST + h('C3 E3 G3 F4'), 3: w('D3 E3')}, 'F'),
+    staff({1: w('D3', P8), 2: w('C2 G2', P8), 3: w('D3', P8)}, 'F8vb'),
     # Organ 2
     staff({1: w('D3 F#3')}, 'F'),
     # Organ T2 + Pedale
     staff({}, 'G'), staff({}, 'F'), staff({1: w('C4')}, 'G'),
+    # Organ Rec, Alto Recorder
+    staff({1: w('D4')}, 'G'), staff({1: w('D4')}, 'G'),
 ]
 body = ''.join('<Staff id="%d">%s</Staff>\n' % (i + 1, ''.join(bars)) for i, bars in enumerate(staves))
 with open(os.path.join(DIR, 'organ-tests.mscx'), 'w', encoding='utf-8') as f:

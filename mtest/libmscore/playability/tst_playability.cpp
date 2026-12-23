@@ -3754,7 +3754,9 @@ void TestPlayability::organ()
             "1 | Organ W | organLow | risky | B1 (written)" + dots,
             // the second round: N3a / N3b a doubled key under the F8vb pedal clef; N2 a held double pedal
             "1 | Organ Y | span | risky | D3",
-            "2 | Organ Y | span | impossible | C3 + E3 + G3 + F4" };
+            "2 | Organ Y | span | impossible | C3 + E3 + G3 + F4",
+            // R1: the doubled D3 left out, E3 still goes to the feet
+            "3 | Organ Y | span | risky | D3" };
       want.sort();
       compare(kindRows(r, kinds), want);
       for (const PlayabilityRow& row : r.rows) {
@@ -3783,7 +3785,15 @@ void TestPlayability::organ()
                   QVERIFY2(!row.error() && !row.reason.contains("string"), qPrintable(row.kind + " " + row.reason));
             if (row.staff == QString::fromUtf8("Pédale"))
                   QVERIFY2(row.kind != "clef", qPrintable(row.reason));
+            // organSkip with the recorder checks: an organ-named part with a recorder id gets no recorder row
+            if (row.staff == "Organ Rec")
+                  QVERIFY2(!row.kind.startsWith("recorder"), qPrintable(row.kind + " " + row.reason));
             }
+      // ... while a recorder is no organ: the same note on "Alto Recorder" keeps its recorder row
+      bool recorderRow = false;
+      for (const PlayabilityRow& row : r.rows)
+            recorderRow |= row.staff == "Alto Recorder" && row.kind.startsWith("recorder");
+      QVERIFY(recorderRow);
       // N5: the technique check stays on organ parts (a second "senza vibrato" without a cancel)
       bool technique = false;
       for (const PlayabilityRow& row : r.rows)
