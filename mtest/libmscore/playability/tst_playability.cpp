@@ -2634,7 +2634,7 @@ void TestPlayability::choirShared()
 
       // R5 on the staves made for it
       const QStringList r5 = { "TENOR LEAD", "Tenors 2", "BARI BASS", "Tenor I", "Soprano solo", "Sopranos I, II",
-                               "Soprani/Alti", "Sopranos + Altos", "Soprano 4" };
+                               "Soprani/Alti", "Sopranos + Altos", "Soprano 4", "Tenori/Bassi", "Alti/Contralti" };
       QStringList got;
       for (const PlayabilityRow& row : r.rows)
             if (row.kind == "tessitura" && r5.contains(row.staff))
@@ -2654,8 +2654,12 @@ void TestPlayability::choirShared()
             rowText(1, "Sopranos I, II", "risky", sop25, "A5"), rowText(2, "Sopranos I, II", "risky", sop25, "A5"),
             rowText(3, "Sopranos I, II", "risky", sop25, "A5"),
             rowText(1, "Sopranos + Altos", "risky", alt25, "A3"), rowText(2, "Sopranos + Altos", "risky", alt25, "B3"),
-            rowText(3, "Sopranos + Altos", "risky", alt25, "A3") };
-      // clean: TENOR LEAD and BARI BASS (multi-part), Soprani/Alti (each voice inside its band), Soprano 4 (hidden notes)
+            rowText(3, "Sopranos + Altos", "risky", alt25, "A3"),
+            // a pair of one voice is one part (critic 2026-12-23)
+            rowText(1, "Alti/Contralti", "risky", alt25, "A3"), rowText(2, "Alti/Contralti", "risky", alt25, "B3"),
+            rowText(3, "Alti/Contralti", "risky", alt25, "A3") };
+      // clean: TENOR LEAD and BARI BASS (multi-part), Soprani/Alti (each voice inside its band), Soprano 4 (hidden notes),
+      // Tenori/Bassi (F2 of either voice, outside both bands, counts for neither: critic 2026-12-23)
       want.sort();
       compare(got, want);
 

@@ -2445,7 +2445,13 @@ static std::map<int, TrackPresence> trackPresence(Score* score, Part* part)
                         continue;
                   ChordRest* cr = toChordRest(e);
                   const int tick = cr->tick().ticks();
-                  out[track].spans[tick] = { tick + cr->actualTicks().ticks(), e->isChord() || e->visible() };
+                  bool present = e->visible();
+                  if (e->isChord()) {
+                        present = false;            // a chord of hidden notes only is no line (critic 2026-12-23)
+                        for (const Note* n : toChord(e)->notes())
+                              present |= n->visible();
+                        }
+                  out[track].spans[tick] = { tick + cr->actualTicks().ticks(), present };
                   }
       return out;
       }
@@ -2471,8 +2477,9 @@ static SharedVoice sharedVoice(const Chord* c, const std::map<int, TrackPresence
 //    ± R5_BAND, both ends inside) or outside. Under R5_MIN_SHARE inside, every chord with notes
 //    outside is a row and those notes are marked (Blatter p. 380).
 //    G-CH2: a staff with a MULTI-PART NAME ("TENOR\nLEAD", "BARI\nBASS") is skipped, except a PAIR NAME:
-//    there each voice's notes (sharedVoice) count towards its own centre; UNION notes count for both voices
-//    and are inside if inside either band; a row per voice under R5_MIN_SHARE.
+//    there each voice's notes (sharedVoice) count towards its own centre; a UNION note inside either band
+//    counts as inside for both voices, one outside both bands for neither; a row per voice under R5_MIN_SHARE.
+//    A pair of one voice ("Altos/Contraltos") is one part.
 //---------------------------------------------------------
 
 void Pass::checkVocalTessitura(Part* part, const QString& staffName)
@@ -2486,10 +2493,13 @@ void Pass::checkVocalTessitura(Part* part, const QString& staffName)
             return nullptr;
             };
       VoiceWord up, low;
-      const bool pair = pairVoices(name, id, &up, &low) && QString(up.id) != low.id;
-      if (!pair && isMultiPartName(name))
+      const bool anyPair = pairVoices(name, id, &up, &low);
+      const bool pair = anyPair && QString(up.id) != low.id;
+      const bool samePair = anyPair && !pair;           // "Altos/Contraltos": one voice, one centre
+      if (!anyPair && isMultiPartName(name))
             return;                     // a staff for several parts: one centre would measure the others' notes
-      const VoiceCentre* centres[2] = { pair ? centreOf(up.id) : centreOf(id), pair ? centreOf(low.id) : nullptr };
+      const VoiceCentre* centres[2] = { pair ? centreOf(up.id) : samePair ? centreOf(up.id) : centreOf(id),
+                                        pair ? centreOf(low.id) : nullptr };
       if (!centres[0] || (pair && !centres[1]))
             return;
       struct Tally { double inside = 0, outside = 0; std::vector<std::pair<Chord*, std::vector<Note*>>> out; };
@@ -2514,6 +2524,10 @@ void Pass::checkVocalTessitura(Part* part, const QString& staffName)
                         const bool inside = sv == SharedVoice::UPPER ? inBand(0, p)
                                           : sv == SharedVoice::LOWER ? inBand(1, p)
                                           : (inBand(0, p) || inBand(1, p));
+                        if (!inside && sv == SharedVoice::UNION)
+                              continue;           // a note of either voice outside both bands: whose it is is unknown, so
+                                                  // it counts for neither (critic 2026-12-23: else the basses' low notes
+                                                  // came back as tenor rows and again as bass rows)
                         if (inside)
                               in += secs;
                         else {

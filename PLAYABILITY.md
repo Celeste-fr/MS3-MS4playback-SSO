@@ -370,7 +370,9 @@ headless test scores and their checked results are the parity tests.
   (`isMultiPartName`: the raw long name split on / & + , "and" "und" "et" and line breaks has two pieces with a voice
   word or barbershop "lead" / "bari": MuseScore's TTBB / SSAA templates "TENOR\nLEAD", "BARI\nBASS", "Soprano and
   Alto") is skipped (G-CH2), except a pair name (Choir ranges, R6 › shared staves): there each voice's notes count
-  towards its own centre, notes given to both towards both (inside if inside either band), a row per voice.
+  towards its own centre; a note given to both voices counts as inside for both when inside either band, and for
+  neither when outside both (whose note it is is unknown; critic 2026-12-23), a row per voice. A pair of one voice
+  ("Altos/Contraltos") is one part with one centre.
   Tests `malletChords`, `clarinetKey`, `stringGliss`, `vocalNotation`, `vocalTessitura` (r1r4-tests.mscx from
   `tools/playability/gen_r1r4_tests.py`, cases in its docstring) and `r1r4OnOldFixtures` (none of these kinds on the older
   fixtures, n1n2t-tests.mscx included). 52 pass, 1 skipped.
@@ -526,7 +528,7 @@ choirs keep to the practical range; the message says so. A solo singer: no range
 V-D3 2026-10-11). Not checked: a staff named for several voices other than a pair name (below: "Sopranos/Tenors", "Altos/Sopranos",
 three voices), MuseScore's
 own SATB templates (singular names "Soprano", "Alto" ... read as soloists; rename the parts "Sopranos" etc.) and its
-closed-score templates (voice.female / voice.male ids). The message (G-CH7, 2026-12-22) says the outer limits suit
+closed-score templates as named ("S\nA", "T\nB"; renamed "Sopranos/Altos" they are pair staves, below). The message (G-CH7, 2026-12-22) says the outer limits suit
 professional choruses (Kennan & Grantham p. 394) and that Blatter p. 314 lets a professional choir follow the solo
 voice ranges; Adler p. 639 has one chart for soloist and chorus.
 
@@ -547,7 +549,8 @@ voice ranges; Adler p. 639 has one chart for soloist and chorus.
   note inside the range (a scoop or lower neighbour) is not marked: a developer guard that only declines to mark, not
   a sourced number. Grace notes stay out of R5 (no share of the time).
 - G-NAME: names are compared without diacritics ("Ténors", "1.ers TÉNORS."; `foldName`), "œ" kept.
-- Still not checked: singular names, MuseScore's closed-score templates (voice.female / voice.male), female + male and
+- Still not checked: singular names, MuseScore's closed-score templates as they come ("S\nA", "T\nB": singular; a
+  template staff renamed with a pair name, "Sopranos/Altos" on voice.female, is checked as a pair), female + male and
   reversed pairs, three or more voices on one staff (Blatter p. 3 vs Kennan & Grantham p. 31: the books disagree).
   MuseScore's own range colour on a pair staff is the first voice's instrument's; where a note lies inside its own
   voice's R6 band, MuseScore's red becomes its amateur dark yellow (MuseScore's range colours); put the lower voice on

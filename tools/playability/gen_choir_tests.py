@@ -75,6 +75,12 @@ print('wrote', os.path.relpath(OUT))
 #   Soprani/Alti (voice.soprano)    1-4 C5 / G4: both voices inside their bands, clean
 #   Sopranos + Altos (voice.soprano)  1-4 C5 / A3 B3 A3 G4: the altos 25 % inside: rows on A3 B3 A3 (alto centre G4)
 #   Soprano 4 (voice.soprano)       1-4 C5 / hidden C6: clean (G-R5V; the hidden notes counted before)
+# Critic fixes (2026-12-23):
+#   Tenori/Bassi (voice.tenor, F)   1-3 F2 alone (both voices, outside both R5 bands: counted for neither) · 4 D4 / D3:
+#                                   no R5 row (before: a tenor row and a bass row on each F2)
+#   Soprani/Contralti (voice.soprano)  1 A3 / hidden F#3: the hidden chord is no partner line, so A3 counts for both
+#                                   voices (inside the alto range): no R6 row
+#   Alti/Contralti (voice.alto)     1-4 A3 B3 A3 G4: one voice, R5 runs: rows on A3 B3 A3 (alto centre G4)
 SHARED_OUT = os.path.join(HERE, '..', '..', 'mtest', 'libmscore', 'playability', 'choir-shared-tests.mscx')
 STEP = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
 TPCS = {'F': 13, 'C': 14, 'G': 15, 'D': 16, 'A': 17, 'E': 18, 'B': 19}
@@ -108,6 +114,9 @@ SHARED = [
     ('Soprani/Alti', 'voice.soprano', 'G', [('C5', 'G4')] * 4),
     ('Sopranos + Altos', 'voice.soprano', 'G', [('C5', 'A3'), ('C5', 'B3'), ('C5', 'A3'), ('C5', 'G4')]),
     ('Soprano 4', 'voice.soprano', 'G', [('C5', '~C6')] * 4),
+    ('Tenori/Bassi', 'voice.tenor', 'F', [('F2', None), ('F2', None), ('F2', None), ('D4', 'D3')]),
+    ('Soprani/Contralti', 'voice.soprano', 'G', [('A3', '~F#3')]),
+    ('Alti/Contralti', 'voice.alto', 'G', [('A3', None), ('B3', None), ('A3', None), ('G4', None)]),
 ]
 
 
