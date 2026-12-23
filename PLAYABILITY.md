@@ -1260,7 +1260,8 @@ lower note in another voice (6 K1 reds on organ parts). Critic round (same corpu
 plucked staves counted, any check): red 7 -> 2 (S1 removed 3 tuba reds on a split pedal part, S2 the last 2 K1 reds);
 the 2 left are a true P1 (six pitches on a ukulele) and a part the MusicXML calls a violin (the bowed rule). A planted
 P5 chord was marked in all 40 probed parts checked as a mandolin. With runs, banjo P2 / P3 fell from 2,004 to 762 rows
-and O5 from 63 to 5.
+and O5 from 63 to 5. Second round (N1-N7): red 2 -> 1, the true ukulele row; "Organ 2" (a violin id) has no bowed row
+(N7), and mxl_7_6's doubled D3 is dark yellow with its remedy (N3b).
 
 **The guitar's slash notes (F-b)**: `checkGuitar` leaves slash / rhythm notes out (`HEAD_SLASH` or play off), as the
 plucked checks do: strumming parts written with slashes gave G1 / G2 rows before.
