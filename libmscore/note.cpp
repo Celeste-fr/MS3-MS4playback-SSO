@@ -1372,23 +1372,14 @@ void Note::draw(QPainter* painter) const
             // skip drawing, if second note of a cross-measure value
             if (chord() && chord()->crossMeasure() == CrossMeasure::SECOND)
                   return;
-            // warn if pitch extends usable range of instrument
-            // by coloring the notehead
-            if (chord() && chord()->segment() && staff()
-               && !score()->printing() && MScore::warnPitchRange && !staff()->isDrumStaff(chord()->tick())) {
-                  const Instrument* in = part()->instrument(chord()->tick());
-                  int i = ppitch();
-                  if (i < in->minPitchP() || i > in->maxPitchP())
-                        painter->setPen(selected() ? Qt::darkRed : Qt::red);
-                  else if (i < in->minPitchA() || i > in->maxPitchA())
-                        painter->setPen(selected() ? QColor(0x565600) : Qt::darkYellow);
-                  }
-            // the playability checker's marks (playability.h), drawn over the range colours as the
-            // plugin drew them; never printed
-            if (chord() && chord()->segment() && staff() && !score()->printing() && Playability::enabled) {
-                  QColor pc = Playability::markColor(this, selected());
-                  if (pc.isValid())
-                        painter->setPen(pc);
+            // warn if pitch extends usable range of instrument by coloring the notehead, then the
+            // playability checker's marks over it; where the checker has its own range for the note
+            // and the note lies inside it, MuseScore's colour is left out (Playability::noteColor;
+            // stock with the checker off); never printed
+            if (chord() && chord()->segment() && staff() && !score()->printing()) {
+                  QColor rc = Playability::noteColor(this, selected());
+                  if (rc.isValid())
+                        painter->setPen(rc);
                   }
             // draw blank notehead to avoid staff and ledger lines
             if (_cachedSymNull != SymId::noSym) {

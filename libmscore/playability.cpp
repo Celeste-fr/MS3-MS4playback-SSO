@@ -33,6 +33,7 @@
 #include "hairpin.h"
 #include "instrument.h"
 #include "measure.h"
+#include "mscore.h"
 #include "note.h"
 #include "pitchspelling.h"
 #include "part.h"
@@ -206,6 +207,14 @@ class Pass {
             if (m == PlayMark::NOTATION ? (had == PlayMark::NONE || had == PlayMark::OPEN) : had != PlayMark::IMPOSSIBLE)
                   _res.marks[n] = m;
             }
+      // MuseScore's range colours: the note lies inside the checker's own low / high limit for its instrument
+      // (an end the checker has no limit for: false); hidesStockRange reads it
+      void inRange(const Note* n, bool lowInside, bool highInside) {
+            const unsigned char b = (lowInside ? RANGE_LOW_INSIDE : 0) | (highInside ? RANGE_HIGH_INSIDE : 0);
+            if (b)
+                  _res.rangeInside[n] |= b;
+            }
+      void rangeBands(Part* part);
       // a warning's mark: teal for a notation kind (NOTATION_KINDS), else dark yellow
       void warnNote(const Note* n, const QString& kind) {
             markOver(n, isNotationKind(kind) ? PlayMark::NOTATION : PlayMark::OUT_OF_REACH);
@@ -2463,6 +2472,68 @@ void Pass::checkChoirRange(Part* part, const QString& staffName)
       }
 
 //---------------------------------------------------------
+//   rangeBands: MuseScore's range colours (PLAYABILITY.md › MuseScore's range colours). Per note, the
+//   ends of the checker's own range it lies inside, for the families whose range is read here: woodwinds
+//   and brass with a T1 range (windData's rangeLo-rangeHi, the instrument in force at the chord), R6 choir
+//   parts (the checks' own conditions), timpani (P1: the lowest drum's bottom to the highest drum's top,
+//   the piccolo drum when the part names one), harp (H1: a string for the note, C1-G7 by its spelling).
+//   The bowed strings (lowest string), guitar (G3 / G4) and accordion (A1 / A6) are read in their own
+//   passes, where the tuning and the hand are known.
+//---------------------------------------------------------
+
+void Pass::rangeBands(Part* part)
+      {
+      QString id, name;
+      partIdName(part, &id, &name);
+      const ChoirRange* choir = nullptr;
+      if (isChoirName(name) && voiceWords(name) <= 1)
+            for (const ChoirRange& c : R6_RANGES)
+                  if (id == c.id)
+                        choir = &c;
+      const Family f = familyOf(part);
+      int timpLo = std::numeric_limits<int>::max(), timpHi = std::numeric_limits<int>::min();
+      if (f == Family::TIMPANI)
+            for (const TimpaniDrum& d : timpaniDrums(timpaniFifth(part))) {
+                  timpLo = std::min(timpLo, d.lo);
+                  timpHi = std::max(timpHi, d.hi);
+                  }
+      std::map<const Instrument*, const WindData*> winds;      // the T1 range of the instrument in force, or none
+      auto windOf = [&](int tick) {
+            const Instrument* in = part->instrument(Fraction::fromTicks(tick));
+            auto i = winds.find(in);
+            if (i != winds.end())
+                  return i->second;
+            auto wd = windData().find(windAt(part, tick));
+            return winds[in] = (wd != windData().end() && wd->second.hasRange) ? &wd->second : nullptr;
+            };
+      auto judge = [&](const Note* n, const WindData* wd) {
+            const int p = n->ppitch();
+            if (wd)
+                  inRange(n, p >= wd->rangeLo, p <= wd->rangeHi);
+            if (choir)
+                  inRange(n, p >= choir->lo, p <= choir->hi);
+            if (timpHi >= timpLo)
+                  inRange(n, p >= timpLo, p <= timpHi);
+            if (f == Family::HARP) {
+                  const int i = harpStringIndex(harpNote(n->tpc1(), p));
+                  inRange(n, i >= 0, i <= 46);                  // harpHasString: C1 (0) to G7 (46)
+                  }
+            };
+      for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
+            for (int track = part->startTrack(); track < part->endTrack(); ++track) {
+                  Element* e = s->element(track);
+                  if (!e || !e->isChord())
+                        continue;
+                  const WindData* wd = windOf(s->tick().ticks());
+                  for (const Chord* g : toChord(e)->graceNotes())
+                        for (const Note* n : g->notes())
+                              judge(n, wd);
+                  for (const Note* n : toChord(e)->notes())
+                        judge(n, wd);
+                  }
+      }
+
+//---------------------------------------------------------
 //   C1 clefs, C2 tempo marking, C3 slur over repeated notes (SPEC-c1c3, owner-approved
 //   2026-10-13). Ids, limits and word lists in playabilityrules.h; every row "risky" (the kinds
 //   "clef", "tempo", "slurRepeat" are notation: NOTATION_KINDS).
@@ -4041,6 +4112,14 @@ void Pass::checkAccordion(Part* part, const QString& staffName)
             const bool freeBass = freeBassAt(bass, m.tick);
             std::vector<const PartNote*> rh, lh, rhRed, rhWarn, lhWarn;
             for (const PartNote& pn : m.notes) {
+                  // MuseScore's range colours: A1's concert piano accordion F3-A6 on the key (right hand), A6's free-bass
+                  // register on the sound (left hand); a standard bass has no range of the checker's
+                  if (pn.hand == 0) {
+                        const int key = pn.note->pitch() - writtenShift(pn);
+                        inRange(pn.note, key >= ACCORDION_RH_CONCERT_LO, key <= ACCORDION_RH_CONCERT_HI);
+                        }
+                  else if (freeBass)
+                        inRange(pn.note, pn.note->ppitch() >= ACCORDION_FREE_LO, pn.note->ppitch() <= ACCORDION_FREE_HI);
                   if (!pn.attack)
                         continue;
                   if (pn.hand == 0) {
@@ -4517,12 +4596,18 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
             for (const PartNote& pn : m.notes)
                   if (pn.attack)
                         struck.push_back(&pn);
-            if (!in.valid() || struck.empty())
+            if (!in.valid())
+                  continue;
+            const int lowest = *std::min_element(in.strings.begin(), in.strings.end());
+            const int top = *std::max_element(in.strings.begin(), in.strings.end()) + GUITAR_FRETS;
+            // MuseScore's range colours: G3's lowest string and G4's top as tuned are the checker's limits (a
+            // harmonic, judged by G7 instead, gets both below, once the harmonics are known)
+            for (const PartNote& pn : m.notes)
+                  inRange(pn.note, pn.note->ppitch() >= lowest, pn.note->ppitch() <= top);
+            if (struck.empty())
                   continue;
             // a section staff (Guitars, I/II): players may divide a chord one player cannot play (as the bowed sections)
             const bool divisible = section && !nonDiv.on(m.tick);
-            const int lowest = *std::min_element(in.strings.begin(), in.strings.end());
-            const int top = *std::max_element(in.strings.begin(), in.strings.end()) + GUITAR_FRETS;
             const QString spell = guitarTuningName(in);
 
             // harmonics, per chord (G7)
@@ -4561,6 +4646,7 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
                   for (const PartNote* pn : struck)
                         if (pn->chord == c && std::find(subNotes.begin(), subNotes.end(), pn->note) != subNotes.end()) {
                               harmonic.insert(pn->note);
+                              inRange(pn->note, true, true);
                               on.push_back(pn);
                               }
                   if (h.verdict == HarmonicVerdict::OK)
@@ -5202,6 +5288,14 @@ void Pass::run()
                         bool divSingle = divOn && !in.section;     // capped at dark yellow (the part may really be a section)
                         int noRed = divSingle ? 1 : (in.section && !divOn && !tx.nonDiv.on(tick.ticks())) ? 2 : 0;
                         const QVector<Chord*>& graces = c->graceNotes();
+                        // MuseScore's range colours: the lowest string as tuned is the checker's low limit (S1's
+                        // "below the lowest string"); the strings have none at the top
+                        const int lowest = *std::min_element(in.strings.begin(), in.strings.end());
+                        for (const Chord* ch : graces)
+                              for (const Note* n : ch->notes())
+                                    inRange(n, n->ppitch() >= lowest, false);
+                        for (const Note* n : c->notes())
+                              inRange(n, n->ppitch() >= lowest, false);
                         for (int g = 0; g < graces.size(); ++g)
                               handle(graces[g], g, staffName, in, div, fifths, noRed);
                         handle(c, -1, staffName, in, div, fifths, noRed);
@@ -5236,6 +5330,7 @@ void Pass::run()
             QString staffName = plainText(part->longName()).simplified();
             if (staffName.isEmpty())
                   staffName = plainText(part->partName()).simplified();
+            rangeBands(part);
             checkWindDynamics(part, staffName);
             checkWindTrills(part, staffName);
             checkBrassTrills(part, staffName);
@@ -5738,6 +5833,52 @@ QColor markColor(const Note* note, bool selected)
             default:
                   return QColor();
             }
+      }
+
+//---------------------------------------------------------
+//   MuseScore's range colours: stockRangeColor is Note::draw's stock code, moved here unchanged
+//---------------------------------------------------------
+
+QColor stockRangeColor(const Note* note, bool selected, bool* low)
+      {
+      const Chord* chord = note->chord();
+      if (!MScore::warnPitchRange || !chord || !note->staff() || note->staff()->isDrumStaff(chord->tick()))
+            return QColor();
+      const Instrument* in = note->part()->instrument(chord->tick());
+      const int i = note->ppitch();
+      if (low)
+            *low = i < std::max(in->minPitchP(), in->minPitchA());
+      if (i < in->minPitchP() || i > in->maxPitchP())
+            return selected ? QColor(Qt::darkRed) : QColor(Qt::red);
+      if (i < in->minPitchA() || i > in->maxPitchA())
+            return selected ? QColor(0x565600) : QColor(Qt::darkYellow);
+      return QColor();
+      }
+
+bool hidesStockRange(const Note* note)
+      {
+      if (!enabled)
+            return false;
+      const PlayabilityResult* r = note->score()->playability();
+      if (!r)
+            return false;
+      bool low = false;
+      if (!stockRangeColor(note, false, &low).isValid())
+            return false;
+      return r->rangeInside.value(note, 0) & (low ? RANGE_LOW_INSIDE : RANGE_HIGH_INSIDE);
+      }
+
+QColor noteColor(const Note* note, bool selected)
+      {
+      const Chord* chord = note->chord();
+      if (!chord || !chord->segment() || !note->staff() || note->score()->printing())
+            return QColor();
+      QColor c = stockRangeColor(note, selected);
+      if (c.isValid() && hidesStockRange(note))
+            c = QColor();
+      // the checker's marks, drawn over the range colours as the plugin drew them
+      const QColor pc = markColor(note, selected);
+      return pc.isValid() ? pc : c;
       }
 
 }     // namespace Playability

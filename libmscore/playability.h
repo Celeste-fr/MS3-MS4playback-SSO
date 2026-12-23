@@ -68,6 +68,10 @@ struct PlayabilityResult {
       int notation { 0 };           // notation rows (counted apart from outOfReach)
       int div { 0 };
       int harmonics { 0 };
+      // MuseScore's range colours (PLAYABILITY.md › MuseScore's range colours): per note, the ends of one of the
+      // checker's own ranges the note lies inside (RANGE_LOW_INSIDE, RANGE_HIGH_INSIDE). Where a bit is set,
+      // Note::draw leaves out MuseScore's colour for that side (noteColor); a note without it keeps MuseScore's
+      QHash<const Note*, unsigned char> rangeInside;
       };
 
 class Chord;
@@ -216,8 +220,25 @@ QString shortStaffName(const Part* part, const QString& longName, const Fraction
 QHash<const Note*, std::pair<int, int>> scordaturaShifts(Score* score);
 // does the score have an accordion part (the panel shows the free-bass switch only then)
 bool hasAccordion(Score* score);
-// the colour Note::draw gives a note, or an invalid QColor
+// the checker's own mark colour for a note, or an invalid QColor
 QColor markColor(const Note* note, bool selected);
+
+// MuseScore's range colours (PLAYABILITY.md › MuseScore's range colours; the owner, 2026-12-22: "just remove MS's own
+// range colors where it conflicts with ours"). Where the checker has its own range for the note's instrument and
+// that end of it, and the note lies inside it, MuseScore's red / dark yellow is not drawn: only the checker's mark
+// (or none) shows. Everywhere else, and with the checker off, MuseScore colours as stock. View only, never saved.
+constexpr unsigned char RANGE_LOW_INSIDE = 1;         // at or above the checker's low limit for the note
+constexpr unsigned char RANGE_HIGH_INSIDE = 2;        // at or below its high limit
+// MuseScore's own range colour (stock Note::draw): red outside the instrument's professional range, dark yellow
+// outside its amateur range (darker when selected); invalid inside both, with MScore::warnPitchRange off or on a
+// drum staff. *low: the note lies below the range (else above)
+QColor stockRangeColor(const Note* note, bool selected, bool* low = nullptr);
+// the checker is on and its own range covers the side of the instrument's range the note lies beyond, the note
+// inside it: MuseScore's colour is left out
+bool hidesStockRange(const Note* note);
+// the colour Note::draw gives a notehead outside printing: MuseScore's range colour unless hidesStockRange, the
+// checker's mark over it; invalid: the note's own colour
+QColor noteColor(const Note* note, bool selected);
 
 }     // namespace Playability
 }     // namespace Ms

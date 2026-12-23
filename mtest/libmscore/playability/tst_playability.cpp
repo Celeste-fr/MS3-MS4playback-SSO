@@ -23,7 +23,9 @@
 
 #include "libmscore/accidental.h"
 #include "libmscore/chord.h"
+#include "libmscore/instrument.h"
 #include "libmscore/measure.h"
+#include "libmscore/mscore.h"
 #include "libmscore/note.h"
 #include "libmscore/part.h"
 #include "libmscore/playability.h"
@@ -110,6 +112,7 @@ class TestPlayability : public QObject, public MTest
       void noDynamic();
       void accordion();
       void guitar();
+      void museScoreRangeColours();
       void dump();
       };
 
@@ -3063,6 +3066,150 @@ void TestPlayability::guitar()
       QStringList imported = kindRows(r, kinds);
       QVERIFY2(imported == QStringList({ "2 | Guitar | guitarLow | risky | D2", "3 | Guitar | guitarStrings | impossible | E2 + F2" }),
                qPrintable(imported.join("\n")));
+      delete score;
+      }
+
+//---------------------------------------------------------
+//   museScoreRangeColours: where the checker has its own range for a note and the note lies inside it,
+//   MuseScore's range colour is left out (Playability::noteColor, what Note::draw paints); elsewhere, and
+//   with the checker off, MuseScore's colour as stock. The fixtures carry no template ranges: each part
+//   gets MuseScore's from instruments.xml here
+//---------------------------------------------------------
+
+static void setStockRange(Part* part, int minA, int maxA, int minP, int maxP)
+      {
+      Instrument* in = part->instrument();
+      in->setMinPitchA(minA);
+      in->setMaxPitchA(maxA);
+      in->setMinPitchP(minP);
+      in->setMaxPitchP(maxP);
+      }
+
+// the first note of the first chord in bar `bar` (1-based) of staff `staffIdx`, voice 1; with `single`, the
+// first chord there of one note
+static Note* noteIn(Score* score, int staffIdx, int bar, bool single = false)
+      {
+      Measure* m = score->firstMeasure();
+      for (int i = 1; m && i < bar; ++i)
+            m = m->nextMeasure();
+      for (; m; m = single ? m->nextMeasure() : nullptr)
+            for (Segment* s = m->first(SegmentType::ChordRest); s; s = s->next(SegmentType::ChordRest)) {
+                  Element* e = s->element(staffIdx * VOICES);
+                  if (e && e->isChord() && (!single || toChord(e)->notes().size() == 1))
+                        return toChord(e)->notes().front();
+                  }
+      return nullptr;
+      }
+
+static void setPitch(Note* n, int pitch)
+      {
+      n->setPitch(pitch);
+      n->setTpcFromPitch();
+      }
+
+void TestPlayability::museScoreRangeColours()
+      {
+      using namespace Playability;
+      const QColor red(Qt::red), yellow(Qt::darkYellow);
+
+      // R6 choir: the Sopranos' range is Bb3-A5 (K&G p. 393, Blatter Ex. 7.17); MuseScore's soprano template is
+      // amateur C4-G5, professional C4-C6. The solo Soprano has no range of the checker's. Bars 1, 3, 4 go to Bb4 on
+      // both staves, so that R5's tessitura (75 % of the time near the centre) marks nothing; bar 2 is the note (bar
+      // 1's first note carries C2's "no tempo marking")
+      MasterScore* score = readScore(DIR + "choir-tests.mscx");
+      QVERIFY(score);
+      for (int st : { 0, 1 }) {
+            setStockRange(score->staff(st)->part(), 60, 79, 60, 84);
+            for (int bar : { 1, 3, 4 })
+                  setPitch(noteIn(score, st, bar), 70);
+            }
+      Note* sop = noteIn(score, 0, 2);
+      Note* solo = noteIn(score, 1, 2);
+      QVERIFY(sop && solo);
+      setPitch(sop, 58);                                     // Bb3
+      setPitch(solo, 58);
+      score->doLayout();
+      QVERIFY(!markColor(sop, false).isValid() && !markColor(solo, false).isValid());
+      QCOMPARE(stockRangeColor(sop, false), red);            // MuseScore: below the professional range
+      QVERIFY(hidesStockRange(sop));
+      QVERIFY(!noteColor(sop, false).isValid());             // inside the books' band: plain black
+      QCOMPARE(noteColor(solo, false), red);                 // a solo singer: MuseScore's colour stays
+      QCOMPARE(noteColor(solo, true), QColor(Qt::darkRed));
+      QVERIFY(!hidesStockRange(solo));
+      setPitch(sop, 81);                                     // A5: MuseScore's amateur top is G5
+      score->doLayout();
+      QCOMPARE(stockRangeColor(sop, false), yellow);
+      QVERIFY(!noteColor(sop, false).isValid());
+      setPitch(sop, 57);                                     // A3, below the band: the checker's R6 colour, not MuseScore's red
+      score->doLayout();
+      QCOMPARE(stockRangeColor(sop, false), red);
+      QVERIFY(!hidesStockRange(sop));
+      QCOMPARE(noteColor(sop, false), yellow);
+
+      // the checker off: MuseScore as stock
+      setPitch(sop, 58);
+      Playability::enabled = false;
+      score->doLayout();
+      QVERIFY(!score->playability());
+      QVERIFY(!hidesStockRange(sop));
+      QCOMPARE(noteColor(sop, false), red);
+      QCOMPARE(noteColor(solo, false), red);
+      setPitch(sop, 81);
+      score->doLayout();
+      QCOMPARE(noteColor(sop, false), yellow);
+      Playability::enabled = true;
+      score->doLayout();
+      QVERIFY(!noteColor(sop, false).isValid());
+      // warnPitchRange off (Preferences): no range colour at all, the checker's marks stay
+      MScore::warnPitchRange = false;
+      QVERIFY(!noteColor(solo, false).isValid());
+      setPitch(sop, 57);
+      score->doLayout();
+      QCOMPARE(noteColor(sop, false), yellow);
+      MScore::warnPitchRange = true;
+      delete score;
+
+      // a woodwind with a T1 range: the alto saxophone Db3-Bb5 sounding (windData); MuseScore's template is
+      // amateur Db3-Ab5, professional Db3-Ab6
+      score = readScore(DIR + "wind-dyn-tests.mscx");
+      QVERIFY(score);
+      QCOMPARE(score->staff(3)->part()->instrumentId(), QString("wind.reed.saxophone.alto"));
+      setStockRange(score->staff(3)->part(), 49, 80, 49, 92);
+      Note* sax = noteIn(score, 3, 1);
+      QVERIFY(sax);
+      setPitch(sax, 82);                                     // Bb5, the T1 top: MuseScore's dark yellow left out
+      score->doLayout();
+      QCOMPARE(stockRangeColor(sax, false), yellow);
+      QVERIFY(!noteColor(sax, false).isValid());
+      setPitch(sax, 83);                                     // B5, above T1, no mark of the checker's: MuseScore's colour stays
+      score->doLayout();
+      QVERIFY(!markColor(sax, false).isValid());
+      QCOMPARE(noteColor(sax, false), yellow);
+      setPitch(sax, 94);                                     // (written far above the staff: G7's ledger-line mark is drawn)
+      score->doLayout();
+      QCOMPARE(stockRangeColor(sax, false), red);
+      QVERIFY(!hidesStockRange(sax));
+      delete score;
+
+      // the bowed strings: the lowest string is the checker's low limit, the top is MuseScore's alone (violin
+      // template: amateur G3-E6, professional G3-G7)
+      score = readScore(DIR + "test-strings.mscx");
+      QVERIFY(score);
+      Note* vn = noteIn(score, 0, 2, true);                  // not bar 1's first chord (C2's "no tempo marking", the first dynamic)
+      QVERIFY(vn);
+      setStockRange(score->staff(0)->part(), 55, 88, 55, 103);
+      setPitch(vn, 89);                                      // F6: no top limit of the checker's
+      score->doLayout();
+      QVERIFY(!markColor(vn, false).isValid());
+      QCOMPARE(noteColor(vn, false), yellow);
+      setStockRange(score->staff(0)->part(), 57, 88, 57, 103);     // a template above the G string: G#3 is inside the checker's
+      setPitch(vn, 56);
+      score->doLayout();
+      QCOMPARE(stockRangeColor(vn, false), red);
+      QVERIFY(!noteColor(vn, false).isValid());
+      setPitch(vn, 54);                                      // below the G string: the checker marks no single note
+      score->doLayout();
+      QCOMPARE(noteColor(vn, false), red);
       delete score;
       }
 
