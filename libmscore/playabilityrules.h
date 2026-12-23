@@ -545,7 +545,9 @@ StringInstrument guitarInstrument();
 // D", "6. Saite nach D", "6ª en Re", solfège (Do Re Mi Fa Sol La Si) and German H; "Drop D"; "Tuning: D A D G B E" (six
 // names after the word tuning / Stimmung / afinación / accordatura) and "DADGAD". Out: string number 1-6 and the pitch
 // class. False when the text has none, and for a jianpu header (a text with a meter, "1=D 4/4")
-bool guitarStringText(const QString& text, std::vector<std::pair<int, int>>* out);
+// strings: the instrument's string count (the plucked instruments reuse it, PLAYABILITY.md "Mandolin, banjo, ukulele"):
+// string numbers 1..strings, and exactly that many names after the tuning word; "Drop D" and DADGAD only for six
+bool guitarStringText(const QString& text, std::vector<std::pair<int, int>>* out, int strings = GUITAR_STRINGS);
 // those strings retuned, each to the pitch class nearest the reference's string (the String Data's; default: the
 // string it replaces), as retune; an exact tritone goes down ("6=Bb" is Bb1, and a later "6=E" E2 again)
 StringInstrument retuneGuitarStrings(const StringInstrument& in, const std::vector<std::pair<int, int>>& changes,
@@ -565,12 +567,164 @@ struct GuitarFit {
       };
 // pitches: the notes sounding together (semitones, any order). Tries every assignment of distinct strings (at
 // most 6! = 720); open strings are free for G5 and G6
-GuitarFit fitGuitar(const StringInstrument& in, const std::vector<int>& pitches);
+// maxFret: the last fret (GUITAR_MAX_FRET), or -1 for no cap (the plucked instruments: no source gives their frets);
+// skipString: a string index no note may take (-1 none; P6, the banjo's string V under a pick)
+GuitarFit fitGuitar(const StringInstrument& in, const std::vector<int>& pitches, int maxFret = GUITAR_MAX_FRET,
+                    int skipString = -1);
 // G6: fingers for one assignment (derived): a finger lies along one fret over a run of neighbouring strings, broken by a
 // string played open or stopped lower in between; the index barres any run at the lowest fret (Blatter p. 285: the
 // grande barre over the upper five, lower five or all six strings), any other finger three strings or fewer (Blatter
 // p. 285: a half barre by one finger over three or fewer strings); one finger per such group
 int guitarFingers(const StringInstrument& in, const std::vector<int>& pitches, const std::vector<int>& assign);
+
+//---------------------------------------------------------
+//   Organ, O1-O6 and K1 on organ parts (owner-approved 2026-12-22; PLAYABILITY.md "Organ"). No organ red: every
+//   number comes from words and counts in the books (Blatter 1997 pp. 264-265, 269; Adler 3rd ed. p. 480; Sevsay
+//   p. 247; Kennan & Grantham p. 354). Pitches are the KEY, the written note (MuseScore's pitch less an octave clef's
+//   sign, ottava lines left out): the books' ranges are written ranges, and 16' / 8' / 4' stops change the sound,
+//   not the key (Blatter p. 269; K&G p. 354). O1-O6 only on parts with pipe-organ evidence (a pedal staff or part, a
+//   "Ped." text, the pipe-organ id or name): the generic organ id is also the pop / jazz organ, and a 2-staff
+//   "Organ" may be a reed organ, whose compass the books do not give as C2.
+//---------------------------------------------------------
+
+// O1: C2, "the lowest written pitch on each organ keyboard" (Blatter p. 269, PDF 284): the low C of an open pipe
+// "close to eight feet long". Its octave, C2, is derived (an 8 ft open pipe sounds about 70 Hz; C2 = 65.4 Hz) and the
+// four range figures agree (Blatter p. 264, Sevsay p. 247, K&G p. 354, Adler p. 481). Below it: dark yellow, never
+// red, since the books give the remedy: write it an octave up with +16' (two octaves: +32') (Adler p. 480)
+constexpr int ORGAN_KEY_LO = 36;                    // C2
+// O2: a manual's ranks are "of sixty-one pipes" (Blatter p. 264, PDF 279): 61 keys from C2 = C2-C7 (96 - 36 + 1 = 61,
+// derived); the figures (Blatter p. 264, Sevsay p. 247, K&G p. 354) agree. Above: dark yellow (+4' moves the sound)
+constexpr int ORGAN_MANUAL_HI = 96;                 // C7
+// O4: "Standard pedal claviers have 32 notes" (Blatter p. 265 fn, PDF 280): from C2 = C2-G4 (67 - 36 + 1 = 32,
+// derived); Blatter p. 264: the pedal "usually" has the written range C2-G4 (Sevsay p. 247's figure agrees). Some
+// boards have only 25 notes (same footnote): no check at C4. Above G4: dark yellow
+constexpr int ORGAN_PEDAL_HI = 67;                  // G4
+// O5 / K1 feet candidates: two feet (derived)
+constexpr int ORGAN_FEET = 2;
+
+// an organ part's kind: ORGAN (keyboard.organ, keyboard.organ.pipe; no id and an organ word), ELECTRONIC (Hammond,
+// drawbar, rotary, percussive ids or names: K1 as before, no O rows), REED (harmonium, reed organ ids or names: K1
+// as before, no O rows), NONE (not an organ: mouth / barrel / street organ, organetto, positive / portative /
+// chamber organ, or another id). Ids compare exactly; names is the instrument's and the part's names joined
+enum class OrganKind : char { NONE, ORGAN, ELECTRONIC, REED };
+OrganKind organKind(const QString& id, const QString& names);
+// an organ word (organ, orgue, Orgel, organo, órgano: Blatter p. 264) in a name
+bool organWord(const QString& names);
+// a name that is no keyboard at all though it says "organ": mouth organ, barrel / street organ, Drehorgel, orgue de
+// Barbarie, organetto (isKeyboard leaves them out)
+bool notKeyboardOrganName(const QString& names);
+// pipe organ / church organ / Kirchenorgel / Pfeifenorgel / grand orgue / orgue à tuyaux: pipe evidence by name
+bool pipeOrganName(const QString& names);
+// a one-staff pedal part's name: Pedal, Ped., Pedale, Pédale, Pédalier, "Organ Pedal", "Orgel Pedal"
+bool organPedalName(const QString& names);
+// an organist's text, matched whole (after plainText and trim, case-insensitive): 1 "Ped." / pedal / pedale / péd. /
+// pédale (feet from here), -1 "man." / manual / manuale (hands again), -2 "manualiter" (hands only), 0 anything else
+// ("Ped.: Subbass 16'" is 0: a registration, not the feet's entry)
+int organFeetText(const QString& text);
+// O5's cluster (as the accordion's A2 / A7): 3 or more notes, every neighbouring gap at most 2 semitones (pitches
+// sorted, distinct). Clusters on the pedals: Sevsay pp. 250-251
+bool keyCluster(const std::vector<int>& sortedPitches);
+
+//---------------------------------------------------------
+//   Mandolin, 5-string banjo, tenor banjo, ukulele, baritone ukulele, P1-P7 (owner-approved 2026-12-22, "option A":
+//   banjo and ukulele shipped; PLAYABILITY.md "Mandolin, banjo, ukulele"). At SOUNDING pitch, string I first as the
+//   guitar (a StringInstrument with fretted set), the String Data in its physical order (the re-entrant ukulele and
+//   the banjo's string V are not sorted). Red only for one player from struck notes: more notes than courses /
+//   strings (P1), no string for every note (P2: the mandolin when its octave is settled; banjo / ukulele only in a
+//   stated tuning), below the lowest string of a stated tuning (P3). Everything else dark yellow or teal.
+//---------------------------------------------------------
+
+enum class Fretted : char { NONE, MANDOLIN, BANJO5, TENOR_BANJO, UKULELE, BARITONE_UKE };
+// MuseScore's templates for one id, as instruments.xml gives them (String Data order, sounding pitch); the first is
+// the one pre-3.6 files and MusicXML imports get (updateInstrumentId, instrument.cpp)
+struct FrettedTemplate {
+      const char* name;
+      std::vector<int> strings;
+      };
+const std::vector<FrettedTemplate>& frettedTemplates(const QString& id);
+// the kind: exact ids pluck.mandolin, pluck.banjo, pluck.banjo.tenor, pluck.ukulele, pluck.ukulele.tenor (the
+// baritone by its template, see frettedTemplateFor), else (no id) a whole-word name: mandolin, mandoline, mandolino,
+// mandolina (Blatter p. 288); banjo, bangio (p. 290); tenor banjo, banjo ténor, Tenorbanjo, banjo tenore (p. 291);
+// ukulele, ukulélé, uke (p. 289). Exclusions first: mandola, octave mandolin, mandocello, mandolone, banjolin,
+// banjo-mandolin, banjolele, banjo-ukulele, banjitar, guitar-banjo, 6-string / plectrum banjo, 6- / 8-string ukulele,
+// taropatch, guitalele, guitarlele, timple, tiple, lute, bouzouki, balalaika, oud (no source gives their compass)
+Fretted frettedKind(const QString& id, const QString& names);
+// the id whose templates a part of that kind uses when it has none (a name-only part)
+QString frettedDefaultId(Fretted k);
+// the template a name word picks (baritone, low G, Irish), else -1
+int frettedTemplateByName(const QString& id, const QString& names);
+// the String Data's octave window: the chosen template's lowest string +- 5, inclusive (a minor 7th wide, as the
+// guitar's B1-A2 = E2 +- 5)
+constexpr int FRETTED_WINDOW = 5;
+// P1: courses / strings, one pitch per course (derived). Mandolin: four courses of identical pairs (Blatter p. 288,
+// K&G p. 353, Sevsay p. 226); tenor banjo "only four strings" (Blatter p. 291); ukulele and baritone "4-string"
+// (Blatter p. 289); the 5-string banjo five only when its name says so (Blatter pp. 290-291), else dark yellow above
+// the String Data's count (Sevsay p. 227: banjos have 4 to 9 strings)
+constexpr int MANDOLIN_COURSES = 4;
+constexpr int TENOR_BANJO_STRINGS = 4;
+constexpr int UKULELE_STRINGS = 4;
+constexpr int FIVE_STRING_BANJO = 5;
+// P4 tops (dark yellow above), from the highest open string as tuned:
+// mandolin A6 = E5 + 17 (Sevsay p. 226, Adler p. 104; the owner confirmed the reading 2026-12-22)
+constexpr int MANDOLIN_TOP = 93;
+// banjo (both kinds): "the ranges of the individual strings are a major ninth above the open string" (Blatter p. 291,
+// Adler p. 107): + 14
+constexpr int BANJO_STRING_RANGE = 14;
+// ukulele: one octave per string (Blatter Ex. 6.29; the owner confirmed the reading 2026-12-22): + 12
+constexpr int UKULELE_STRING_RANGE = 12;
+// baritone ukulele: "12 to 18 frets" (Blatter p. 289): + 18
+constexpr int BARITONE_UKE_FRETS = 18;
+// the P4 top for the strings as tuned (sounding)
+int frettedTop(Fretted k, const std::vector<int>& strings);
+// P4 is shipped for the mandolin; for banjo / ukulele only after a clean sweep (the plan's gate): see the definition
+bool frettedTopShipped(Fretted k);
+// P5 (the mandolin's stop reach) shipped: after the mandolin sweep, see the definition
+bool mandolinReachShipped();
+// a plucked section, one staff for several players: a plural name (Mandolins, Mandolini, Mandolinen, Banjos,
+// Ukuleles) or "I/II", "1 & 2"
+bool isPluckedSection(const QString& names);
+// a numbered mandolin part ("Mandolin I", "1st Mandolin", "Mandolino 2"): a section when the score has a mandolin
+// orchestra (two or more mandolin parts, or a mandola / mandocello part); the Pass decides
+bool numberedMandolinName(const QString& names);
+// a mandola / mandocello part's name (a mandolin orchestra's other members)
+bool mandolinFamilyName(const QString& names);
+// P6: a pick in force: 1 for "plectrum", "pick", "plettro", "Plektrum", "médiator" (whole words; Sevsay p. 227: the high
+// g string cannot be used with a plectrum), -1 for fingers again ("fingers", "fingerstyle", "finger picking", "senza
+// plettro", "no pick", "ohne Plektrum"), 0 neither
+int pickText(const QString& text);
+// P5: the mandolin's stop reach (Blatter p. 289: chords "following the cautions given for such writing on the violin").
+// Over every assignment of distinct courses (crossings allowed), the violin's stretch |fret a - fret b| only between
+// stopped notes on NEIGHBOURING courses (open strings free), against reachAt(violin, the lowest stopped fret). over:
+// every assignment is over the reach (2+ stopped notes); best: the assignment with the smallest excess
+struct MandolinReach {
+      bool any { false };           // an assignment exists
+      bool over { false };
+      std::vector<int> assign;
+      double worst { 0 };           // its largest neighbouring stretch (frets)
+      double allowed { 0 };         // reachAt(violin, its position)
+      int position { 0 };           // its lowest stopped fret
+      };
+MandolinReach mandolinReach(const StringInstrument& in, const std::vector<int>& pitches);
+
+//---------------------------------------------------------
+//   Range bands for MuseScore's range colours (the owner, 2026-12-22: "just remove MS's own range colors where it
+//   conflicts with ours"; branch mscolour hooks these into its coverage list). One place for every band the organ
+//   and plucked checks use. lo / hi: the first and last pitch inside, inclusive; -1 = no limit of ours on that side
+//   (MuseScore's colour stays). written: the band is on the key (pitch() less the octave clef's sign, ottava left
+//   out), else on the sound (ppitch()). checkOrgan / checkPlucked use exactly these limits (O1, O2, O4, P3, P4).
+//---------------------------------------------------------
+
+struct RangeBand {
+      int lo { -1 };
+      int hi { -1 };
+      bool written { false };
+      };
+// organ (pipe evidence only; electronic organs and harmoniums have no band: no source gives a compass): a manual
+// C2-C7, the pedal C2-G4, written keys (O1, O2, O4)
+RangeBand organRangeBand(bool pedal);
+// plucked: the lowest string as tuned (P3) to frettedTop (P4, only when shipped and the String Data's octave is
+// settled), sounding
+RangeBand pluckedRangeBand(Fretted k, const std::vector<int>& strings, bool settled);
 
 //---------------------------------------------------------
 //   B4-B6 trombone slide, valve brass fingerings: the owner's approved spec (diagrams-spec-brass.md,
@@ -833,11 +987,18 @@ constexpr const char* C3_LEGATO_WORDS = "legato";
 constexpr const char* NOTATION_KINDS[] = {
       "ledger", "clef", "divisi", "firstDynamic", "technique", "accidental", "clarinetKey",
       "stringName", "harmonicString", "harmonicLine", "vocal", "tempo", "slurRepeat",
-      "accordionNotation", "guitarHeld", "recorderOctave", "recorderSize" };
+      "accordionNotation", "guitarHeld", "recorderOctave", "recorderSize", "organOttava", "organSustain",
+      "pluckedHeld" };
 // the guitar's row kinds (G1-G8), in order
 constexpr const char* GUITAR_KINDS[] = {
       "guitarNotes", "guitarStrings", "guitarLow", "guitarHigh", "guitarSpan", "guitarFingers", "guitarHarmonic",
       "guitarHarmonicSpeed", "guitarHeld" };
+// the organ's row kinds (O1-O6; K1 keeps "span")
+constexpr const char* ORGAN_KINDS[] = {
+      "organLow", "organHigh", "organOttava", "organPedalHigh", "organPedalNotes", "organSustain" };
+// the plucked instruments' row kinds (P1-P6; P7 has none)
+constexpr const char* PLUCKED_KINDS[] = {
+      "pluckedNotes", "pluckedStrings", "pluckedLow", "pluckedHigh", "mandolinStretch", "banjoPick", "pluckedHeld" };
 
 //---------------------------------------------------------
 //   Recorders (REC-*, research/plan-sax-recorders-v2.md section 3, owner-approved 2026-12-22; the contrabass

@@ -1354,6 +1354,8 @@ bool isKeyboard(const QString& id, const QString& name)
       static const QRegularExpression ID("^keyboard\\.(piano|harpsichord|celesta|clavichord|organ|harmonium|virginal)");
       static const QRegularExpression NAME("piano|harpsichord|cembalo|clavecin|celest|clavichord|organ|orgel|harmonium|virginal",
                                            QRegularExpression::CaseInsensitiveOption);
+      if (notKeyboardOrganName(name))
+            return false;           // a mouth organ, barrel organ, ...: no keyboard
       if (!id.isEmpty())
             return ID.match(id).hasMatch();
       return NAME.match(name).hasMatch();
@@ -2018,7 +2020,7 @@ static int guitarNotePc(const QString& name, const QString& acc)
       return ((i->second + alter) % 12 + 12) % 12;
       }
 
-bool guitarStringText(const QString& rawText, std::vector<std::pair<int, int>>* out)
+bool guitarStringText(const QString& rawText, std::vector<std::pair<int, int>>* out, int strings)
       {
       const QString text = rawText.simplified();
       // a jianpu header ("1=D 4/4": a key and a meter) is not a tuning
@@ -2048,19 +2050,29 @@ bool guitarStringText(const QString& rawText, std::vector<std::pair<int, int>>* 
                                : !m.captured(2).isEmpty() ? m.captured(2).at(0).unicode() - 0x2460 + 1
                                : m.captured(3).toInt();
             const int p = guitarNotePc(m.captured(7), m.captured(8));
-            if (p >= 0)
+            if (p >= 0 && string <= strings)
                   got.push_back({ string, p });
             }
       // "Drop D" (only D: other "drop" names mean different tunings)
       static const QRegularExpression DROP_D("\\bdrop[\\s-]*D\\b(?![#♯b♭])", QRegularExpression::CaseInsensitiveOption);
-      if (got.empty() && DROP_D.match(text).hasMatch())
+      if (got.empty() && strings == GUITAR_STRINGS && DROP_D.match(text).hasMatch())
             got.push_back({ 6, 2 });
       // "Tuning: D A D G B E" (six names low to high after the word), the six letters run together after the word
       // ("Tuning DGDGBE", "Stimmung DADF#AD"), or the word DADGAD
       static const QString WORD = QString::fromUtf8("(?:\\btuning|\\bstimmung|\\bafinaci[oó]n|\\baccordatura|\\baccordage)");
-      static const QRegularExpression SIX(WORD + QString::fromUtf8("\\s*[:=]?\\s*((?:")
-                                          + NOTE + QString::fromUtf8("[\\s,\\-–—/]*){6})$"), QRegularExpression::CaseInsensitiveOption);
-      static const QRegularExpression RUN("(?i:" + WORD + QString::fromUtf8(")\\s*[:=]?\\s*((?:[A-G](?:##|#|♯|bb|b|♭)?){6})(?![A-Za-z#♯♭])"));
+      // the names after the word: exactly `strings` of them (six for the guitar)
+      static std::map<int, std::pair<QRegularExpression, QRegularExpression>> byCount;
+      auto rx = byCount.find(strings);
+      if (rx == byCount.end()) {
+            const QString n = QString::number(strings);
+            rx = byCount.insert({ strings, {
+                  QRegularExpression(WORD + QString::fromUtf8("\\s*[:=]?\\s*((?:") + NOTE + QString::fromUtf8("[\\s,\\-–—/]*){")
+                                     + n + "})$", QRegularExpression::CaseInsensitiveOption),
+                  QRegularExpression("(?i:" + WORD + QString::fromUtf8(")\\s*[:=]?\\s*((?:[A-G](?:##|#|♯|bb|b|♭)?){") + n
+                                     + QString::fromUtf8("})(?![A-Za-z#♯♭])")) } }).first;
+            }
+      const QRegularExpression& SIX = rx->second.first;
+      const QRegularExpression& RUN = rx->second.second;
       static const QRegularExpression DADGAD("(?:^|\\s)DADGAD(?:$|\\s)");
       QString six;
       QRegularExpressionMatch sm = SIX.match(text);
@@ -2077,7 +2089,7 @@ bool guitarStringText(const QString& rawText, std::vector<std::pair<int, int>>* 
                   }
             six = names.join(" ");
             }
-      else if (got.empty() && DADGAD.match(text).hasMatch())
+      else if (got.empty() && strings == GUITAR_STRINGS && DADGAD.match(text).hasMatch())
             six = "D A D G A D";
       if (!six.isEmpty()) {
             static const QRegularExpression ONE(NOTE);
@@ -2089,9 +2101,9 @@ bool guitarStringText(const QString& rawText, std::vector<std::pair<int, int>>* 
                   if (p >= 0)
                         pcs.push_back(p);
                   }
-            if (pcs.size() == 6)
-                  for (int k = 0; k < 6; ++k)
-                        got.push_back({ 6 - k, pcs[k] });       // low to high: string 6 first
+            if (int(pcs.size()) == strings)
+                  for (int k = 0; k < strings; ++k)
+                        got.push_back({ strings - k, pcs[k] });       // low to high (physical order): the last string first
             }
       if (got.empty())
             return false;
@@ -2186,7 +2198,7 @@ int guitarFingers(const StringInstrument& in, const std::vector<int>& pitches, c
       return total + best;
       }
 
-GuitarFit fitGuitar(const StringInstrument& in, const std::vector<int>& pitches)
+GuitarFit fitGuitar(const StringInstrument& in, const std::vector<int>& pitches, int maxFret, int skipString)
       {
       GuitarFit fit;
       const int n = int(in.strings.size());
@@ -2229,11 +2241,11 @@ GuitarFit fitGuitar(const StringInstrument& in, const std::vector<int>& pitches)
                   return;
                   }
             for (int s = 0; s < n; ++s) {
-                  if (used[s])
+                  if (used[s] || s == skipString)
                         continue;
                   int f = pitches[i] - in.strings[s];
                   // above every string's last fret the note is G4's business, not G2's: any string under it will do
-                  if (f < 0 || (f > GUITAR_MAX_FRET && pitches[i] <= top + GUITAR_MAX_FRET))
+                  if (f < 0 || (maxFret >= 0 && f > maxFret && pitches[i] <= top + maxFret))
                         continue;
                   used[s] = true;
                   assign[i] = s;
@@ -2243,6 +2255,327 @@ GuitarFit fitGuitar(const StringInstrument& in, const std::vector<int>& pitches)
             };
       rec(0);
       return fit;
+      }
+
+//---------------------------------------------------------
+//   Organ, O1-O6 (PLAYABILITY.md "Organ")
+//---------------------------------------------------------
+
+static const QRegularExpression::PatternOptions CI_U = QRegularExpression::CaseInsensitiveOption
+                                                      | QRegularExpression::UseUnicodePropertiesOption;
+
+bool organWord(const QString& names)
+      {
+      static const QRegularExpression WORD(QString::fromUtf8("\\b(organs?|orgues?|orgeln?|organo|organi|[oó]rganos?)\\b"), CI_U);
+      return WORD.match(names).hasMatch();
+      }
+
+bool notKeyboardOrganName(const QString& names)
+      {
+      static const QRegularExpression NOT_KEYS(QString::fromUtf8(
+            "mouth[\\s-]*organ|barrel[\\s-]*organ|street[\\s-]*organ|drehorgel|orgue\\s+de\\s+barbarie|organetto"), CI_U);
+      return NOT_KEYS.match(names).hasMatch();
+      }
+
+bool pipeOrganName(const QString& names)
+      {
+      static const QRegularExpression PIPE(QString::fromUtf8(
+            "pipe[\\s-]*organ|church[\\s-]*organ|kirchenorgel|pfeifenorgel|grand[\\s-]orgue|orgue\\s+[àa]\\s+tuyaux"), CI_U);
+      return PIPE.match(names).hasMatch();
+      }
+
+OrganKind organKind(const QString& id, const QString& names)
+      {
+      // no source gives the compass of these: not organs for O1-O6 (positive etc. stay keyboards for K1)
+      static const QRegularExpression SMALL(QString::fromUtf8(
+            "\\bpositi(f|v|ve)\\b|\\bportati(f|v|ve)\\b|chamber[\\s-]*organ|truhenorgel|kistorgel"), CI_U);
+      static const QRegularExpression ELECTRONIC(QString::fromUtf8(
+            "hammond|electric|electronic|elektr|[ée]lectroni|e-orgel|heimorgel|rotary|drawbar|percussive|"
+            "theat(re|er)[\\s-]*organ|cinema[\\s-]*organ"), CI_U);
+      static const QRegularExpression REED(QString::fromUtf8(
+            "harmonium|reed[\\s-]*organ|pump[\\s-]*organ|parlou?r[\\s-]*organ|cabinet[\\s-]*organ|american[\\s-]*organ|"
+            "melodeon|physharmoni"), CI_U);
+      if (notKeyboardOrganName(names))
+            return OrganKind::NONE;
+      const bool organId = id == "keyboard.organ" || id == "keyboard.organ.pipe";
+      const bool electronicId = id == "keyboard.organ.percussive" || id == "keyboard.organ.drawbar" || id == "keyboard.organ.rotary";
+      const bool reedId = id == "keyboard.harmonium" || id == "keyboard.organ.reed";
+      if (!id.isEmpty() && !organId && !electronicId && !reedId)
+            return OrganKind::NONE;
+      if (id.isEmpty() && !organWord(names) && !REED.match(names).hasMatch())
+            return OrganKind::NONE;
+      if (SMALL.match(names).hasMatch())
+            return OrganKind::NONE;
+      if (electronicId || ELECTRONIC.match(names).hasMatch())
+            return OrganKind::ELECTRONIC;
+      if (reedId || REED.match(names).hasMatch())
+            return OrganKind::REED;
+      return OrganKind::ORGAN;
+      }
+
+bool organPedalName(const QString& names)
+      {
+      static const QRegularExpression PEDAL(QString::fromUtf8(
+            "^(?:(?:organ|orgel|orgue|organo)\\s*[-:]?\\s*)?(?:pedals?|ped\\.?|pedale|p[ée]dale|p[ée]dalier)(?:\\s*\\(.*\\))?$"), CI_U);
+      for (const QString& n : names.split('|'))
+            if (PEDAL.match(n.simplified()).hasMatch())
+                  return true;
+      return false;
+      }
+
+int organFeetText(const QString& text)
+      {
+      static const QRegularExpression PED(QString::fromUtf8("^(ped\\.?|pedal|pedale|p[ée]d\\.?|p[ée]dale)$"), CI_U);
+      static const QRegularExpression MAN("^(man\\.?|manual|manuale)$", CI_U);
+      static const QRegularExpression MANUALITER("^manualiter$", CI_U);
+      const QString t = text.simplified();
+      if (PED.match(t).hasMatch())
+            return 1;
+      if (MAN.match(t).hasMatch())
+            return -1;
+      if (MANUALITER.match(t).hasMatch())
+            return -2;
+      return 0;
+      }
+
+bool keyCluster(const std::vector<int>& sorted)
+      {
+      if (int(sorted.size()) < ACCORDION_CLUSTER_NOTES)
+            return false;
+      for (size_t i = 0; i + 1 < sorted.size(); ++i)
+            if (sorted[i + 1] - sorted[i] > ACCORDION_CLUSTER_GAP)
+                  return false;
+      return true;
+      }
+
+//---------------------------------------------------------
+//   Mandolin, banjo, ukulele, P1-P7 (PLAYABILITY.md "Mandolin, banjo, ukulele")
+//---------------------------------------------------------
+
+const std::vector<FrettedTemplate>& frettedTemplates(const QString& id)
+      {
+      // instruments.xml (MuseScore 3.6.2): <StringData> of each template with the id, in file order
+      static const std::map<QString, std::vector<FrettedTemplate>> TEMPLATES = {
+            { "pluck.mandolin",      { { "mandolin", { 55, 62, 69, 76 } } } },
+            { "pluck.banjo",         { { "banjo", { 67, 50, 55, 59, 62 } } } },
+            { "pluck.banjo.tenor",   { { "tenor-banjo", { 48, 55, 62, 69 } }, { "irish-tenor-banjo", { 43, 50, 57, 64 } } } },
+            { "pluck.ukulele",       { { "ukulele", { 67, 60, 64, 69 } }, { "ukulele-low-g", { 55, 60, 64, 69 } } } },
+            { "pluck.ukulele.tenor", { { "tenor-ukulele", { 67, 60, 64, 69 } }, { "baritone-ukulele", { 50, 55, 59, 64 } } } },
+            };
+      static const std::vector<FrettedTemplate> NONE;
+      auto i = TEMPLATES.find(id);
+      return i == TEMPLATES.end() ? NONE : i->second;
+      }
+
+QString frettedDefaultId(Fretted k)
+      {
+      switch (k) {
+            case Fretted::MANDOLIN:     return "pluck.mandolin";
+            case Fretted::BANJO5:       return "pluck.banjo";
+            case Fretted::TENOR_BANJO:  return "pluck.banjo.tenor";
+            case Fretted::UKULELE:      return "pluck.ukulele";
+            case Fretted::BARITONE_UKE: return "pluck.ukulele.tenor";
+            default:                    return QString();
+            }
+      }
+
+static const QRegularExpression& baritoneWord()
+      {
+      static const QRegularExpression BARITONE("bariton", QRegularExpression::CaseInsensitiveOption);
+      return BARITONE;
+      }
+
+Fretted frettedKind(const QString& id, const QString& names)
+      {
+      static const QRegularExpression EXCLUDED(QString::fromUtf8(
+            "mandola|mandocell|mandoloncell|mandolone|octave[\\s-]*mandolin|oktavmandolin|banjolin|banjo[\\s-]*mandolin|"
+            "banjolele|banjo[\\s-]*uk|banjitar|guitar[\\s-]*banjo|\\b6[\\s-]*string[\\s-]*banjo|six[\\s-]*string[\\s-]*banjo|"
+            "plectrum[\\s-]*banjo|\\b[68][\\s-]*string[\\s-]*uk|(six|eight)[\\s-]*string[\\s-]*uk|taropatch|guitall?ele|"
+            "guitarlele|guitalele|timple|\\btiple|\\blutes?\\b|\\blaute|\\bliuto|bouzouk|balalai|\\boud\\b"), CI_U);
+      static const QRegularExpression TENOR_BANJO(QString::fromUtf8("tenor[\\s-]*banjo|banjo[\\s-]*t[ée]nor|tenorbanjo"), CI_U);
+      static const QRegularExpression BANJO(QString::fromUtf8("\\bbanjos?\\b|\\bbangio\\b"), CI_U);
+      static const QRegularExpression MANDOLIN(QString::fromUtf8("\\bmandolin[aeo]?s?\\b|\\bmandolini\\b|\\bmandolinen\\b"), CI_U);
+      static const QRegularExpression UKULELE(QString::fromUtf8("\\bukul[eé]l[eé]s?\\b|\\bukes?\\b"), CI_U);
+      if (EXCLUDED.match(names).hasMatch())
+            return Fretted::NONE;
+      if (id == "pluck.mandolin")
+            return Fretted::MANDOLIN;
+      if (id == "pluck.banjo")
+            return Fretted::BANJO5;
+      if (id == "pluck.banjo.tenor")
+            return Fretted::TENOR_BANJO;
+      if (id == "pluck.ukulele" || id == "pluck.ukulele.tenor")
+            return baritoneWord().match(names).hasMatch() ? Fretted::BARITONE_UKE : Fretted::UKULELE;
+      if (!id.isEmpty())
+            return Fretted::NONE;
+      if (TENOR_BANJO.match(names).hasMatch())
+            return Fretted::TENOR_BANJO;
+      if (BANJO.match(names).hasMatch())
+            return Fretted::BANJO5;
+      if (MANDOLIN.match(names).hasMatch())
+            return Fretted::MANDOLIN;
+      if (UKULELE.match(names).hasMatch())
+            return baritoneWord().match(names).hasMatch() ? Fretted::BARITONE_UKE : Fretted::UKULELE;
+      return Fretted::NONE;
+      }
+
+int frettedTemplateByName(const QString& id, const QString& names)
+      {
+      static const QRegularExpression LOW_G("low[\\s-]*g\\b", QRegularExpression::CaseInsensitiveOption);
+      static const QRegularExpression IRISH("irish", QRegularExpression::CaseInsensitiveOption);
+      const char* want = baritoneWord().match(names).hasMatch() ? "baritone-ukulele"
+                         : LOW_G.match(names).hasMatch() ? "ukulele-low-g"
+                         : IRISH.match(names).hasMatch() ? "irish-tenor-banjo" : nullptr;
+      if (!want)
+            return -1;
+      const std::vector<FrettedTemplate>& ts = frettedTemplates(id);
+      for (size_t i = 0; i < ts.size(); ++i)
+            if (QString(ts[i].name) == want)
+                  return int(i);
+      return -1;
+      }
+
+int frettedTop(Fretted k, const std::vector<int>& strings)
+      {
+      if (strings.empty())
+            return -1;
+      const int high = *std::max_element(strings.begin(), strings.end());
+      switch (k) {
+            case Fretted::MANDOLIN:     return high + (MANDOLIN_TOP - 76);       // E5 + 17 = A6 in the standard tuning
+            case Fretted::BANJO5:
+            case Fretted::TENOR_BANJO:  return high + BANJO_STRING_RANGE;
+            case Fretted::UKULELE:      return high + UKULELE_STRING_RANGE;
+            case Fretted::BARITONE_UKE: return high + BARITONE_UKE_FRETS;
+            default:                    return -1;
+            }
+      }
+
+// The plan's gates (plan-organ-plucked-v2.md, P4 / P5 "after the sweep, if clean"); the sweep's result:
+// research/false-alarm-sweep-plucked.md
+static constexpr bool BANJO_UKULELE_TOP_SHIPPED = false;
+static constexpr bool MANDOLIN_REACH_SHIPPED = false;
+
+bool frettedTopShipped(Fretted k)
+      {
+      return k == Fretted::MANDOLIN || (k != Fretted::NONE && BANJO_UKULELE_TOP_SHIPPED);
+      }
+
+bool mandolinReachShipped()
+      {
+      return MANDOLIN_REACH_SHIPPED;
+      }
+
+bool isPluckedSection(const QString& names)
+      {
+      static const QRegularExpression PLURAL(QString::fromUtf8(
+            "\\bmandolins\\b|\\bmandolini\\b|\\bmandolinen\\b|\\bbanjos\\b|\\bukuleles\\b|\\b(I|1)\\s*[/&+]\\s*(II|2)\\b"), CI_U);
+      return PLURAL.match(names).hasMatch();
+      }
+
+bool numberedMandolinName(const QString& names)
+      {
+      static const QRegularExpression MANDOLIN(QString::fromUtf8("\\bmandolin[aeo]?\\b"), CI_U);
+      static const QRegularExpression NUMBER(QString::fromUtf8(
+            "\\b(I|II|III|IV|1|2|3|4)\\b|\\b(1st|2nd|3rd|4th|first|second|third|primo|secondo|terzo)\\b"), CI_U);
+      return MANDOLIN.match(names).hasMatch() && NUMBER.match(names).hasMatch();
+      }
+
+bool mandolinFamilyName(const QString& names)
+      {
+      static const QRegularExpression FAMILY(QString::fromUtf8("mandola|mandocell|mandoloncell|mandolone|octave[\\s-]*mandolin"), CI_U);
+      return FAMILY.match(names).hasMatch();
+      }
+
+int pickText(const QString& text)
+      {
+      static const QRegularExpression OFF(QString::fromUtf8(
+            "\\bfingers?\\b|fingerstyle|finger[\\s-]*pick|senza\\s+plettro|\\bno\\s+pick|without\\s+(a\\s+)?pick|ohne\\s+plektrum"), CI_U);
+      static const QRegularExpression ON(QString::fromUtf8("(?<![\\w-])(plectrum|pick|plettro|plektrum|m[ée]diator)(?![\\w-])"), CI_U);
+      if (OFF.match(text).hasMatch())
+            return -1;
+      if (ON.match(text).hasMatch())
+            return 1;
+      return 0;
+      }
+
+MandolinReach mandolinReach(const StringInstrument& in, const std::vector<int>& pitches)
+      {
+      MandolinReach out;
+      const StringInstrument violin = lookup("strings.violin", QString(), -1);
+      const int n = int(in.strings.size());
+      const int k = int(pitches.size());
+      if (k == 0 || k > n)
+            return out;
+      std::vector<int> assign(k, -1);
+      std::vector<bool> used(n, false);
+      bool anyFits = false;
+      double bestExcess = 0;
+      std::function<void(int)> rec = [&](int i) {
+            if (i == k) {
+                  std::vector<int> fret(n, -1);
+                  int pos = 0, stopped = 0;
+                  for (int j = 0; j < k; ++j) {
+                        const int f = pitches[j] - in.strings[assign[j]];
+                        fret[assign[j]] = f;
+                        if (f > 0) {
+                              pos = stopped ? std::min(pos, f) : f;
+                              ++stopped;
+                              }
+                        }
+                  double worst = 0;
+                  for (int s = 0; s + 1 < n; ++s)
+                        if (fret[s] > 0 && fret[s + 1] > 0)
+                              worst = std::max(worst, double(std::abs(fret[s] - fret[s + 1])));
+                  const double allowed = reachAt(violin, pos);
+                  const double excess = worst - allowed;
+                  if (excess <= 1e-9 || stopped < 2)
+                        anyFits = true;
+                  if (!out.any || excess < bestExcess) {
+                        bestExcess = excess;
+                        out.assign = assign;
+                        out.worst = worst;
+                        out.allowed = allowed;
+                        out.position = pos;
+                        }
+                  out.any = true;
+                  return;
+                  }
+            for (int s = 0; s < n; ++s) {
+                  if (used[s] || pitches[i] < in.strings[s])
+                        continue;
+                  used[s] = true;
+                  assign[i] = s;
+                  rec(i + 1);
+                  used[s] = false;
+                  }
+            };
+      rec(0);
+      out.over = out.any && !anyFits;
+      return out;
+      }
+
+//---------------------------------------------------------
+//   Range bands for MuseScore's range colours (mscolour)
+//---------------------------------------------------------
+
+RangeBand organRangeBand(bool pedal)
+      {
+      RangeBand b;
+      b.lo = ORGAN_KEY_LO;
+      b.hi = pedal ? ORGAN_PEDAL_HI : ORGAN_MANUAL_HI;
+      b.written = true;
+      return b;
+      }
+
+RangeBand pluckedRangeBand(Fretted k, const std::vector<int>& strings, bool settled)
+      {
+      RangeBand b;
+      if (k == Fretted::NONE || strings.empty())
+            return b;
+      b.lo = *std::min_element(strings.begin(), strings.end());
+      if (settled && frettedTopShipped(k))
+            b.hi = frettedTop(k, strings);
+      return b;
       }
 
 }     // namespace Playability

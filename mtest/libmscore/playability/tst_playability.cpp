@@ -117,6 +117,8 @@ class TestPlayability : public QObject, public MTest
       void accordion();
       void guitar();
       void museScoreRangeColours();
+      void organ();
+      void plucked();
       void dump();
       };
 
@@ -3650,6 +3652,241 @@ void TestPlayability::museScoreRangeColours()
       QVERIFY(hidesStockRange(harpNote));
       QCOMPARE(stockRangeColor(celNote, false), red);
       QVERIFY(!hidesStockRange(celNote));                    // the celesta keeps MuseScore's red
+      delete score;
+      }
+
+//---------------------------------------------------------
+//   organ (O1-O6, K1 on organ parts; PLAYABILITY.md "Organ"): organ-tests.mscx from tools/playability/gen_organ_tests.py
+//---------------------------------------------------------
+
+void TestPlayability::organ()
+      {
+      using namespace Playability;
+      // detection: exact ids, the organ kinds
+      QVERIFY(organKind("keyboard.organ", "Organ") == OrganKind::ORGAN);
+      QVERIFY(organKind("keyboard.organ.pipe", "Pipe Organ") == OrganKind::ORGAN);
+      QVERIFY(organKind("", QString::fromUtf8("Órgano")) == OrganKind::ORGAN);
+      QVERIFY(organKind("", "Orgue") == OrganKind::ORGAN);
+      QVERIFY(organKind("keyboard.organ.drawbar", "Hammond Organ") == OrganKind::ELECTRONIC);
+      QVERIFY(organKind("keyboard.organ", "Hammond") == OrganKind::ELECTRONIC);
+      QVERIFY(organKind("keyboard.harmonium", "Harmonium") == OrganKind::REED);
+      QVERIFY(organKind("", "Reed Organ") == OrganKind::REED);
+      QVERIFY(organKind("", "Mouth Organ") == OrganKind::NONE);
+      QVERIFY(organKind("", "Positive Organ") == OrganKind::NONE);
+      QVERIFY(organKind("keyboard.organ.pipes", "Organ") == OrganKind::NONE);       // ids compare exactly
+      QVERIFY(!isKeyboard("", "Mouth Organ"));
+      QVERIFY(!isKeyboard("", "Barrel organ"));
+      QVERIFY(isKeyboard("keyboard.organ", "Organ"));
+      QCOMPARE(organFeetText("Ped."), 1);
+      QCOMPARE(organFeetText(QString::fromUtf8("Péd.")), 1);
+      QCOMPARE(organFeetText("Ped.: Subbass 16'"), 0);
+      QCOMPARE(organFeetText("man."), -1);
+      QCOMPARE(organFeetText("Manualiter"), -2);
+      QVERIFY(organPedalName("Pedal") && organPedalName("Organ Pedal") && organPedalName("Orgel Pedal | x"));
+      QVERIFY(!organPedalName("Organ") && !organPedalName("Pedal Steel Guitar"));
+      QVERIFY(pipeOrganName("Church Organ") && pipeOrganName(QString::fromUtf8("Orgue à tuyaux")) && !pipeOrganName("Organ"));
+      QVERIFY(keyCluster({ 48, 50, 52 }) && !keyCluster({ 48, 52, 55 }) && !keyCluster({ 48, 50 }));
+      // the bands (mscolour): written keys, C2-C7 and C2-G4, inclusive (61 and 32 keys)
+      QCOMPARE(organRangeBand(false).lo, 36);
+      QCOMPARE(organRangeBand(false).hi, 96);
+      QCOMPARE(organRangeBand(true).hi, 67);
+      QVERIFY(organRangeBand(true).written);
+      QCOMPARE(ORGAN_MANUAL_HI - ORGAN_KEY_LO + 1, 61);
+      QCOMPARE(ORGAN_PEDAL_HI - ORGAN_KEY_LO + 1, 32);
+
+      QStringList kinds = { "span" };
+      for (const char* k : ORGAN_KINDS)
+            kinds << k;
+      MasterScore* score = readScore(DIR + "organ-tests.mscx");
+      QVERIFY(score);
+      PlayabilityResult r = Playability::analyse(score);
+      const QString dots = QString(" ") + QChar(0x2026);
+      QStringList want = {
+            // O1 below C2, dark yellow (never red), on a manual and on the pedal (key, the F8vb clef taken off); a run
+            // of four eighths once; the generic template's plain F pedal
+            "2 | Pipe Organ | organLow | risky | B1 (written)",
+            "4 | Pipe Organ | organLow | risky | B1 (written)",
+            "5 | Pipe Organ | organLow | risky | B1 (written)" + dots,
+            "2 | Organ | organLow | risky | B1 (written)",
+            // O2 above C7
+            "7 | Pipe Organ | organHigh | risky | C#7 (written)",
+            // O3, one per ottava line: a manual D6 under 8va, a pedal run under 8vb
+            "9 | Pipe Organ | organOttava | notation | D6 (written)",
+            "10 | Pipe Organ | organOttava | notation | C2 (written)",
+            // O4 above G4, one row per run
+            "12 | Pipe Organ | organPedalHigh | risky | G#4 (written)",
+            "14 | Pipe Organ | organPedalHigh | risky | G#4 (written)" + dots,
+            // O5 three pedal keys (no cluster); the row names the sound, as K1's
+            "17 | Pipe Organ | organPedalNotes | risky | C2 + E2 + G2",
+            // K1 on the manuals, the pedal by role
+            "19 | Pipe Organ | span | risky | C4 + E4 + G4 + C5 + E5",
+            "20 | Pipe Organ | span | impossible | C4 + E4 + G4 + C5 + F5",
+            "1 | Organ 4 | span | impossible | C3 + E3 + G3 + F4",
+            // no feet: "manualiter", a harmonium
+            "1 | Organ M | span | impossible | A3 + D4 + F4 + A4 + D5",
+            "1 | Harmonium | span | impossible | A3 + D4 + F4 + A4 + D5",
+            // O6 sustain-pedal lines
+            "21 | Pipe Organ | organSustain | notation | C4",
+            "22 | Pipe Organ | organSustain | notation | C4",
+            // feet duty: the lowest note of the chord; pipe evidence from the text
+            "1 | Organ P | organPedalHigh | risky | G#4 (written)",
+            "2 | Organ P | organLow | risky | B1 (written)",
+            "1 | Organ Q | organPedalHigh | risky | G#4 (written)",
+            // a split pedal part: its own O4, and pipe evidence for the organ part before it
+            "1 | Organ S2 | organLow | risky | B1 (written)",
+            "1 | Pedal | organPedalHigh | risky | G#4 (written)" };
+      want.sort();
+      compare(kindRows(r, kinds), want);
+      for (const PlayabilityRow& row : r.rows) {
+            if (row.kind == "organLow" && row.bar == 5 && row.staff == "Pipe Organ")
+                  QVERIFY2(row.reason.startsWith("below C2, the lowest key of every organ keyboard (Blatter p. 269): if this "
+                                                 "is the sound, write it an octave up with +16' (two octaves: +32') (Adler p. 480)"
+                                                 " (4 times in 1 bar from bar 5)"), qPrintable(row.reason));
+            if (row.kind == "organPedalHigh" && row.bar == 14)
+                  QVERIFY2(row.reason.endsWith("(8 times in 1 bar from bar 14)"), qPrintable(row.reason));
+            }
+      // marks: O1 dark yellow, never red; O3 teal
+      QStringList m = marks(score, r);
+      QVERIFY2(m.contains("Pipe Organ | 5760 | 23 | outOfReach"), qPrintable(m.join("\n")));        // bar 4's pedal B1
+      QVERIFY2(m.contains("Pipe Organ | 15360 | 86 | notation"), qPrintable(m.join("\n")));         // bar 9's D6
+      QVERIFY2(!m.contains("Pipe Organ | 5760 | 23 | impossible"), qPrintable(m.join("\n")));
+      delete score;
+      }
+
+//---------------------------------------------------------
+//   plucked (P1-P7, PLAYABILITY.md "Mandolin, banjo, ukulele"; the guitar's slash notes, F-b): plucked-tests.mscx,
+//   plucked-single.mscx, plucked-import.musicxml from tools/playability/gen_plucked_tests.py
+//---------------------------------------------------------
+
+void TestPlayability::plucked()
+      {
+      using namespace Playability;
+      QVERIFY(frettedKind("pluck.mandolin", "Mandolin") == Fretted::MANDOLIN);
+      QVERIFY(frettedKind("", "Mandolino") == Fretted::MANDOLIN);
+      QVERIFY(frettedKind("pluck.mandolin.octave", "Octave Mandolin") == Fretted::NONE);
+      QVERIFY(frettedKind("", "Mandola") == Fretted::NONE);
+      QVERIFY(frettedKind("pluck.banjo", "Banjo") == Fretted::BANJO5);
+      QVERIFY(frettedKind("pluck.banjo.tenor", "Banjo") == Fretted::TENOR_BANJO);       // exact ids: not the 5-string
+      QVERIFY(frettedKind("", QString::fromUtf8("Banjo ténor")) == Fretted::TENOR_BANJO);
+      QVERIFY(frettedKind("", "Banjolele") == Fretted::NONE);
+      QVERIFY(frettedKind("", "Plectrum Banjo") == Fretted::NONE);
+      QVERIFY(frettedKind("", "Uke") == Fretted::UKULELE);
+      QVERIFY(frettedKind("", "Baritone Ukulele") == Fretted::BARITONE_UKE);
+      QVERIFY(frettedKind("pluck.ukulele", "8-string Ukulele") == Fretted::NONE);
+      QVERIFY(frettedKind("", "Lute") == Fretted::NONE);
+      QVERIFY(frettedKind("pluck.guitar", "Mandolin") == Fretted::NONE);               // another id wins over the name
+      QVERIFY(!isGuitar("", "Ukulele"));
+      // P4 tops (sounding): A6, G4 + 14 = A5 (string V counts), B5, F#5, A5, A#5
+      QCOMPARE(frettedTop(Fretted::MANDOLIN, { 55, 62, 69, 76 }), 93);
+      QCOMPARE(frettedTop(Fretted::BANJO5, { 67, 50, 55, 59, 62 }), 81);
+      QCOMPARE(frettedTop(Fretted::TENOR_BANJO, { 48, 55, 62, 69 }), 83);
+      QCOMPARE(frettedTop(Fretted::TENOR_BANJO, { 43, 50, 57, 64 }), 78);
+      QCOMPARE(frettedTop(Fretted::UKULELE, { 67, 60, 64, 69 }), 81);
+      QCOMPARE(frettedTop(Fretted::BARITONE_UKE, { 50, 55, 59, 64 }), 82);
+      // the bands (mscolour)
+      QCOMPARE(pluckedRangeBand(Fretted::MANDOLIN, { 55, 62, 69, 76 }, true).lo, 55);
+      QCOMPARE(pluckedRangeBand(Fretted::MANDOLIN, { 55, 62, 69, 76 }, true).hi, 93);
+      QCOMPARE(pluckedRangeBand(Fretted::MANDOLIN, { 55, 62, 69, 76 }, false).hi, -1);
+      QCOMPARE(pluckedRangeBand(Fretted::UKULELE, { 67, 60, 64, 69 }, true).hi, frettedTopShipped(Fretted::UKULELE) ? 81 : -1);
+      QVERIFY(!pluckedRangeBand(Fretted::UKULELE, { 67, 60, 64, 69 }, true).written);
+      // P5 (rev-organ/p5n.py's verdicts): neighbouring courses only
+      StringInstrument mand;
+      mand.strings = { 76, 69, 62, 55 };
+      mand.fretted = true;
+      QVERIFY(!mandolinReach(mand, { 57, 78 }).over);                 // A3 + F#5
+      QVERIFY(!mandolinReach(mand, { 57, 85 }).over);                 // A3 + C#6
+      QVERIFY(!mandolinReach(mand, { 59, 74 }).over);                 // B3 + D5
+      QVERIFY(!mandolinReach(mand, { 62, 67, 71, 79 }).over);         // D4 G4 B4 G5, the chop chord
+      QVERIFY(mandolinReach(mand, { 56, 63, 70, 84 }).over);          // G#3 D#4 A#4 C6: frets 1-1-1-8
+      QVERIFY(mandolinReach(mand, { 56, 70, 71 }).over);              // G#3 A#4 B4
+      QCOMPARE(pickText("plectrum"), 1);
+      QCOMPARE(pickText("with a pick"), 1);
+      QCOMPARE(pickText("pick-up"), 0);
+      QCOMPARE(pickText("finger picking"), -1);
+      QVERIFY(isPluckedSection("Mandolins") && isPluckedSection("Ukuleles") && !isPluckedSection("Mandolin"));
+      QVERIFY(numberedMandolinName("Mandolin I") && numberedMandolinName("1st Mandolin") && numberedMandolinName("Mandolino 2"));
+      QVERIFY(!numberedMandolinName("Mandolin"));
+      std::vector<std::pair<int, int>> t;
+      QVERIFY(guitarStringText("Tuning: G C E A", &t, 4));
+      QVERIFY((t == std::vector<std::pair<int, int>>{ { 4, 7 }, { 3, 0 }, { 2, 4 }, { 1, 9 } }));
+      QVERIFY(!guitarStringText("Tuning: G C E A", &t));              // six names for the guitar
+      QVERIFY(!guitarStringText("Drop D", &t, 4));
+      QVERIFY(guitarStringText("6=D", &t) && !guitarStringText("6=D", &t, 4));
+
+      QStringList kinds;
+      for (const char* k : PLUCKED_KINDS)
+            kinds << k;
+      for (const char* k : GUITAR_KINDS)
+            kinds << k;
+      const bool top = frettedTopShipped(Fretted::BANJO5);
+      QCOMPARE(top, frettedTopShipped(Fretted::UKULELE));
+      const bool reach = mandolinReachShipped();
+      const QString five = "G3 + D4 + A4 + E5 + B5";
+      const QString openG = "D3 + G3 + B3 + D4 + G4";
+      MasterScore* score = readScore(DIR + "plucked-tests.mscx");
+      QVERIFY(score);
+      PlayabilityResult r = Playability::analyse(score);
+      QStringList want = {
+            "2 | Mandolin | pluckedNotes | impossible | " + five,
+            "3 | Mandolin | pluckedStrings | impossible | G3 + A3",
+            "5 | Mandolin | pluckedLow | risky | F#3",
+            "7 | Mandolin | pluckedHigh | risky | B6",
+            "9 | Mandolin | pluckedHigh | risky | C7",
+            "20 | Mandolin | pluckedNotes | risky | " + five,
+            "1 | Mandolins | pluckedNotes | risky | " + five,
+            "1 | Mandolin I | pluckedNotes | risky | " + five,
+            "1 | Mandolin S | pluckedLow | impossible | E3",
+            "2 | Mandolin S | pluckedStrings | impossible | F#3 + G3",
+            "2 | Mandolin 8 | pluckedNotes | risky | " + five,
+            "2 | 5-string Banjo | pluckedNotes | impossible | " + openG + " + A4",
+            "3 | 5-string Banjo | pluckedStrings | risky | D3 + D#3",
+            "4 | 5-string Banjo | pluckedLow | risky | C3",
+            "8 | 5-string Banjo | banjoPick | risky | " + openG,
+            "1 | Banjo | pluckedNotes | risky | " + openG + " + A4",
+            "1 | Banjo S | pluckedStrings | impossible | C3 + C#3",
+            "2 | Banjo T | pluckedLow | impossible | C3",
+            "1 | Tenor Banjo | pluckedNotes | impossible | C3 + G3 + D4 + A4 + E5",
+            "1 | Tenor Banjo 2 | pluckedStrings | risky | G2 + G#2",
+            "2 | Ukulele | pluckedStrings | risky | C4 + D4",
+            "3 | Ukulele | pluckedNotes | impossible | C4 + E4 + G4 + A4 + C5",
+            "4 | Ukulele | pluckedLow | risky | B3",
+            "2 | Ukulele Low | pluckedLow | risky | F#3",
+            "1 | Ukulele X | pluckedLow | impossible | F#3",
+            "3 | Guitar | guitarNotes | impossible | E2 + A2 + D3 + G3 + B3 + E4 + G4" };
+      if (top)
+            want << "6 | 5-string Banjo | pluckedHigh | risky | A#5" << "7 | 5-string Banjo | pluckedHigh | risky | B5"
+                 << "4 | Tenor Banjo | pluckedHigh | risky | C6" << "3 | Tenor Banjo 2 | pluckedHigh | risky | G5"
+                 << "6 | Ukulele | pluckedHigh | risky | A#5" << "2 | Baritone Ukulele | pluckedHigh | risky | B5";
+      if (reach)
+            want << "15 | Mandolin | mandolinStretch | risky | G#3 + D#4 + A#4 + C6"
+                 << "16 | Mandolin | mandolinStretch | risky | G#3 + A#4 + B4";
+      want.sort();
+      compare(kindRows(r, kinds), want);
+      // no bowed-string check reads a plucked part: only the plucked rows and generic notation rows
+      const QStringList generic = { "ledger", "clef" };
+      for (const PlayabilityRow& row : r.rows)
+            QVERIFY2(kinds.contains(row.kind) || generic.contains(row.kind),
+                     qPrintable(QString("%1 | %2 | %3 | %4").arg(row.bar).arg(row.staff, row.kind, row.reason)));
+      for (const PlayabilityRow& row : r.rows) {
+            if (row.kind == "pluckedHigh" && row.bar == 7 && row.staff == "Mandolin")
+                  QVERIFY2(row.reason.startsWith("above A6, the mandolin's top"), qPrintable(row.reason));
+            if (row.kind == "pluckedStrings" && row.staff == "5-string Banjo")
+                  QVERIFY2(row.reason.contains("the score states no tuning"), qPrintable(row.reason));
+            }
+      delete score;
+
+      // a numbered mandolin part without a mandolin orchestra is one player
+      score = readScore(DIR + "plucked-single.mscx");
+      QVERIFY(score);
+      r = Playability::analyse(score);
+      compare(kindRows(r, kinds), { "1 | Mandolin I | pluckedNotes | impossible | " + five });
+      delete score;
+
+      // MusicXML with octave-change -1: the window puts the String Data back
+      score = readScore(DIR + "plucked-import.musicxml");
+      QVERIFY(score);
+      r = Playability::analyse(score);
+      compare(kindRows(r, kinds), { "2 | Banjo | pluckedLow | risky | C3", "2 | Mandolin | pluckedLow | risky | F#3" });
       delete score;
       }
 
