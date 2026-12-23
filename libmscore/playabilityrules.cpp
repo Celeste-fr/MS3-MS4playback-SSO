@@ -2325,7 +2325,7 @@ bool organPedalName(const QString& names)
 
 int organFeetText(const QString& text)
       {
-      static const QRegularExpression PED(QString::fromUtf8("^(ped\\.?|pedal|pedale|p[ée]d\\.?|p[ée]dale)$"), CI_U);
+      static const QRegularExpression PED(QString::fromUtf8("^(ped\\.?|pedal|pedale|pedaliter|p[ée]d\\.?|p[ée]dale)$"), CI_U);
       static const QRegularExpression MAN("^(man\\.?|manual|manuale)$", CI_U);
       static const QRegularExpression MANUALITER("^manualiter$", CI_U);
       const QString t = text.simplified();
@@ -2451,7 +2451,7 @@ int frettedTop(Fretted k, const std::vector<int>& strings)
       }
 
 // The plan's gates (plan-organ-plucked-v2.md, P4 / P5 "after the sweep, if clean"); the sweep's result:
-// research/false-alarm-sweep-plucked.md
+// ~/MuseScore/orchestration-checker/research/false-alarm-sweep-organ-plucked.md
 static constexpr bool BANJO_UKULELE_TOP_SHIPPED = false;    // sweep 2026-12-23: not clean
 static constexpr bool MANDOLIN_REACH_SHIPPED = true;        // sweep 2026-12-23: clean
 

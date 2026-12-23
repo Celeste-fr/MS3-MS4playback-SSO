@@ -617,8 +617,9 @@ bool notKeyboardOrganName(const QString& names);
 bool pipeOrganName(const QString& names);
 // a one-staff pedal part's name: Pedal, Ped., Pedale, Pédale, Pédalier, "Organ Pedal", "Orgel Pedal"
 bool organPedalName(const QString& names);
-// an organist's text, matched whole (after plainText and trim, case-insensitive): 1 "Ped." / pedal / pedale / péd. /
-// pédale (feet from here), -1 "man." / manual / manuale (hands again), -2 "manualiter" (hands only), 0 anything else
+// an organist's text, matched whole (after plainText and trim, case-insensitive): 1 "Ped." / pedal / pedale /
+// pedaliter / péd. / pédale (feet from here), -1 "man." / manual / manuale (hands again), -2 "manualiter" (hands
+// only), 0 anything else
 // ("Ped.: Subbass 16'" is 0: a registration, not the feet's entry)
 int organFeetText(const QString& text);
 // O5's cluster (as the accordion's A2 / A7): 3 or more notes, every neighbouring gap at most 2 semitones (pitches
@@ -708,10 +709,11 @@ MandolinReach mandolinReach(const StringInstrument& in, const std::vector<int>& 
 
 //---------------------------------------------------------
 //   Range bands for MuseScore's range colours (the owner, 2026-12-22: "just remove MS's own range colors where it
-//   conflicts with ours"; branch mscolour hooks these into its coverage list). One place for every band the organ
-//   and plucked checks use. lo / hi: the first and last pitch inside, inclusive; -1 = no limit of ours on that side
-//   (MuseScore's colour stays). written: the band is on the key (pitch() less the octave clef's sign, ottava left
-//   out), else on the sound (ppitch()). checkOrgan / checkPlucked use exactly these limits (O1, O2, O4, P3, P4).
+//   conflicts with ours"). One place for every band the organ and plucked checks use; checkOrgan / checkPlucked set
+//   PlayabilityResult::rangeInside from these, only while the part's first instrument is in force. lo / hi: the first
+//   and last pitch inside, inclusive; -1 = no limit of ours on that side (MuseScore's colour stays). written: the band
+//   is on the key (pitch() less the octave clef's sign, ottava left out), else on the sound (ppitch()). checkOrgan /
+//   checkPlucked use exactly these limits (O1, O2, O4, P3, P4).
 //---------------------------------------------------------
 
 struct RangeBand {

@@ -267,10 +267,9 @@ class Pass {
       struct OrganPart {
             bool pipe { false };          // pipe-organ evidence: O1-O6 apply
             bool pedalPart { false };     // a one-staff pedal part
-            bool twoStaff { false };      // two staves: K1's feet candidates
+            int lowestManual { -1 };      // the lowest staff that is not the pedal's: K1's feet candidates
             std::vector<bool> pedalStaff; // per staff of the part: the pedal's
-            bool manualiter { false };    // "manualiter" before the first note: no feet anywhere
-            StateList manualiterAt;       // "manualiter" in force (1) from a tick until a "Ped." text (0)
+            StateList manualiterAt;       // "manualiter" in force (1) from a tick until a "Ped." / "pedaliter" text (0)
             std::set<const Chord*> feet;  // chords on feet duty (a "Ped." text or a text-only Pedal start in their voice)
             std::vector<Spanner*> sustainPedals;    // Pedal spanners with a line, a hook or an end text (O6)
             };
@@ -288,7 +287,13 @@ class Pass {
             bool settled { false };       // !noRed
             bool pairsApart { false };    // a mandolin scordatura naming eight strings
             };
-      std::map<Part*, std::vector<std::pair<int, QString>>> _pluckedTexts;
+      struct PluckedText {
+            int tick;                     // -1: one of the part's names
+            QString text;
+            bool shared;                  // a system text or a frame's: not only this part's
+            };
+      std::map<Part*, std::vector<PluckedText>> _pluckedTexts;
+      bool sharedTuningText(Fretted kind, int strings, const QString& text);
       int _mandolinOrchestra { -1 };
       bool mandolinOrchestra();
       PluckedTuning pluckedTuning(Part* part, int tick);
@@ -2804,7 +2809,9 @@ void Pass::rangeBands(Part* part)
                   timpHi = std::max(timpHi, d.hi);
                   }
       std::map<const Instrument*, const WindData*> winds;      // the T1 range of the instrument in force, or none
-      auto windOf = [&](int tick) {
+      auto windOf = [&](int tick) -> const WindData* {
+            if (f == Family::ORGAN)
+                  return nullptr;           // a split organ "Pedal" part with a wind id: the organ's bands (checkOrgan)
             const Instrument* in = part->instrument(Fraction::fromTicks(tick));
             auto i = winds.find(in);
             if (i != winds.end())
@@ -5417,11 +5424,13 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
 //    4 or more, the lowest staff whose first clef is a bass clef, else the last; a one-staff part named for the pedal
 //    (organPedalName). No pedal staff (1-2 staves): a "Ped." text, or a Pedal spanner that is only its begin text (no
 //    line, no hook, no end text: what MusicXML's <pedal type="start"> with no stop imports as), puts the voice it is
-//    attached to on FEET DUTY from its tick until "man." / "manualiter" / a hand text in that voice or a rest longer
-//    than a measure: the lowest struck note of each of its chords is the feet's. On a 2-staff organ part the lowest
-//    one or two notes of the lower staff whose key is <= G4 may go to the feet in K1 (the best division wins), unless
-//    "manualiter" is in force. O1-O6 need pipe-organ evidence (organPart). Notes are read on the KEY (written: pitch()
-//    less the octave clef's sign; ottava lines left out, O3 is theirs).
+//    attached to on FEET DUTY (moved to the lowest staff of the part when attached higher) from its tick until "man." /
+//    "manualiter" / a hand text in that voice or a rest longer than a measure: the lowest struck note of each of its
+//    chords is the feet's. On every organ part the lowest one or two notes of the lowest manual staff whose key is
+//    <= G4 may go to the feet in K1 (the best division wins, two feet in all), unless "manualiter" is in force (until
+//    the next "Ped." / "pedaliter"). O1-O6 need pipe-organ evidence (organPart) and the part's organ in force (an
+//    instrument change to a piano ends them). Notes are read on the KEY (written: pitch() less the octave clef's sign;
+//    ottava lines left out, O3 is theirs).
 //---------------------------------------------------------
 
 static QString partNames(Part* part)
@@ -5472,7 +5481,9 @@ Pass::OrganPart Pass::organPart(Part* part)
                   }
             op.pedalStaff[ped] = true;
             }
-      op.twoStaff = nst == 2;
+      for (int si = nst - 1; si >= 0 && op.lowestManual < 0; --si)
+            if (!op.pedalStaff[si])
+                  op.lowestManual = si;
       const bool hasPedalStaff = op.pedalPart || nst >= 3;
       // a split pedal part right after this one
       const QList<Part*>& parts = _score->parts();
@@ -5483,16 +5494,14 @@ Pass::OrganPart Pass::organPart(Part* part)
             pedalAfter = next->nstaves() == 1 && organPedalName(partNames(next)) && familyOf(next) == Family::ORGAN;
             }
       // texts: "Ped." starts feet duty in its voice, "man." / "manualiter" / a hand text ends it; "manualiter" is in
-      // force until the next "Ped."
+      // force until the next "Ped.". An organist's text (and a text-only Pedal start) belongs to the lowest staff of
+      // the part, whichever staff it is attached to: on an upper staff it would put the soprano on the feet
+      const int lowestTrack0 = part->staff(nst - 1)->idx() * VOICES;
+      auto lowestTrack = [&](int track) { return lowestTrack0 + track % VOICES; };
       static const QRegularExpression HAND_TEXT("^(?:[rl]\\.?\\s?h\\.?|m\\.?\\s?[ds]\\.?)$", QRegularExpression::CaseInsensitiveOption);
       std::map<int, std::vector<std::pair<int, int>>> events;     // track -> [tick, 1 feet / 0 hands]
       bool feetText = false;
-      int firstManualiter = -1;
-      int firstNote = -1;
       for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest)) {
-            for (int t = part->startTrack(); t < part->endTrack() && firstNote < 0; ++t)
-                  if (s->element(t) && s->element(t)->isChord())
-                        firstNote = s->tick().ticks();
             for (Element* e : s->annotations()) {
                   if (!e->isStaffText() || e->track() < part->startTrack() || e->track() >= part->endTrack())
                         continue;
@@ -5500,17 +5509,14 @@ Pass::OrganPart Pass::organPart(Part* part)
                   const int k = organFeetText(t);
                   const int tick = s->tick().ticks();
                   if (k == 1) {
-                        events[e->track()].push_back({ tick, 1 });
+                        events[lowestTrack(e->track())].push_back({ tick, 1 });
                         op.manualiterAt.changes.push_back({ tick, 0 });
                         feetText = true;
                         }
                   else if (k < 0 || HAND_TEXT.match(t).hasMatch()) {
-                        events[e->track()].push_back({ tick, 0 });
-                        if (k == -2) {
+                        events[k < 0 ? lowestTrack(e->track()) : e->track()].push_back({ tick, 0 });
+                        if (k == -2)
                               op.manualiterAt.changes.push_back({ tick, 1 });
-                              if (firstManualiter < 0)
-                                    firstManualiter = tick;
-                              }
                         }
                   }
             }
@@ -5519,7 +5525,7 @@ Pass::OrganPart Pass::organPart(Part* part)
             if (!s->isPedal() || s->track() < part->startTrack() || s->track() >= part->endTrack())
                   continue;
             if (textOnlyPedal(toPedal(s))) {
-                  events[s->track()].push_back({ s->tick().ticks(), 1 });
+                  events[lowestTrack(s->track())].push_back({ s->tick().ticks(), 1 });
                   feetText = true;
                   }
             else
@@ -5527,8 +5533,9 @@ Pass::OrganPart Pass::organPart(Part* part)
             }
       std::stable_sort(op.manualiterAt.changes.begin(), op.manualiterAt.changes.end(),
                        [](const std::pair<int, int>& a, const std::pair<int, int>& b) { return a.first < b.first; });
-      op.manualiter = firstManualiter >= 0 && (firstNote < 0 || firstManualiter <= firstNote);
-      if (!hasPedalStaff && !op.manualiter) {
+      // "manualiter" ends at the next "Ped." / "pedaliter" (the critic, 2026-12-23: one at the start used to rule out
+      // every later "Ped.")
+      if (!hasPedalStaff) {
             for (auto& ev : events) {
                   std::stable_sort(ev.second.begin(), ev.second.end(),
                                    [](const std::pair<int, int>& a, const std::pair<int, int>& b) { return a.first < b.first; });
@@ -5575,7 +5582,7 @@ void Pass::organFeet(Part* part, const OrganPart& op, const PartMoment& m, std::
             else if (op.feet.count(pn.chord))
                   duty[pn.chord].push_back(&pn);
             }
-      const bool manualiter = op.manualiter || op.manualiterAt.on(m.tick);
+      const bool manualiter = op.manualiterAt.on(m.tick);
       auto addCandidate = [&](const PartNote* pn) {
             if (!feet->count(pn) && std::find(candidates->begin(), candidates->end(), pn) == candidates->end())
                   candidates->push_back(pn);
@@ -5598,10 +5605,12 @@ void Pass::organFeet(Part* part, const OrganPart& op, const PartMoment& m, std::
             if (d.second.size() >= 2 && key(d.second[1]) <= ORGAN_PEDAL_HI && !manualiter)
                   addCandidate(d.second[1]);
             }
-      if (op.twoStaff && !manualiter) {
+      // every organ part (the critic, 2026-12-23: a 3-staff part with the pedal staff resting and the bass in the left
+      // hand): the lowest one or two notes of the lowest manual staff; K1's room (two feet less the feet's notes) limits
+      if (op.lowestManual >= 0 && !manualiter) {
             std::vector<const PartNote*> lower;
             for (const PartNote& pn : m.notes)
-                  if (pn.attack && pn.own == 1 && !feet->count(&pn))
+                  if (pn.attack && pn.own == op.lowestManual && !feet->count(&pn))
                         lower.push_back(&pn);
             std::stable_sort(lower.begin(), lower.end(), byKey);
             for (size_t i = 0; i < lower.size() && i < size_t(ORGAN_FEET); ++i) {
@@ -5619,6 +5628,16 @@ void Pass::checkOrgan(Part* part, const QString& staffName)
       const std::vector<PartMoment> moments = partMoments(part);
       const int nst = part->nstaves();
       auto key = [&](const PartNote& pn) { return pn.note->pitch() - clefOctaveShift(part, pn); };
+      // the organ in force: the part's first instrument, or a change to another organ (S5: an organ part changed to a
+      // piano has no O checks and no feet after the change); MuseScore's range colours only under the first instrument
+      const Instrument* first = part->instrument();
+      auto organAt = [&](int tick) {
+            const Instrument* in = part->instrument(Fraction::fromTicks(tick));
+            if (in == first)
+                  return true;
+            const QString nm = in->longNames().isEmpty() ? QString() : plainText(in->longNames().front().name());
+            return organKind(in->instrumentId(), nm) == OrganKind::ORGAN;
+            };
       auto keyName = [&](const PartNote* pn) { return tpcName(pn->note->tpc1(), key(*pn)); };
 
       // O1, O2, O4: one row per run of such notes in a staff (a moment of that staff with struck notes and none of the
@@ -5634,7 +5653,10 @@ void Pass::checkOrgan(Part* part, const QString& staffName)
             { "organHigh", "above C7, the top of a manual's 61 keys (Blatter p. 264: ranks of sixty-one pipes, from C2; "
                            "derived): if this is the sound, write it an octave down with +4' (two octaves: +2') (Adler p. 480)" },
             { "organPedalHigh", "above G4, the top of the standard 32-note pedal clavier (Blatter p. 265 fn, from C2; "
-                                "derived; the pedal \"usually\" C2-G4, Blatter p. 264); some boards have only 25 notes" } };
+                                "derived; the pedal \"usually\" C2-G4, Blatter p. 264); some boards have only 25 notes" },
+            { "organPedalNotes", "more than two keys at once on the pedals: more than two feet (derived); a cluster (3+ "
+                                 "keys, gaps of 2 semitones or less) is left out: Sevsay pp. 250-251 shows clusters on the "
+                                 "manuals, the pedal's is an extension (derived)" } };
       auto flush = [&](const std::pair<int, QString>& k) {
             Run& run = runs[k];
             if (!run.count)
@@ -5686,8 +5708,10 @@ void Pass::checkOrgan(Part* part, const QString& staffName)
       for (const PartMoment& m : moments) {
             std::set<const PartNote*> feet;
             std::vector<const PartNote*> candidates;
-            organFeet(part, op, m, &feet, &candidates);
-            if (op.pipe) {
+            const bool organ = organAt(m.tick);
+            if (organ)
+                  organFeet(part, op, m, &feet, &candidates);
+            if (op.pipe && organ) {
                   std::map<int, std::map<QString, std::vector<const PartNote*>>> byStaff;      // staff -> kind -> notes
                   std::map<int, std::vector<const PartNote*>> pedalNotes;
                   for (const PartNote& pn : m.notes) {
@@ -5697,6 +5721,13 @@ void Pass::checkOrgan(Part* part, const QString& staffName)
                         auto& kinds = byStaff[staff];
                         const bool isFeet = feet.count(&pn) > 0;
                         const int k = key(pn);
+                        // MuseScore's range colours: the band of the keyboard the note is played on, the ottava's
+                        // octave counted (O3); only under the part's first instrument
+                        if (part->instrument(Fraction::fromTicks(m.tick)) == first) {
+                              const RangeBand band = organRangeBand(isFeet || op.pedalStaff[staff]);
+                              const int ko = pn.note->ppitch() - clefOctaveShift(part, pn);
+                              inRange(pn.note, std::min(k, ko) >= band.lo, std::max(k, ko) <= band.hi);
+                              }
                         if (k < ORGAN_KEY_LO)
                               kinds["organLow"].push_back(&pn);
                         else if (!isFeet && k > ORGAN_MANUAL_HI)
@@ -5729,8 +5760,17 @@ void Pass::checkOrgan(Part* part, const QString& staffName)
                         if (op.pedalStaff[staff])
                               pedalNotes[staff].push_back(&pn);
                         }
+                  // O5: more than two keys at once on a pedal staff, unless a cluster; one row per run (the critic's
+                  // review, 2026-12-23), as O1, O2, O4
+                  for (auto& pd : pedalNotes) {
+                        std::set<int> keys;
+                        for (const PartNote* pn : pd.second)
+                              keys.insert(key(*pn));
+                        if (int(keys.size()) > ORGAN_FEET && !keyCluster(std::vector<int>(keys.begin(), keys.end())))
+                              byStaff[pd.first]["organPedalNotes"] = pd.second;
+                        }
                   for (auto& st : byStaff)
-                        for (const char* kind : { "organLow", "organHigh", "organPedalHigh" }) {
+                        for (const char* kind : { "organLow", "organHigh", "organPedalHigh", "organPedalNotes" }) {
                               const std::pair<int, QString> rk { st.first, QString(kind) };
                               auto f = st.second.find(kind);
                               if (f == st.second.end() || f->second.empty())
@@ -5738,18 +5778,14 @@ void Pass::checkOrgan(Part* part, const QString& staffName)
                               else
                                     add(rk, m, f->second);
                               }
-                  // O5: more than two keys at once on a pedal staff, unless a cluster
-                  for (auto& pd : pedalNotes) {
-                        std::set<int> keys;
-                        for (const PartNote* pn : pd.second)
-                              keys.insert(key(*pn));
-                        if (int(keys.size()) > ORGAN_FEET && !keyCluster(std::vector<int>(keys.begin(), keys.end())))
-                              momentRow(m, pd.second, staffName, "organPedalNotes", false,
-                                        QString("%1 keys at once on the pedals: more than two feet (derived); a cluster "
-                                                "(3+ keys, gaps of 2 semitones or less) is clean (Sevsay pp. 250-251)")
-                                        .arg(keys.size()));
-                        }
                   }
+            // a tied continuation keeps its first note's range flags
+            for (const PartNote& pn : m.notes)
+                  if (!pn.attack && pn.note->tieBack()) {
+                        const unsigned char b = _res.rangeInside.value(pn.note->firstTiedNote(), 0);
+                        if (b)
+                              _res.rangeInside[pn.note] |= b;
+                        }
 
             // K1 on the hands: every staff but the pedal's; the feet candidates may leave the hands (best division wins)
             if (nst < 2 || op.pedalPart || m.sub != 0 || !m.attack())
@@ -5778,8 +5814,35 @@ void Pass::checkOrgan(Part* part, const QString& staffName)
                         any = true;
                         }
                   }
-            if (!fits && any)
-                  keyboardRows(m, best.over, staffName);
+            if (!fits && any) {
+                  // a manual note the pedal doubles at the same pitch at this moment (the coordinator's decision,
+                  // 2026-12-23): left out, does the span fit? Then dark yellow with that remedy, not red
+                  std::set<int> pedalPitches;
+                  for (const PartNote& pn : m.notes)
+                        if (feet.count(&pn) || op.pedalStaff[std::min(std::max(pn.own, 0), nst - 1)])
+                              pedalPitches.insert(pn.note->ppitch());
+                  std::vector<const PartNote*> doubled, rest;
+                  for (const PartNote* pn : hands)
+                        (pedalPitches.count(pn->note->ppitch()) ? doubled : rest).push_back(pn);
+                  bool fitsWithout = false;
+                  if (!doubled.empty() && !rest.empty()) {
+                        std::stable_sort(rest.begin(), rest.end(), [](const PartNote* a, const PartNote* b) {
+                              return a->note->ppitch() < b->note->ppitch(); });
+                        HandSplit sp;
+                        fitsWithout = bestHands(m, rest, &sp) && sp.over.empty();
+                        }
+                  if (fitsWithout) {
+                        QStringList dn;
+                        for (const PartNote* pn : doubled)
+                              if (!dn.contains(tpcName(pn->note->tpc1(), pn->note->ppitch())))
+                                    dn << tpcName(pn->note->tpc1(), pn->note->ppitch());
+                        momentRow(m, doubled, staffName, "span", false,
+                                  QString("the hands reach this only without %1, which the pedal doubles at the same pitch: "
+                                          "leave out the %1 the pedal doubles").arg(dn.join(" + ")));
+                        }
+                  else
+                        keyboardRows(m, best.over, staffName);
+                  }
             }
       for (auto& r : runs)
             flush(r.first);
@@ -5787,6 +5850,8 @@ void Pass::checkOrgan(Part* part, const QString& staffName)
       // O6: a sustain-pedal line (a visible line, a hook or an end text): the organ has none (Sevsay p. 247)
       if (op.pipe)
             for (Spanner* s : op.sustainPedals) {
+                  if (!organAt(s->tick().ticks()))
+                        continue;
                   Segment* seg = _score->tick2segment(s->tick(), true, SegmentType::ChordRest);
                   Chord* c = seg ? firstChordFrom(seg, s->staffIdx()) : nullptr;
                   QStringList names;
@@ -5827,12 +5892,46 @@ int Pass::expectedStrings(Part* part)
       return ts.empty() ? GUITAR_STRINGS : int(ts.front().strings.size());
       }
 
+// a system or frame tuning text applies to a fretted part when it names the part's instrument, or when the score has
+// no other fretted instrument (guitars included) with that many strings
+bool Pass::sharedTuningText(Fretted kind, int strings, const QString& text)
+      {
+      static const QRegularExpression MANDOLIN("mandolin", QRegularExpression::CaseInsensitiveOption);
+      static const QRegularExpression BANJO("banjo", QRegularExpression::CaseInsensitiveOption);
+      static const QRegularExpression UKE("ukulele|\\buke\\b", QRegularExpression::CaseInsensitiveOption);
+      // the word's instrument: mandolin, banjo (5-string and tenor), ukulele (and baritone)
+      auto group = [](Fretted k) {
+            return k == Fretted::MANDOLIN ? 0 : (k == Fretted::BANJO5 || k == Fretted::TENOR_BANJO) ? 1 : 2; };
+      const QRegularExpression& own = group(kind) == 0 ? MANDOLIN : group(kind) == 1 ? BANJO : UKE;
+      if (own.match(text).hasMatch())
+            return true;
+      for (Part* p : _score->parts()) {
+            if (pairedTab(p))
+                  continue;
+            const Family f = familyOf(p);
+            int other = -1;                     // another kind's string count, -1 none
+            if (f == Family::GUITAR)
+                  other = GUITAR_STRINGS;
+            else if (f == Family::FRETTED) {
+                  QString id, name;
+                  partIdName(p, &id, &name);
+                  if (group(frettedKind(id, partNames(p))) != group(kind))
+                        other = expectedStrings(p);
+                  }
+            if (other == strings)
+                  return false;
+            }
+      return true;
+      }
+
 bool Pass::mandolinOrchestra()
       {
       if (_mandolinOrchestra < 0) {
             int mandolins = 0;
             bool family = false;
             for (Part* p : _score->parts()) {
+                  if (pairedTab(p))
+                        continue;           // a TAB partner staff is the same player
                   QString id, name;
                   partIdName(p, &id, &name);
                   const QString names = partNames(p);
@@ -5852,16 +5951,23 @@ Pass::PluckedTuning Pass::pluckedTuning(Part* part, int tick)
       PluckedTuning g;
       QString id, name;
       partIdName(part, &id, &name);
-      const QString names = partNames(part);
+      QString names = partNames(part);
       Fretted kind = frettedKind(id, names);
       if (kind == Fretted::NONE)
             return g;
       const Instrument* ins = part->instrument(Fraction::fromTicks(tick));
-      if (ins != part->instrument()) {          // an instrument change: still the same kind?
+      if (ins != part->instrument()) {
+            // an instrument change (S5, the critic's review 2026-12-23): the kind and template are the instrument's at
+            // the tick (a mandolin changed to a ukulele is a ukulele); not a fretted kind: not checked here
             const QString iid = ins->instrumentId();
             const QString nm = ins->longNames().isEmpty() ? QString() : plainText(ins->longNames().front().name());
-            if ((!iid.isEmpty() || !nm.isEmpty()) && frettedKind(iid, nm) == Fretted::NONE)
-                  return g;
+            if (!iid.isEmpty() || !nm.isEmpty()) {
+                  kind = frettedKind(iid, nm);
+                  if (kind == Fretted::NONE)
+                        return g;
+                  id = iid;
+                  names = nm;
+                  }
             }
       const QString tid = kind == Fretted::BARITONE_UKE ? QString("pluck.ukulele.tenor")
                           : frettedTemplates(id).empty() ? frettedDefaultId(kind) : id;
@@ -5955,35 +6061,38 @@ Pass::PluckedTuning Pass::pluckedTuning(Part* part, int tick)
       // the tuning texts (staff texts of the part, system texts, frames, the part's names), in order
       auto found = _pluckedTexts.find(part);
       if (found == _pluckedTexts.end()) {
-            std::vector<std::pair<int, QString>>& list = _pluckedTexts[part];
+            std::vector<PluckedText>& list = _pluckedTexts[part];
             for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
                   for (Element* e : s->annotations()) {
                         if (!e->isTextBase())
                               continue;
                         if (!e->isSystemText() && (e->track() < part->startTrack() || e->track() >= part->endTrack()))
                               continue;
-                        list.push_back({ s->tick().ticks(), plainText(toTextBase(e)->xmlText()) });
+                        list.push_back({ s->tick().ticks(), plainText(toTextBase(e)->xmlText()), e->isSystemText() });
                         }
             for (MeasureBase* mb = _score->first(); mb; mb = mb->next())
                   if (mb->isBox())
                         for (Element* e : mb->el())
                               if (e->isTextBase())
-                                    list.push_back({ mb->tick().ticks(), plainText(toTextBase(e)->xmlText()) });
+                                    list.push_back({ mb->tick().ticks(), plainText(toTextBase(e)->xmlText()), true });
             for (const QString& n : { name, plainText(part->longName()), plainText(part->partName()) })
-                  list.push_back({ -1, n });            // names: tuning strings only, no scordatura
-            std::stable_sort(list.begin(), list.end(), [](const std::pair<int, QString>& a, const std::pair<int, QString>& b) {
-                  return a.first < b.first; });
+                  list.push_back({ -1, n, false });     // names: tuning strings only, no scordatura
+            std::stable_sort(list.begin(), list.end(), [](const PluckedText& a, const PluckedText& b) { return a.tick < b.tick; });
             found = _pluckedTexts.find(part);
             }
       const int n = int(base.strings.size());
-      for (const auto& tx : found->second) {
-            if (tx.first > tick)
+      for (const PluckedText& tx : found->second) {
+            if (tx.tick > tick)
                   break;
+            // a system text or a frame's (S4, the critic's review 2026-12-23: a ukulele's "Tuning: G C E A" subtitle
+            // retuned a mandolin): only when it names this instrument or no other fretted kind has this string count
+            if (tx.shared && !sharedTuningText(kind, n, tx.text))
+                  continue;
             std::vector<std::pair<int, int>> changes;
             ScordaturaText scord;
-            if (guitarStringText(tx.second, &changes, n))
+            if (guitarStringText(tx.text, &changes, n))
                   g.in = retuneGuitarStrings(g.in, changes, &base);
-            else if (tx.first >= 0 && scordaturaText(tx.second, &scord)) {
+            else if (tx.tick >= 0 && scordaturaText(tx.text, &scord)) {
                   if (scord.reset) {
                         g.in = base;
                         g.pairsApart = false;
@@ -6021,6 +6130,75 @@ void Pass::checkPlucked(Part* part, const QString& staffName)
       std::vector<Held> held;
       std::set<const Note*> heldReported;
       std::map<int, int> highRun;               // P4: per track, the high note of the run in progress
+      std::map<int, int> trackEnd;              // per track, the tick its last struck note ended
+      // P2 / P3: one row per run of moments with the same pitches, the same verdict and reason (the critic's review,
+      // 2026-12-23: banjo strumming gave a row per chord); a moment without the row, or a silence of a measure or
+      // longer, ends it. Every note keeps its mark
+      struct Run {
+            int count { 0 }, first { 0 }, last { 0 }, lastEnd { 0 }, track { 0 }, grace { -1 };
+            bool red { false };
+            QString reason, names;
+            std::set<int> pitches;
+            };
+      std::map<QString, Run> runs;
+      auto flush = [&](const QString& kind) {
+            Run& run = runs[kind];
+            if (!run.count)
+                  return;
+            const int bars = barOf(run.last) - barOf(run.first) + 1;
+            QString reason = run.reason;
+            if (run.count > 1)
+                  reason += QString(" (%1 times in %2 bar%3 from bar %4)").arg(run.count).arg(bars).arg(bars == 1 ? "" : "s")
+                                  .arg(barOf(run.first));
+            addRow(run.first, run.last, run.track, staffName, kind, run.red ? "impossible" : "risky", reason,
+                   run.names + (run.count > 1 ? QString(" ") + QChar(0x2026) : QString()));
+            _res.rows.back().grace = run.grace;
+            if (run.red)
+                  _res.impossible++;
+            else
+                  countLast();
+            run = Run();
+            };
+      auto runRow = [&](const PartMoment& m, std::vector<const PartNote*> on, const QString& kind, bool red,
+                        const QString& reason) {
+            if (on.empty())
+                  return;
+            std::stable_sort(on.begin(), on.end(), [](const PartNote* a, const PartNote* b) { return a->note->ppitch() < b->note->ppitch(); });
+            std::set<int> pitches;
+            QStringList names;
+            int end = m.tick;
+            for (const PartNote* pn : on) {
+                  pitches.insert(pn->note->ppitch());
+                  const QString nm = tpcName(pn->note->tpc1(), pn->note->ppitch());
+                  if (!names.contains(nm))
+                        names << nm;
+                  if (red)
+                        mark(pn->note, PlayMark::IMPOSSIBLE);
+                  else
+                        warnNote(pn->note, kind);
+                  end = std::max(end, pn->end);
+                  }
+            Run& run = runs[kind];
+            if (run.count) {
+                  const Measure* sm = _score->tick2measure(Fraction::fromTicks(run.lastEnd));
+                  const bool gap = sm && m.tick - run.lastEnd >= sm->ticks().ticks();
+                  if (gap || run.pitches != pitches || run.red != red || run.reason != reason)
+                        flush(kind);
+                  }
+            if (!run.count) {
+                  run.first = m.tick;
+                  run.track = on.front()->chord->track();
+                  run.grace = on.front()->grace;
+                  run.red = red;
+                  run.reason = reason;
+                  run.names = names.join(" + ");
+                  run.pitches = pitches;
+                  }
+            run.last = m.tick;
+            run.lastEnd = std::max(run.lastEnd, end);
+            ++run.count;
+            };
+      const Instrument* firstInstrument = part->instrument();
       QString id, name;
       partIdName(part, &id, &name);
       const QString names = partNames(part);
@@ -6044,6 +6222,13 @@ void Pass::checkPlucked(Part* part, const QString& staffName)
             const StringInstrument& in = pt.in;
             if (!in.valid())
                   continue;
+            // a tied continuation keeps its first note's range flags (MuseScore's range colours)
+            for (const PartNote& pn : m.notes)
+                  if (!pn.attack && pn.note->tieBack()) {
+                        const unsigned char b = _res.rangeInside.value(pn.note->firstTiedNote(), 0);
+                        if (b)
+                              _res.rangeInside[pn.note] |= b;
+                        }
             const Fretted kind = pt.kind;
             const bool section = isPluckedSection(names) || (kind == Fretted::MANDOLIN && numberedMandolinName(names) && mandolinOrchestra());
             // the notes struck, without harmonic heads (no harmonic rule in the books for these) and slash notes
@@ -6077,9 +6262,27 @@ void Pass::checkPlucked(Part* part, const QString& staffName)
             const int lowest = *std::min_element(in.strings.begin(), in.strings.end());
             std::vector<int> physical(in.strings.rbegin(), in.strings.rend());
             const QString spell = guitarTuningName(in);
-            const QString what = kind == Fretted::MANDOLIN ? QString("courses") : QString("strings");
+            // MuseScore's range colours: pluckedRangeBand, the ends P3 / P4 check; only under the part's first instrument
+            if (part->instrument(Fraction::fromTicks(m.tick)) == firstInstrument) {
+                  const RangeBand band = pluckedRangeBand(kind, physical, pt.settled);
+                  for (const PartNote* pn : struck) {
+                        const int p = pn->note->ppitch();
+                        inRange(pn->note, band.lo >= 0 && p >= band.lo, band.hi >= 0 && p <= band.hi);
+                        }
+                  }
+            // P4's run ends at a rest longer than a measure
+            {
+                  const Measure* mm = _score->tick2measure(Fraction::fromTicks(m.tick));
+                  for (const PartNote* pn : struck) {
+                        const int track = pn->chord->track();
+                        auto te = trackEnd.find(track);
+                        if (te != trackEnd.end() && mm && m.tick - te->second > mm->ticks().ticks())
+                              highRun.erase(track);
+                        }
+                  }
 
-            // P1: more pitches struck than courses / strings
+            // P1: more pitches struck than courses / strings (derived: one note per course). A mandolin chord with more
+            // than four pitches stays red: the owner's decision, 2026-12-23
             int redLimit = MANDOLIN_COURSES, warnLimit = MANDOLIN_COURSES;
             QString source = "four courses of identical pairs (Blatter p. 288; K&G p. 353; Sevsay p. 226)";
             if (kind == Fretted::MANDOLIN && pt.pairsApart) {
@@ -6134,12 +6337,14 @@ void Pass::checkPlucked(Part* part, const QString& staffName)
                   const int track = pn->chord->track();
                   highRun[track] = highNow.count(track) ? highNow[track] : -1;
                   }
-            if (pt.stated && pt.settled)
-                  momentRow(m, below, staffName, "pluckedLow", true,
+            if (below.empty())
+                  flush("pluckedLow");
+            else if (pt.stated && pt.settled)
+                  runRow(m, below, "pluckedLow", true,
                             QString("below the lowest string, %1, of the tuning the score gives (%2): no %3 has this note")
                             .arg(plainName(lowest), spell, kind == Fretted::MANDOLIN ? QString("course") : QString("string")));
             else
-                  momentRow(m, below, staffName, "pluckedLow", false,
+                  runRow(m, below, "pluckedLow", false,
                             QString("below %1, the lowest string of %2%3: needs a retuned %4; say so in the String Data or "
                                     "with a tuning text (\"Tuning: %2\")")
                             .arg(plainName(lowest), spell,
@@ -6157,6 +6362,7 @@ void Pass::checkPlucked(Part* part, const QString& staffName)
                   momentRow(m, above, staffName, "pluckedHigh", false, QString("above %1, %2; some instruments go higher").arg(plainName(top), src));
                   }
 
+            bool p2 = false;
             if (!tooMany && !ordinary.empty()) {
                   std::set<int> struckSet;
                   for (const PartNote* pn : ordinary)
@@ -6164,18 +6370,20 @@ void Pass::checkPlucked(Part* part, const QString& staffName)
                   std::vector<int> pitches(struckSet.begin(), struckSet.end());
                   GuitarFit fit = fitGuitar(in, pitches, -1);
                   if (pitches.size() >= 2 && !fit.assignable) {
-                        // P2: the mandolin red when settled; banjo / ukulele red only in a stated tuning (Blatter p. 291:
+                        // P2: the mandolin red when settled (two pitches on one course, G3 + A3, stay red: the owner's
+                        // decision, 2026-12-23); banjo / ukulele red only in a stated tuning (Blatter p. 291:
                         // "over twenty different tunings"; the ukulele's tuning differs between Blatter p. 289 and Sevsay p. 227)
                         const bool tuningKnown = kind == Fretted::MANDOLIN || pt.stated;
                         const bool red = !divisible && !rolled && pt.settled && tuningKnown && !pt.pairsApart;
-                        momentRow(m, ordinary, staffName, "pluckedStrings", red,
+                        p2 = true;
+                        runRow(m, ordinary, "pluckedStrings", red,
                                   QString("these notes cannot each have a %1 of their own in the tuning in force (%2): %3")
                                   .arg(kind == Fretted::MANDOLIN ? QString("course") : QString("string"), spell, ONE)
                                   + (divisible ? QString("; a section may divide them (dark yellow; red under \"non div.\")")
                                      : rolled ? QString("; a rolled chord (dark yellow)")
                                      : !pt.settled ? QString("; the String Data's octave is unclear (dark yellow)")
-                                     : !tuningKnown ? QString("; the score states no tuning: needs another tuning (dark yellow; "
-                                                              "Blatter p. 291 gives over twenty)")
+                                     : !tuningKnown ? QString("; the score states no tuning: needs another tuning or voicing "
+                                                              "(dark yellow; Blatter p. 291 gives over twenty tunings)")
                                      : pt.pairsApart ? QString("; the pairs are tuned apart (dark yellow)") : QString()));
                         }
                   else {
@@ -6242,10 +6450,16 @@ void Pass::checkPlucked(Part* part, const QString& staffName)
                               }
                         }
                   }
-            for (const PartNote* pn : struck)
+            if (!p2)
+                  flush("pluckedStrings");
+            for (const PartNote* pn : struck) {
                   if (pn->end > m.tick)
                         held.push_back({ *pn, pn->end });
+                  trackEnd[pn->chord->track()] = std::max(trackEnd[pn->chord->track()], pn->end);
+                  }
             }
+      for (auto& r : runs)
+            flush(r.first);
       }
 
 //---------------------------------------------------------
@@ -6664,6 +6878,8 @@ void Pass::run()
             if (staffName.isEmpty())
                   staffName = QString("staff %1").arg(st + 1);
 
+            if (familyOf(part) == Family::ORGAN)
+                  continue;                           // an organ part (a split "Pedal" with a cello id, S1): no bowed checks
             bool anyString = false;
             for (auto i = part->instruments()->begin(); i != part->instruments()->end(); ++i)
                   if (instrumentAt(part, Fraction::fromTicks(i->first)).valid())
@@ -6740,28 +6956,36 @@ void Pass::run()
             if (staffName.isEmpty())
                   staffName = plainText(part->partName()).simplified();
             rangeBands(part);
-            checkWindDynamics(part, staffName);
-            checkWindTrills(part, staffName);
-            checkBrassTrills(part, staffName);
-            checkChimes(part, staffName);
+            // an organ part (S1, the critic's review 2026-12-23: a split "Pedal" part exported with a tuba id got the
+            // tuba's red): none of the checks chosen by a wind, brass, bowed, mallet or voice id
+            const bool organ = familyOf(part) == Family::ORGAN;
+            if (!organ) {
+                  checkWindDynamics(part, staffName);
+                  checkWindTrills(part, staffName);
+                  checkBrassTrills(part, staffName);
+                  checkChimes(part, staffName);
+                  }
             checkLedgerLines(part, staffName);
-            checkWindDivisi(part, staffName);
-            checkTechniqueCancels(part, staffName);
-            checkFlutterTies(part, staffName);
-            checkSharedAccidentals(part, staffName);
-            checkStoppedHorn(part, staffName);
-            checkLeftHandPizz(part, staffName);
-            checkTimpaniGliss(part, staffName);
-            checkDoubleReedFlutter(part, staffName);
-            checkMalletChords(part, staffName);
-            checkClarinetKey(part, staffName);
-            checkStringGliss(part, staffName);
-            checkVocalNotation(part, staffName);
-            checkVocalTessitura(part, staffName);
-            checkChoirRange(part, staffName);
-            checkRecorder(part, staffName);
+            if (!organ) {
+                  checkWindDivisi(part, staffName);
+                  checkTechniqueCancels(part, staffName);
+                  checkFlutterTies(part, staffName);
+                  checkSharedAccidentals(part, staffName);
+                  checkStoppedHorn(part, staffName);
+                  checkLeftHandPizz(part, staffName);
+                  checkTimpaniGliss(part, staffName);
+                  checkDoubleReedFlutter(part, staffName);
+                  checkMalletChords(part, staffName);
+                  checkClarinetKey(part, staffName);
+                  checkStringGliss(part, staffName);
+                  checkVocalNotation(part, staffName);
+                  checkVocalTessitura(part, staffName);
+                  checkChoirRange(part, staffName);
+                  checkRecorder(part, staffName);
+                  }
             checkClefs(part, staffName);
-            checkSlurRepeats(part, staffName);
+            if (!organ)
+                  checkSlurRepeats(part, staffName);
             }
       checkTempoMarks();
       for (int st = 0; st < _score->nstaves(); ++st) {
@@ -6772,7 +6996,8 @@ void Pass::run()
             if (staffName.isEmpty())
                   staffName = QString("staff %1").arg(st + 1);
             checkEntrance(st, staffName);
-            checkBrassEntries(st, staffName);
+            if (familyOf(part) != Family::ORGAN)
+                  checkBrassEntries(st, staffName);
             }
       for (PlayabilityRow& r : _res.rows)
             r.staffShort = shortStaffName(_score->staff(r.track / VOICES)->part(), r.staff, r.tick);

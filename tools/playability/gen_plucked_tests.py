@@ -59,6 +59,16 @@ plucked-tests.mscx
      1  C2 + G3 C4 E4 A4 D5                  no plucked rows (out of scope)
   Guitar (pluck.guitar.nylon-string)  1 seven slash notes clean;  2 seven notes play off clean;  3 seven notes R G1 (F-b)
 plucked-single.mscx: Mandolin I + Guitar (no mandolin orchestra): 1 five pitches  R P1
+plucked-extra.mscx (the critic's review, 2026-12-23): a system text "Tuning: G C E A" at bar 1 (a ukulele's tuning)
+  Mandolin (pluck.mandolin, G3 D4 A4 E5)
+     1  G3 D4 A4 E5 clean;  2 F#3  Y P3 (S4: the system text names no instrument and the score has a 4-string ukulele
+        too, so the mandolin's tuning is not stated: dark yellow, not red);  3 B6  Y P4;  4-5 rest;  6 B6  Y P4 again
+        (a rest longer than a bar ends P4's run);  7 B6 (no row);  8 G3 clean
+  Ukulele (pluck.ukulele, G4 C4 E4 A4)  1 G4 C4 E4 A4 clean
+  Banjo (pluck.banjo, G4 D3 G3 B3 D4)  1 D3 + D#3 twice (halves), 2 D3 + D#3  Y P2 once (one row per run of the same
+     pitches);  3 four C3 eighths, half rest  Y P3 once
+  Mandolin C (pluck.mandolin): 1 D3  Y P3; the test changes the instrument to a baritone ukulele (D3 G3 B3 E4) at
+     bar 2: 2 D3 clean (S5: the kind and template of the instrument in force)
 plucked-import.musicxml: a mandolin and a banjo exported with <transpose><octave-change>-1: the templates' String Data
   with the file's transposition is an octave low; the window puts it back
   Mandolin  1 written B6 (sounding B5) clean (no P4 flood);  2 written F#4 (sounding F#3) Y P3
@@ -212,6 +222,18 @@ write('plucked-tests.mscx',
        staff({1: w(OUT)}),
        staff({1: w('G2 C3')}, 'F'),
        staff({1: w(SEVEN, SLASH), 2: w(SEVEN, NOPLAY), 3: w(SEVEN)}, 'G8vb')])
+
+SYS = '<SystemText><text>Tuning: G C E A</text></SystemText>'
+write('plucked-extra.mscx',
+      [part('Mandolin', 'pluck.mandolin', 25, 'G', MANDOLIN),
+       part('Ukulele', 'pluck.ukulele', 24, 'G', [67, 60, 64, 69]),
+       part('Banjo', 'pluck.banjo', 105, 'G8vb', BANJO),
+       part('Mandolin C', 'pluck.mandolin', 25, 'G', MANDOLIN)],
+      [staff({1: SYS + w('G3 D4 A4 E5'), 2: w('F#3'), 3: w('B6'), 6: w('B6'), 7: w('B6'), 8: w('G3')}, 'G', True),
+       staff({1: w('G4 C4 E4 A4')}),
+       staff({1: h('D3 D#3') + h('D3 D#3'), 2: w('D3 D#3'),
+              3: ''.join(chord('eighth', 'C3') for _ in range(4)) + '<Rest><durationType>half</durationType></Rest>'}, 'G8vb'),
+       staff({1: w('D3'), 2: w('D3')})])
 
 write('plucked-single.mscx',
       [part('Mandolin I', 'pluck.mandolin', 25, 'G', MANDOLIN),

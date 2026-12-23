@@ -3682,6 +3682,7 @@ void TestPlayability::organ()
       QCOMPARE(organFeetText("Ped.: Subbass 16'"), 0);
       QCOMPARE(organFeetText("man."), -1);
       QCOMPARE(organFeetText("Manualiter"), -2);
+      QCOMPARE(organFeetText("Pedaliter"), 1);
       QVERIFY(organPedalName("Pedal") && organPedalName("Organ Pedal") && organPedalName("Orgel Pedal | x"));
       QVERIFY(!organPedalName("Organ") && !organPedalName("Pedal Steel Guitar"));
       QVERIFY(pipeOrganName("Church Organ") && pipeOrganName(QString::fromUtf8("Orgue à tuyaux")) && !pipeOrganName("Organ"));
@@ -3716,8 +3717,8 @@ void TestPlayability::organ()
             // O4 above G4, one row per run
             "12 | Pipe Organ | organPedalHigh | risky | G#4 (written)",
             "14 | Pipe Organ | organPedalHigh | risky | G#4 (written)" + dots,
-            // O5 three pedal keys (no cluster); the row names the sound, as K1's
-            "17 | Pipe Organ | organPedalNotes | risky | C2 + E2 + G2",
+            // O5 three pedal keys (no cluster); the row names the keys, written
+            "17 | Pipe Organ | organPedalNotes | risky | C3 + E3 + G3 (written)",
             // K1 on the manuals, the pedal by role
             "19 | Pipe Organ | span | risky | C4 + E4 + G4 + C5 + E5",
             "20 | Pipe Organ | span | impossible | C4 + E4 + G4 + C5 + F5",
@@ -3734,7 +3735,23 @@ void TestPlayability::organ()
             "1 | Organ Q | organPedalHigh | risky | G#4 (written)",
             // a split pedal part: its own O4, and pipe evidence for the organ part before it
             "1 | Organ S2 | organLow | risky | B1 (written)",
-            "1 | Pedal | organPedalHigh | risky | G#4 (written)" };
+            "1 | Pedal | organPedalHigh | risky | G#4 (written)",
+            // the critic's review (2026-12-23). S2: the bass of the lowest manual staff may go to the feet (no K1 on bar
+            // 1); a manual note the pedal doubles is left out (dark yellow); a tied B1 once; a grace note; O5 per run
+            "1 | Organ X | organLow | risky | A1 (written)",
+            "2 | Organ X | span | risky | D3",
+            "4 | Organ X | organLow | risky | B1 (written)",
+            "7 | Organ X | organLow | risky | B1 (written)",
+            "9 | Organ X | organPedalNotes | risky | C3 + E3 + G3 (written)" + dots,
+            // S3: a later "Ped." / "pedaliter" ends "manualiter"
+            "1 | Organ MP | span | impossible | A3 + D4 + F4 + A4 + D5",
+            "2 | Organ MP | organPedalHigh | risky | G#4 (written)",
+            "4 | Organ MP | organPedalHigh | risky | G#4 (written)",
+            // S6: "Ped." on the upper staff gives the duty to the lower staff
+            "1 | Organ U | organPedalHigh | risky | G#4 (written)",
+            // S1: a split pedal part with a tuba id: the organ's O1 only
+            "1 | Organ Pedal | organLow | risky | A1 (written)" + dots,
+            "1 | Organ W | organLow | risky | B1 (written)" + dots };
       want.sort();
       compare(kindRows(r, kinds), want);
       for (const PlayabilityRow& row : r.rows) {
@@ -3750,6 +3767,53 @@ void TestPlayability::organ()
       QVERIFY2(m.contains("Pipe Organ | 5760 | 23 | outOfReach"), qPrintable(m.join("\n")));        // bar 4's pedal B1
       QVERIFY2(m.contains("Pipe Organ | 15360 | 86 | notation"), qPrintable(m.join("\n")));         // bar 9's D6
       QVERIFY2(!m.contains("Pipe Organ | 5760 | 23 | impossible"), qPrintable(m.join("\n")));
+      for (const PlayabilityRow& row : r.rows) {
+            // S1: no red and no brass row on the tuba-id pedal part (the tuba's low-leap red before); the generic
+            // ledger-line check stays
+            if (row.staff == "Organ Pedal")
+                  QVERIFY2(!row.error() && !row.reason.contains("tuba") && (row.kind == "organLow" || row.kind == "ledger"),
+                           qPrintable(row.kind + " " + row.reason));
+            if (row.kind == "span" && row.staff == "Organ X")
+                  QVERIFY2(row.reason.endsWith("leave out the D3 the pedal doubles"), qPrintable(row.reason));
+            }
+
+      // MuseScore's range colours (rangeInside): the organ's bands, written keys, with pipe evidence only
+      auto staffOf = [&](const QString& name, int i) {
+            for (Part* p : score->parts())
+                  if (p->longName() == name)
+                        return p->staff(i)->idx();
+            return -1;
+            };
+      auto inside = [&](Note* n) { return n ? int(r.rangeInside.value(n, 0)) : -1; };
+      const int both = RANGE_LOW_INSIDE | RANGE_HIGH_INSIDE;
+      QCOMPARE(inside(noteIn(score, staffOf("Pipe Organ", 1), 1)), both);                    // C2
+      QCOMPARE(inside(noteIn(score, staffOf("Pipe Organ", 1), 2)), int(RANGE_HIGH_INSIDE));  // B1
+      QCOMPARE(inside(noteIn(score, staffOf("Pipe Organ", 2), 3)), both);                    // pedal key C2 (F8vb)
+      QCOMPARE(inside(noteIn(score, staffOf("Pipe Organ", 2), 11)), both);                   // pedal G4
+      QCOMPARE(inside(noteIn(score, staffOf("Pipe Organ", 2), 12)), int(RANGE_LOW_INSIDE));  // pedal G#4
+      QCOMPARE(inside(noteIn(score, staffOf("Pipe Organ", 0), 6)), both);                    // C7
+      QCOMPARE(inside(noteIn(score, staffOf("Pipe Organ", 0), 7)), int(RANGE_LOW_INSIDE));   // C#7
+      QCOMPARE(inside(noteIn(score, staffOf("Pipe Organ", 0), 9)), int(RANGE_LOW_INSIDE));   // D6 under 8va
+      QCOMPARE(inside(noteIn(score, staffOf("Organ X", 1), 5)), int(RANGE_HIGH_INSIDE));     // the tied B1
+      QCOMPARE(inside(noteIn(score, staffOf("Organ II", 1), 2)), 0);                         // no pipe evidence
+      QCOMPARE(inside(noteIn(score, staffOf("Hammond", 0), 1)), 0);                          // an electronic organ
+      QCOMPARE(inside(noteIn(score, staffOf("Organ Pedal", 0), 1)), int(RANGE_HIGH_INSIDE)); // A1: the pedal's band, not the tuba's
+
+      // S5: Organ W changed to a piano at bar 2: O1 only in bar 1, no range flags after the change
+      Part* ow = score->staff(staffOf("Organ W", 0))->part();
+      Note* owAfter = noteIn(score, staffOf("Organ W", 1), 2);
+      QVERIFY(owAfter);
+      Instrument piano(*ow->instrument());
+      piano.setInstrumentId("keyboard.piano");
+      piano.setLongName("Piano");
+      ow->setInstrument(piano, owAfter->chord()->measure()->tick());
+      r = Playability::analyse(score);
+      QStringList owRows;
+      for (const QString& row : kindRows(r, kinds))
+            if (row.contains("| Organ W |"))
+                  owRows << row;
+      compare(owRows, { "1 | Organ W | organLow | risky | B1 (written)" });
+      QCOMPARE(int(r.rangeInside.value(owAfter, 0)), 0);
       delete score;
       }
 
@@ -3888,6 +3952,55 @@ void TestPlayability::plucked()
       QVERIFY(score);
       r = Playability::analyse(score);
       compare(kindRows(r, kinds), { "2 | Banjo | pluckedLow | risky | C3", "2 | Mandolin | pluckedLow | risky | F#3" });
+      delete score;
+
+      // the critic's review (2026-12-23): S4 a ukulele's system tuning text does not state the mandolin's tuning; P4's
+      // run ends at a rest longer than a bar; P2 / P3 one row per run of the same pitches
+      score = readScore(DIR + "plucked-extra.mscx");
+      QVERIFY(score);
+      r = Playability::analyse(score);
+      const QString dots = QString(" ") + QChar(0x2026);
+      QStringList extraWant = {
+            "2 | Mandolin | pluckedLow | risky | F#3",
+            "3 | Mandolin | pluckedHigh | risky | B6",
+            "6 | Mandolin | pluckedHigh | risky | B6",
+            "1 | Banjo | pluckedStrings | risky | D3 + D#3" + dots,
+            "3 | Banjo | pluckedLow | risky | C3" + dots,
+            "1 | Mandolin C | pluckedLow | risky | D3" + dots };
+      extraWant.sort();
+      compare(kindRows(r, kinds), extraWant);
+      for (const PlayabilityRow& row : r.rows)
+            if (row.kind == "pluckedStrings" && row.staff == "Banjo") {
+                  QVERIFY2(row.reason.endsWith("(3 times in 2 bars from bar 1)"), qPrintable(row.reason));
+                  QVERIFY2(row.reason.contains("needs another tuning or voicing"), qPrintable(row.reason));
+                  }
+      // MuseScore's range colours: the mandolin G3-A6 (sounding), banjo and ukulele the low end only
+      auto inside = [&](int staff, int bar) {
+            Note* n = noteIn(score, staff, bar);
+            return n ? int(r.rangeInside.value(n, 0)) : -1;
+            };
+      QCOMPARE(inside(0, 8), int(RANGE_LOW_INSIDE | RANGE_HIGH_INSIDE));   // G3
+      QCOMPARE(inside(0, 2), int(RANGE_HIGH_INSIDE));                      // F#3
+      QCOMPARE(inside(0, 3), int(RANGE_LOW_INSIDE));                       // B6
+      QCOMPARE(inside(2, 1), int(RANGE_LOW_INSIDE));                       // banjo D3: no top of ours
+      QCOMPARE(inside(1, 1), int(RANGE_LOW_INSIDE));                       // ukulele G4 (the chord's first note)
+      // S5: Mandolin C changed to a baritone ukulele (D3 G3 B3 E4) at bar 2: D3 is its lowest string, no P3; no flags
+      Part* mc = score->staff(3)->part();
+      Note* mcAfter = noteIn(score, 3, 2);
+      QVERIFY(mcAfter);
+      Instrument bari(*mc->instrument());
+      bari.setInstrumentId("pluck.ukulele.tenor");
+      bari.setLongName("Baritone Ukulele");
+      int bariStrings[] = { 50, 55, 59, 64 };
+      bari.setStringData(StringData(18, 4, bariStrings));
+      mc->setInstrument(bari, mcAfter->chord()->measure()->tick());
+      r = Playability::analyse(score);
+      QStringList mcRows;
+      for (const QString& row : kindRows(r, kinds))
+            if (row.contains("| Mandolin C |"))
+                  mcRows << row;
+      compare(mcRows, { "1 | Mandolin C | pluckedLow | risky | D3" });
+      QCOMPARE(int(r.rangeInside.value(mcAfter, 0)), 0);
       delete score;
       }
 

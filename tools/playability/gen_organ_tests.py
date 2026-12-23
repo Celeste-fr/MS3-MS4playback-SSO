@@ -23,7 +23,7 @@ Pipe Organ (keyboard.organ.pipe, staves G, F, F8vb: the pedal is staff 3)
   14  pedal: eight G#4 eighths                 Y O4 once
   15  pedal: key C4                            clean (no check at the 25-note board's top)
   16  pedal: keys D3 + A3                      clean (double pedal)
-  17  pedal: keys C3 E3 G3                     Y O5 (three keys, no cluster)
+  17  pedal: keys C3 E3 G3                     Y O5 (three keys, no cluster; the row names the keys, written)
   18  pedal: keys C3 D3 E3                     clean (a cluster)
   19  staff 1: C4 E4 G4 C5 E5, staff 2: C2 G2 C3, pedal key C2
                                                Y K1 (the right hand a major 10th; the pedal never joins a hand)
@@ -36,8 +36,9 @@ Pipe Organ (keyboard.organ.pipe, staves G, F, F8vb: the pedal is staff 3)
 Organ (keyboard.organ, staves G, F, F: the generic template, plain F pedal)
    1  pedal C2 | 2 pedal B1                    clean | Y O1 (no octave clef here)
 Organ 4 (keyboard.organ, staves G, G, F, F: the pedal is the lowest bass-clef staff, staff 4)
-   1  staff 1: C5 E5 G5 C6, staff 3: C3 E3 G3 F4, pedal C2
-                                               R K1 (staff 3 is a manual: the left hand C3-F4; it was left out before)
+   1  staff 1: C5 E5 G5 C6, staff 3: C3 E3 G3 F4, pedal C2 + G2
+                                               R K1 (staff 3 is a manual: the left hand C3-F4; it was left out before;
+                                               both feet busy, so C3 cannot go to the feet)
 Organ T (keyboard.organ, staves G, F, G: exactly 3 staves, the 3rd is the pedal whatever its clef)
    1  staff 1: C5 E5 G5, staff 2: C3 E3 G3, pedal (treble): E4
                                                clean (E4 joined to the hands would give a 9th+ hand)
@@ -74,6 +75,31 @@ Mouth Organ (no id, 2 staves)
 Piano 3 (keyboard.piano, staves G, F, F)
    1  staff 1: C5 E5 G5 C6, staff 3: C3 E3 G3 F4
                                                clean (a piano's third staff stays out of K1: unchanged)
+The critic's review (2026-12-23):
+Organ X (keyboard.organ.pipe, staves G, F, F)
+   1  staff 1 A4, staff 2 A1 + E3, pedal resting
+                                               Y O1 on A1, no K1 (S2: the lowest manual staff's bass may go to the
+                                               feet on every organ part)
+   2  staff 1 A4 D5 F#5 A5 D6, staff 2 D3, pedal D2 + D3
+                                               Y K1 "leave out the D3 the pedal doubles" (not red: the pedal doubles it)
+   4-5 staff 2 B1 tied across the barline      Y O1 once (bar 4); the tied B1 keeps the first note's range flags
+   7  staff 2 grace B1 before C2               Y O1 on the grace note
+   9  pedal C3 E3 G3 twice (halves)            Y O5 once (one row per run)
+  10  staff 1 C5 E5 G5, staff 2 C4 E4 G4 shown on staff 1 (cross-staff)
+                                               clean
+Organ R (keyboard.organ, 2 staves): "Ped." + lower C3 in bar 1, two bars rest, lower G#4 + A4 in bar 4
+                                               clean (a rest longer than a bar ends feet duty)
+Organ MP (keyboard.organ, 2 staves): "Manualiter" at the start (bar 1 as Organ M), "Ped." in bar 2, "man." in bar 3,
+   "pedaliter" in bar 4; lower G#4 + A4 in bars 2-4
+                                               R K1 bar 1; Y O4 on G#4 in bars 2 and 4 (S3: a later "Ped." ends
+                                               "manualiter"; "pedaliter" is the feet's entry)
+Organ U (keyboard.organ, 2 staves): "Ped." attached to the upper staff; upper C5 E5, lower G#4 + A4
+                                               Y O4 on G#4 (S6: the duty goes to the lowest staff), not on C5
+Organ V (keyboard.organ, 2 staves) + Organ Pedal (brass.tuba, 1 staff: a split pedal part exported with a tuba id)
+   Organ Pedal 1  A1 then Db1 (halves)         Y O1 once; no tuba row (S1: no brass / wind / bowed checks on organ parts)
+Organ W (keyboard.organ.pipe, 2 staves): lower B1 in bars 1 and 2
+                                               Y O1 once; the test changes the instrument to a piano at bar 2: then only
+                                               bar 1 (S5: O checks only while the organ is in force)
 Run: python3 tools/playability/gen_organ_tests.py
 """
 import os
@@ -100,6 +126,23 @@ def note(name, shift=0):
 
 def chord(dur, names, shift=0, pre=''):
     return '<Chord>%s<durationType>%s</durationType>%s</Chord>' % (pre, dur, ''.join(note(n, shift) for n in names.split()))
+
+
+def h(names, shift=0, pre=''):
+    return chord('half', names, shift, pre)
+
+
+TIE_START = '<Spanner type="Tie"><Tie></Tie><next><location><measures>1</measures></location></next></Spanner>'
+TIE_END = '<Spanner type="Tie"><prev><location><measures>-1</measures></location></prev></Spanner>'
+
+
+def tied(name, extra):
+    pitch, tpc = parse(name)
+    return ('<Chord><durationType>whole</durationType><Note>%s<pitch>%d</pitch><tpc>%d</tpc></Note></Chord>'
+            % (extra, pitch, tpc))
+
+
+GRACE_B1 = '<Chord><acciaccatura/><durationType>eighth</durationType>%s</Chord>' % note('B1')
 
 
 def w(names, shift=0, pre=''):
@@ -196,11 +239,18 @@ parts = [
     part('Hammond', 'keyboard.organ.drawbar', ['G', 'F'], 16),
     part('Mouth Organ', '', ['G', 'F'], 22),
     part('Piano 3', 'keyboard.piano', ['G', 'F', 'F'], 0),
+    part('Organ X', 'keyboard.organ.pipe', ['G', 'F', 'F']),
+    part('Organ R', 'keyboard.organ', ['G', 'F']),
+    part('Organ MP', 'keyboard.organ', ['G', 'F']),
+    part('Organ U', 'keyboard.organ', ['G', 'F']),
+    part('Organ V', 'keyboard.organ', ['G', 'F']),
+    part('Organ Pedal', 'brass.tuba', ['F'], 58),
+    part('Organ W', 'keyboard.organ.pipe', ['G', 'F']),
 ]
 staves = [
     staff(pipe1, 'G', True), staff(pipe2, 'F'), staff(pipe3, 'F8vb'),
     staff({}, 'G'), staff({}, 'F'), staff({1: w('C2'), 2: w('B1')}, 'F'),
-    staff({1: w('C5 E5 G5 C6')}, 'G'), staff({}, 'G'), staff({1: w('C3 E3 G3 F4')}, 'F'), staff({1: w('C2')}, 'F'),
+    staff({1: w('C5 E5 G5 C6')}, 'G'), staff({}, 'G'), staff({1: w('C3 E3 G3 F4')}, 'F'), staff({1: w('C2 G2')}, 'F'),
     staff({1: w('C5 E5 G5')}, 'G'), staff({1: w('C3 E3 G3')}, 'F'), staff({1: w('E4')}, 'G'),
     staff({1: w(KUP), 2: w(KUP)}, 'G'), staff({1: w(KLO), 2: w('B1 A3 D4')}, 'F'),
     staff({1: w(KUP)}, 'G'), staff({1: text('manualiter') + w(KLO)}, 'F'),
@@ -216,6 +266,24 @@ staves = [
     staff({1: w('C8')}, 'G'), staff({1: w('B1')}, 'F'),
     staff({1: w(WIDER)}, 'G'), staff({1: w('C2 G2 C3')}, 'F'),
     staff({1: w('C5 E5 G5 C6')}, 'G'), staff({}, 'F'), staff({1: w('C3 E3 G3 F4')}, 'F'),
+    # Organ X
+    staff({1: w('A4'), 2: w('A4 D5 F#5 A5 D6'), 10: w('C5 E5 G5')}, 'G'),
+    staff({1: w('A1 E3'), 2: w('D3'), 4: tied('B1', TIE_START), 5: tied('B1', TIE_END), 7: GRACE_B1 + w('C2'),
+           10: w('C4 E4 G4', pre='<staffMove>-1</staffMove>')}, 'F'),
+    staff({2: w('D2 D3'), 9: h('C3 E3 G3') + h('C3 E3 G3')}, 'F'),
+    # Organ R
+    staff({}, 'G'), staff({1: text('Ped.') + w('C3'), 4: w('G#4 A4')}, 'F'),
+    # Organ MP
+    staff({1: w(KUP)}, 'G'),
+    staff({1: text('Manualiter') + w(KLO), 2: text('Ped.') + w('G#4 A4'), 3: text('man.') + w('G#4 A4'),
+           4: text('pedaliter') + w('G#4 A4')}, 'F'),
+    # Organ U
+    staff({1: text('Ped.') + w('C5 E5')}, 'G'), staff({1: w('G#4 A4')}, 'F'),
+    # Organ V + Organ Pedal
+    staff({1: w('C5')}, 'G'), staff({}, 'F'),
+    staff({1: h('A1') + h('Db1')}, 'F'),
+    # Organ W
+    staff({}, 'G'), staff({1: w('B1'), 2: w('B1')}, 'F'),
 ]
 body = ''.join('<Staff id="%d">%s</Staff>\n' % (i + 1, ''.join(bars)) for i, bars in enumerate(staves))
 with open(os.path.join(DIR, 'organ-tests.mscx'), 'w', encoding='utf-8') as f:

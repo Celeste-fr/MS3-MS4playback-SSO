@@ -929,9 +929,9 @@ result beside the score (`PlayabilityResult::rangeInside`, per
 note the ends it lies inside), nothing is written to the file.
 
 **Covered** (the limits the checker uses). Woodwinds / brass and the bowed strings read the instrument in force at the
-chord, so an instrument change counts; choir, guitar, accordion, timpani and harp take their family from the part's first
-instrument (as their checks do), so their limits apply only while that instrument is in force (a harp part changed to
-celesta has no harp limits after the change):
+chord, so an instrument change counts; choir, guitar, accordion, timpani, harp, organ and the plucked instruments take
+their family from the part's first instrument (as their checks do), so their limits apply only while that instrument is
+in force (a harp part changed to celesta has no harp limits after the change):
 
 | Family | Low end | High end | Limit |
 |---|---|---|---|
@@ -944,13 +944,16 @@ celesta has no harp limits after the change):
 | Accordion, left hand under free bass | yes | yes | A6, E1-C#6, on the sound |
 | Timpani | yes | yes | P1, the lowest drum's bottom to the highest drum's top: D2-A3, D2-C4 when the part names a fifth drum (its names, or a staff text such as "5 drums" or "piccolo timpano", `timpaniFifth`). MuseScore's timpani template (professional C2-D4) already holds D2-C4: this matters only for a user-edited range |
 | Harp | yes | yes | H1, a string for the note: C1-G7 by its spelling (Cb1-G#7). MuseScore's harp template (professional B0-G#7) already holds it: this matters only for a user-edited range |
+| Organ with pipe-organ evidence (O1-O6) | yes | yes | `organRangeBand`: manual C2-C7, pedal (pedal staff, pedal part, feet duty) C2-G4, on the key (the octave clef taken off), an ottava's octave counted (O3). No organ template has a range: this matters only for a user-edited range |
+| Mandolin (P3, P4) | yes | yes | `pluckedRangeBand`: the lowest course as tuned to A6 (P4), sounding; the top only when the String Data's octave is settled |
+| 5-string and tenor banjo, ukulele, baritone ukulele (P3) | yes | **no** (MuseScore's; P4 left off after the sweep) | `pluckedRangeBand`: the lowest string as tuned, sounding |
 
 **Not covered** (MuseScore's colour stays as stock): solo voices (R5 is a tessitura, not a range), staves for several
 voices other than pair names ("Sopranos/Tenors", "Altos/Sopranos", three voices), woodwinds and brass without a T1 range (bass flute, oboe d'amore, heckelphone, clarinets in C /
 D, alto clarinet, basset horn, contra-alto and contrabass clarinets, C and Bb bass trumpets, Wagner tubas, alto horns,
 mellophone), the garklein and a recorder of unknown size, a recorder whose octave the clef does not settle when a
 shift is assumed, other early winds, the cello's slur timing (G-VC1 is a bow length, not a range), the accordion's standard (Stradella) bass, keyboards (K1 is a span
-check), mallets and chimes, the top of the bowed strings, and any instrument the checker does not know. Brass fingering
+check; electronic organs, harmoniums and organs without pipe-organ evidence included), mallets and chimes, the top of the bowed strings, and any instrument the checker does not know. Brass fingering
 rows (B4-B6: no slide position or fingering) are marks, not a range: they show as before but give no limit.
 
 ## Saxophone altissimo, SX1-SX7, and recorders, REC (2026-12-22)
@@ -1055,7 +1058,7 @@ The owner approved the plan (`~/MuseScore/orchestration-checker/research/plan-or
 `plan-organ-plucked-critic.md`) on 2026-12-22, with the accordion's condition: red only where no organ can play it.
 **There is no organ red**: every range number comes from words and counts in the books, and the books give the remedy
 for notes past the keyboard (a 16' / 32' or 4' / 2' stop). K1 keeps its piano limits and its red. Sources: Blatter 1997
-pp. 264-265, 269; Adler, *The Study of Orchestration*, 3rd ed. p. 480; Sevsay p. 247 (clusters pp. 250-251); Kennan &
+pp. 264-265, 269; Adler, *The Study of Orchestration*, 3rd ed. p. 480; Sevsay p. 247 (manual clusters pp. 250-251); Kennan &
 Grantham p. 354. Code: `Pass::checkOrgan`, `Pass::organPart`, `Pass::organFeet`; limits in `playabilityrules.h` (Organ).
 Test `organ` (`organ-tests.mscx` from `tools/playability/gen_organ_tests.py`, whose header lists every bar and its
 expected rows).
@@ -1066,7 +1069,7 @@ expected rows).
 | O2 manual top | — | a manual key above C7, one row per run | — |
 | O3 ottava past the keyboard | — | — | a key in range that an ottava line moves past it, one row per line |
 | O4 pedal top | — | a feet key above G4, one row per run | — |
-| O5 pedal notes at once | — | more than 2 keys on a pedal staff (not a cluster) | — |
+| O5 pedal notes at once | — | more than 2 keys on a pedal staff (not a cluster), one row per run | — |
 | O6 no sustain pedal | — | — | a Pedal line with a visible line, a hook or an end text |
 | K1 hand span (existing) | over a 10th | over a 9th | — |
 
@@ -1089,19 +1092,25 @@ expected rows).
   else the last; every other staff is a manual. A **one-staff pedal part** is named Pedal / Ped. / Pedale / Pédale /
   Pédalier / "Organ Pedal" / "Orgel Pedal" and has an organ id or word, or comes right after an organ part (the
   "Organ" + "Pedal" export).
-- **Feet duty** (no pedal staff): a staff text that is wholly "Ped." / pedal / pedale / péd. / pédale (matched whole,
+- **Feet duty** (no pedal staff): a staff text that is wholly "Ped." / pedal / pedale / pedaliter / péd. / pédale (matched whole,
   case-insensitive: "Ped.: Subbass 16'" is a registration and starts nothing), or a Pedal spanner that is only its
   begin text (no line, no hook, no end text: what MusicXML's `<pedal type="start">` with no stop imports as,
-  importmxmlpass2.cpp), puts the voice it is written in on the feet from its tick until "man." / manual / manuale /
+  importmxmlpass2.cpp), puts the voice it is written in on the feet (on the lowest staff of the part: such a text
+  attached to the upper staff would put the soprano on the feet, critic S6) from its tick until "man." / manual / manuale /
   "manualiter" / a hand text in that voice, or a rest longer than a measure. Only the **lowest struck note of each
   chord** of that voice is the feet's (a "Ped." under a tenor and bass voice must not give the tenor to the feet); the
   second lowest may join it in K1 if its key is <= G4 and the hands then fit. When another voice of the same staff strikes a lower note at that
   moment, the duty chord's lowest note is only a K1 candidate, and the lower staff's lowest notes are candidates too
-  (the sweep: exports put "Ped." on the staff's first voice while the pedal line is another voice). "manualiter" before the first note: no
-  feet anywhere in the part.
+  (the sweep: exports put "Ped." on the staff's first voice while the pedal line is another voice). "manualiter" holds
+  until the next "Ped." / "pedaliter" (critic S3: one at the start used to rule out every later "Ped.").
+- **The organ in force** (critic S5): O1-O6 and the feet only while the part's first instrument, or another organ, is in
+  force; after an instrument change to a piano the part is a plain keyboard (K1 without feet).
+- **A split pedal part with another id** (critic S1: "Pedal" exported with a tuba id got the tuba's red): an organ part
+  gets none of the checks chosen by a wind, brass, bowed, mallet or voice id (`Pass::run`); clefs, ledger lines and the
+  entrance dynamic stay.
 - **The key**: the written note, `pitch()` less an octave clef's sign (the pipe-organ template's F8vb pedal reads as
   written), ottava lines left out. The books' ranges are written ranges; 16' / 8' / 4' change the sound, not the key
-  (Blatter p. 269; K&G p. 354). Rows name the key, "(written)" (O5 and K1 name the notes as stored, as every K1 row).
+  (Blatter p. 269; K&G p. 354). Rows name the key, "(written)" (K1 names the notes as stored, as every K1 row).
 - **O1** (`ORGAN_KEY_LO`, C2): Blatter p. 269 (PDF 284): an open pipe "close to eight feet long will produce a pitch
   that is low C, the lowest written pitch on each organ keyboard"; the octave C2 is derived (an 8 ft open pipe sounds
   about 70 Hz, C2 = 65.4 Hz) and the four range figures agree (Blatter p. 264, Sevsay p. 247, K&G p. 354, Adler p. 481).
@@ -1118,34 +1127,40 @@ expected rows).
   note (pedal staff, pedal part, feet duty). No check at C4: "some pedal claviers have only 25 notes" (same footnote)
   would mark ordinary parts.
 - **O5** (`ORGAN_FEET`): more than two different keys struck at once on a pedal staff or part (derived: two feet), dark
-  yellow, unless a cluster (3+ keys, every gap 2 semitones or less, `keyCluster`, the accordion's test; pedal clusters:
-  Sevsay pp. 250-251). Feet duty gives the feet at most two notes, so O5 cannot fire there.
+  yellow, unless a cluster (3+ keys, every gap 2 semitones or less, `keyCluster`, the accordion's test). Sevsay
+  pp. 250-251 shows clusters on the manuals; leaving pedal clusters out is an extension of that (derived). Feet duty
+  gives the feet at most two notes, so O5 cannot fire there.
 - **O6** (teal, one row per spanner): a Pedal spanner with a visible line, a hook or an end text ("*"): the organ "has
   no pedals that can be used to hold a tone without a key being held down" (Sevsay p. 247). A text-only start is the
   organist's "Ped." (above); a staff text never gives O6.
-- **Runs** (O1, O2, O4): per staff and check, one row from the run's first moment to its last, its reason ending "(n
+- **Runs** (O1, O2, O4, O5): per staff and check, one row from the run's first moment to its last, its reason ending "(n
   times in b bars from bar x)", every note marked. A run ends at a moment of that staff with struck notes and none of
   the kind, or at a silence of the run's notes of a whole bar or longer.
 - **K1 on organ parts** (`checkOrgan`; fixes F-a, F-c, F-d of the plan): the feet notes leave the hands by role, every
   manual staff stays in (a 4-staff layout's 3rd staff was silently skipped before; a pedal written on a 4th staff
-  joined the hands before and could give red). On a **2-staff organ part** (not a harmonium or electronic organ, no
-  "manualiter" in force) the lowest one or two struck notes of the lower staff whose key is <= G4 may go to the feet,
-  and the best division wins (D2 under A3 D4 + F4 A4 D5 was red, it is clean now). Rows and limits as K1.
+  joined the hands before and could give red). On **every organ part** (not a harmonium or electronic organ, no
+  "manualiter" in force) the lowest one or two struck notes of the lowest manual staff whose key is <= G4 may go to the
+  feet, as many as the feet have room for (two, less the pedal's notes at that moment), and the best division wins (D2
+  under A3 D4 + F4 A4 D5 was red, it is clean now; critic S2: a 3-staff part with the pedal resting and A1 + E3 in the
+  left hand was red). A manual note the pedal doubles at the same pitch at that moment is left out of the span when
+  nothing else fits: dark yellow, "leave out the D3 the pedal doubles" (it was red). Rows and limits as K1.
 - **Limitation**: a **3-staff piano** still leaves its third staff out of K1 (the plan keeps pianos unchanged).
 
 **Not checked (no source in the four books):** pedal speed, heel / toe, alternate feet, the interval two feet can
 span, registration-change time, assistants, swell-shoe use, manual count, the default pedal octave (Blatter p. 269 and
 Adler p. 480 differ; it changes the sound, not playability), any range for electronic organs and harmoniums.
 
-**MuseScore's range colour**: no organ template has a range in instruments.xml, so MuseScore colours no organ note;
-`organRangeBand` (playabilityrules.h, "Range bands for MuseScore's range colours") gives the bands for mscolour.
+**MuseScore's range colour**: no organ template has a range in instruments.xml, so MuseScore colours an organ note
+only in a user-edited range. With pipe evidence `checkOrgan` sets `rangeInside` from `organRangeBand` (playabilityrules.h,
+"Range bands for MuseScore's range colours"): manual C2-C7, pedal C2-G4, on the key, the ottava's octave counted.
 
 ## Mandolin, banjo, ukulele, P1-P7 (2026-12-22)
 
 Owner-approved the same day ("option A": banjo and ukulele shipped as the plan says; P4 for banjo / ukulele and P5 for
 the mandolin only after a clean sweep). Red only for one player from struck notes, as the guitar. Sources: Blatter 1997
 pp. 288-291 (Ex. 6.29); Sevsay pp. 226-227; Kennan & Grantham p. 353; Adler pp. 104, 107. The owner confirmed the
-readings mandolin top A6 and ukulele one octave per string (2026-12-22). Code: `Pass::checkPlucked`,
+readings mandolin top A6 and ukulele one octave per string (2026-12-22), and that a mandolin chord with two pitches
+on one course or more than four pitches stays red (2026-12-23). Code: `Pass::checkPlucked`,
 `Pass::pluckedTuning`; limits in `playabilityrules.h` (Mandolin, ...). Test `plucked` (`plucked-tests.mscx`,
 `plucked-single.mscx`, `plucked-import.musicxml` from `tools/playability/gen_plucked_tests.py`).
 
@@ -1177,24 +1192,31 @@ readings mandolin top A6 and ukulele one octave per string (2026-12-22). Code: `
   fits: no red from P2 / P3 and no P4 (the top would be an octave off). **Stated**: the String Data differs from every
   template of the id, a tuning text is in force (the guitar's `guitarStringText` with the instrument's string count:
   "Tuning: G C E A" names four; a scordatura naming as many strings, `scordaturaText`), or a TAB partner gave it.
+  A system text or a frame's text counts only when it names the instrument (mandolin, banjo, ukulele / uke) or the
+  score has no other fretted instrument with that string count (critic S4: a ukulele's "Tuning: G C E A" subtitle
+  retuned a mandolin). After an instrument change the kind and template are the new instrument's (critic S5).
   A TAB part with the same name or right after (as the guitar's) gives its String Data.
 - **What is read**: the guitar's moments (struck vs held, hidden notes out). Harmonic heads (diamond, circle) and slash
   / rhythm notes (`HEAD_SLASH`, or play off: MuseScore's slash commands) are left out of every P check.
 - **One player or a section**: plural names (Mandolins, Mandolini, Mandolinen, Banjos, Ukuleles), "I/II", "1 & 2", and
   numbered mandolin parts ("Mandolin I", "1st Mandolin", "Mandolino 2") when the score is a mandolin orchestra (two or
-  more mandolin parts, or a mandola / mandocello part). A "non div." text makes red possible again.
+  more mandolin parts, TAB partner staves not counted, or a mandola / mandocello part). A "non div." text makes red possible again.
 - **P1**: the mandolin's four courses of identical pairs (Blatter p. 288; K&G p. 353; Sevsay p. 226; derived one pitch
-  per course); tenor banjo four strings (Blatter p. 291); ukulele and baritone four strings (Blatter p. 289); the
+  per course; a mandolin chord with more than four pitches stays red, the owner 2026-12-23); tenor banjo four strings (Blatter p. 291); ukulele and baritone four strings (Blatter p. 289); the
   5-string banjo five only when the name says 5-string / five-string (Blatter pp. 290-291), else dark yellow above the
   String Data's count (Sevsay p. 227: 4 to 9 strings). A mandolin scordatura naming eight strings (pairs apart,
   "scord. G G D D A A E Eb"): red above 8, dark yellow above 4 (Sevsay p. 227: one string of a pair alone "quite
   difficult"), and P2 dark yellow.
 - **P2** (`fitGuitar`, no fret cap: no source gives these instruments' frets): no assignment of distinct strings /
-  courses with each note at or above its open string. Mandolin red when settled (the guitar's G2); banjo and ukulele
-  red only in a stated tuning (Blatter p. 291: "over twenty different tunings"; the ukulele's tuning differs between
-  Blatter p. 289 and Sevsay p. 227), else dark yellow "needs another tuning". Section, rolled, not settled: dark yellow.
+  courses with each note at or above its open string. Mandolin red when settled (the guitar's G2; two pitches on one
+  course, G3 + A3, stay red: the owner, 2026-12-23); banjo and ukulele red only in a stated tuning (Blatter p. 291:
+  "over twenty different tunings"; the ukulele's tuning differs between Blatter p. 289 and Sevsay p. 227), else dark
+  yellow "needs another tuning or voicing". Section, rolled, not settled: dark yellow.
+- **Runs** (P2, P3; critic review 2026-12-23: banjo strumming gave a row per chord): one row per run of moments with
+  the same pitches, verdict and reason, "(n times in b bars from bar x)"; a moment without the row or a silence of a
+  bar or longer ends it. Every note keeps its mark.
 - **P3**: below the lowest string of the tuning in force, red in a stated, settled tuning, else dark yellow.
-- **P4** (`frettedTop`; one row per run of the same note, the guitar's G4): mandolin A6 = the highest course + 17
+- **P4** (`frettedTop`; one row per run of the same note, the guitar's G4; a rest longer than a bar ends the run): mandolin A6 = the highest course + 17
   (Sevsay p. 226, Adler p. 104); banjo, both kinds: the highest open string of all strings + 14 (a major 9th, Blatter
   p. 291, Adler p. 107: standard 5-string G4 + 14 = A5, string V counts); ukulele highest + 12 (Blatter Ex. 6.29);
   baritone highest + 18 (Blatter p. 289, "12 to 18 frets"). Dark yellow: real instruments have more frets.
@@ -1215,9 +1237,9 @@ harmonics; banjo chord voicing (Blatter p. 291); a pick-adjacency rule; the banj
 Adler p. 787; MuseScore's G8vb clef follows Sevsay, rows name the sound).
 
 **MuseScore's range colour**: the templates' ranges differ from P4 in places (mandolin amateur top C#6 vs A6; Irish
-tenor banjo E5 vs F#5; baritone ukulele E5 vs A#5). The bands are in one function, `pluckedRangeBand`
-(playabilityrules.h, "Range bands for MuseScore's range colours"), for mscolour's coverage list: low = the lowest
-string as tuned, high = `frettedTop` only where P4 is shipped and the octave settled.
+tenor banjo E5 vs F#5; baritone ukulele E5 vs A#5). `checkPlucked` sets `rangeInside` from `pluckedRangeBand`
+(playabilityrules.h, "Range bands for MuseScore's range colours"): low = the lowest string as tuned (P3), high =
+`frettedTop` only where P4 is shipped and the octave settled (the mandolin); banjo and ukulele: the low end only.
 
 **Sweep** (2026-12-23, `~/MuseScore/orchestration-checker/research/false-alarm-sweep-organ-plucked.md`): 475 PDMX files
 (CC0 / public-domain licence field) with organ, mandolin, banjo or ukulele parts. P5 gave no row on 77 detected mandolin
