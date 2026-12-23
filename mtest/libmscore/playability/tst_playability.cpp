@@ -105,6 +105,7 @@ class TestPlayability : public QObject, public MTest
       void bowLengths();
       void soloDivisi();
       void choirRange();
+      void choirShared();
       void slurRepeats();
       void c1c3OnOldFixtures();
       void falseAlarms();
@@ -2182,6 +2183,11 @@ void TestPlayability::bowLengths()
       auto notes = [&](const char* a, const char* b, int n) { return QString("%1 %2 %3 (%4 notes)").arg(a, E, b).arg(n); };
       auto vln = [&](int bar, const char* staff, const QString& reason, int n) {
             return rowText(bar, staff, "outOfReach", reason, notes("A4", "B4", n)); };
+      const QString celloNote = "; the violin's limits as a lenient ceiling: the cello's bow is shorter, Sevsay p. 10, Adler p. 20";
+      // the cello (G-VC1): the violin's rows with the cello's notes and its note before the closing parenthesis
+      auto vc = [&](int bar, const char* staff, QString reason, int n) {
+            reason.insert(reason.size() - 1, celloNote);
+            return rowText(bar, staff, "outOfReach", reason, notes("C3", "D3", n)); };
       auto cb = [&](int bar, const QString& reason, int n, bool q3 = false) {
             return rowText(bar, "Contrabasses", "outOfReach", reason, q3 ? notes("A2", "A2", 3) : notes("A2", "B2", n)); };
       auto sb = [&](int bar, const QString& reason, int n, bool q3 = false) {
@@ -2202,11 +2208,24 @@ void TestPlayability::bowLengths()
             vln(38, "Violins", "slur 8.9 s, 8 quarter notes, at f" + sevW.arg(1).arg(4), 4),
             // a crescendo hairpin p -> f over bar 50 (the generator's docstring has the shares)
             vln(50, "Violins", "slur 8 s, 8 quarter notes, p" + D + "f (uses 550% of Sevsay p. 10, and 159% of Wagner p. 30)", 4),
-            // the soloist: over Sevsay AND 15 s
+            vln(53, "Violins", "slur 14.1 s, 16 quarter notes, at pp" + sevW.arg(12).arg(8), 8),
+            // the soloist: over Sevsay AND 15 s (bars 53-56, 14.1 s at pp: clean)
             vln(4, "Solo Violin", "slur 22.2 s at p" + sevF.arg(6), 10),
             vln(9, "Solo Violin", "slur 17.8 s at p" + sevF.arg(6), 8),
             vln(33, "Solo Violin", "slur 24 s at pp" + sevF.arg(12), 8),
-            // basses: over 4 s at p, mf, f, dark yellow (section and single player told apart); none at pp, ff; celli never
+            // the cello section and the solo cello: the violins' limits (G-VC1, owner 2026-12-22), never red
+            vc(4, "Violoncelli", "slur 22.2 s, 20 quarter notes, at p" + sevW.arg(6).arg(8), 10),
+            vc(9, "Violoncelli", "slur 17.8 s, 16 quarter notes, at p" + sevW.arg(6).arg(8), 8),
+            vc(16, "Violoncelli", "slur 6 s, 12 quarter notes, at f" + sevW.arg(1).arg(8), 6),
+            vc(28, "Violoncelli", "slur 8 s, 16 quarter notes, p" + D + "f (uses 467% of Sevsay p. 10, and 150% of Wagner p. 30)", 8),
+            vc(33, "Violoncelli", "slur 24 s, 16 quarter notes, at pp" + sevW.arg(12).arg(8), 8),
+            vc(38, "Violoncelli", "slur 8.9 s, 8 quarter notes, at f" + sevW.arg(1).arg(4), 4),
+            vc(50, "Violoncelli", "slur 8 s, 8 quarter notes, p" + D + "f (uses 550% of Sevsay p. 10, and 159% of Wagner p. 30)", 4),
+            vc(53, "Violoncelli", "slur 14.1 s, 16 quarter notes, at pp" + sevW.arg(12).arg(8), 8),
+            vc(4, "Solo Cello", "slur 22.2 s at p" + sevF.arg(6), 10),
+            vc(9, "Solo Cello", "slur 17.8 s at p" + sevF.arg(6), 8),
+            vc(33, "Solo Cello", "slur 24 s at pp" + sevF.arg(12), 8),
+            // basses: over 4 s at p, mf, f, dark yellow (section and single player told apart); none at pp, ff
             cb(1, "slur 8.9 s at p" + fors, 4),
             cb(4, "slur 22.2 s at p" + fors, 10),
             cb(9, "slur 17.8 s at p" + fors, 8),
@@ -2232,7 +2251,10 @@ void TestPlayability::bowLengths()
       compare(got, want);
 
       // the rules themselves
-      QCOMPARE(bowRules(lookup("strings.cello", "Violoncelli", 48)).valid, false);
+      BowRules vcs = bowRules(lookup("strings.cello", "Violoncelli", 48));
+      QVERIFY(vcs.valid && vcs.warn.size() == 2 && vcs.red.empty() && QString(vcs.warn[1]->cite) == "Wagner p. 30");
+      BowRules vc1 = bowRules(lookup("strings.cello", "Solo Cello", 42));
+      QVERIFY(vc1.valid && vc1.warn.size() == 2 && vc1.red.empty() && QString(vc1.warn[1]->cite) == "Flesch p. 64");
       QVERIFY(bowRules(lookup("strings.contrabass", "Contrabass", 43)).valid);          // a single bass: timed too
       QVERIFY(bowRules(lookup("strings.contrabass", "Contrabass", 43)).red.empty());     // never red
       BowRules vs = bowRules(lookup("strings.viola", "Violas", 48));
@@ -2327,16 +2349,22 @@ void TestPlayability::soloDivisi()
 //   tools/playability/gen_choir_tests.py
 //---------------------------------------------------------
 
+// the R6 message (G-CH7, gaps-plan-v2)
+static QString choirWhy(const char* voice, const char* lo, const char* hi, const char* src)
+      {
+      return QString::fromUtf8("outside every chorus range the sources give for a %1 section, %2–%3; Kennan & Grantham p. 394: "
+                               "the outer limits suit professional choruses, church and civic choirs keep to the practical range; "
+                               "Blatter p. 314: a professional choir may follow the solo voice ranges (section) (%4)")
+             .arg(voice, lo, hi, src);
+      }
+
 void TestPlayability::choirRange()
       {
+      auto why = choirWhy;
       using namespace Playability;
       MasterScore* score = readScore(DIR + "choir-tests.mscx");
       QVERIFY(score);
       PlayabilityResult r = Playability::analyse(score);
-      auto why = [](const char* voice, const char* lo, const char* hi, const char* src) {
-            return QString::fromUtf8("beyond every source's chorus range for a %1 section, %2–%3 (outer limits, for professional "
-                                     "choruses; church and civic choirs keep to the practical range, Kennan & Grantham p. 394) "
-                                     "(section) (%4)").arg(voice, lo, hi, src); };
       const QString sop = why("soprano", "Bb3", "A5", "Kennan & Grantham p. 393; Blatter Ex. 7.17");
       const QString ten = why("tenor", "Bb2", "A4", "Kennan & Grantham p. 393; Blatter Ex. 7.22");
       const QString bas = why("bass", "D2", "D4", "Kennan & Grantham p. 393; Blatter Ex. 7.26");
@@ -2361,6 +2389,100 @@ void TestPlayability::choirRange()
       QCOMPARE(voiceWords("Choir Alto"), 1);
       QCOMPARE(voiceWords("Sopranos/Altos"), 2);              // a closed-score staff: skipped
       QCOMPARE(voiceWords("Tenor-Bass Choir"), 2);
+      delete score;
+      }
+
+//---------------------------------------------------------
+//   choirShared: shared choir staves (G-CH1), "Chorus" with several lines (G-CH1b), grace notes (G-GR1), accented
+//   names (G-NAME), R5 on multi-part and pair names (G-CH2) and hidden notes (G-R5V). gaps-plan-v2;
+//   choir-shared-tests.mscx from tools/playability/gen_choir_tests.py (its docstring lists every bar)
+//---------------------------------------------------------
+
+void TestPlayability::choirShared()
+      {
+      using namespace Playability;
+      MasterScore* score = readScore(DIR + "choir-shared-tests.mscx");
+      QVERIFY(score);
+      PlayabilityResult r = Playability::analyse(score);
+      const QString sop = choirWhy("soprano", "Bb3", "A5", "Kennan & Grantham p. 393; Blatter Ex. 7.17");
+      const QString alt = choirWhy("alto", "F#3", "D5", "Kennan & Grantham p. 393; Blatter Ex. 7.20b");
+      const QString sa = choirWhy("soprano or alto", "F#3", "A5", "Kennan & Grantham p. 393; Blatter Ex. 7.17; Blatter Ex. 7.20b");
+      const QString ten = choirWhy("tenor", "Bb2", "A4", "Kennan & Grantham p. 393; Blatter Ex. 7.22");
+      const QString bas = choirWhy("bass", "D2", "D4", "Kennan & Grantham p. 393; Blatter Ex. 7.26");
+      QStringList want = {
+            // Sopranos/Altos: voice 1 = sopranos, voice 2 = altos while the other line is there; else both (union)
+            rowText(2, "Sopranos/Altos", "risky", sop, "B5"), rowText(3, "Sopranos/Altos", "risky", alt, "Eb5"),
+            rowText(4, "Sopranos/Altos", "risky", sop, "A3"), rowText(8, "Sopranos/Altos", "risky", sa, "B5"),
+            rowText(9, "Sopranos/Altos", "risky", alt, "Eb5"), rowText(10, "Sopranos/Altos", "risky", alt, "E5"),
+            rowText(2, "Tenors/Basses", "risky", ten, "A2"), rowText(4, "Tenors/Basses", "risky", ten, "Bb4"),
+            rowText(5, "Tenors/Basses", "risky", bas, "Eb4"), rowText(6, "Tenors/Basses", "risky", bas, "C#2"),
+            rowText(1, "Altos/Contraltos", "risky", alt, "Eb5"), rowText(1, "Coro: Soprani / Alti", "risky", alt, "Eb5"),
+            rowText(1, "Choir", "risky", sop, "B5"),
+            // grace notes: B5 and G3 (3 semitones below Bb3); A3 and Ab3 before Bb3 are scoops
+            rowText(1, "Sopranos", "risky", sop, "B5"), rowText(5, "Sopranos", "risky", sop, "G3"),
+            rowText(1, "Sopranos / Altos", "risky", alt, "Eb5"),
+            rowText(1, QString::fromUtf8("Ténors"), "risky", ten, "Bb4"), rowText(1, QString::fromUtf8("1.ers TÉNORS."), "risky", ten, "Bb4") };
+      // no rows: Soprano/Alto (singular), "Sopranos, Altos, Tenors", Sopranos/Tenors, Altos/Basses, Altos/Sopranos, Chorus
+      // (several lines), the solo Soprano's grace note, the hidden grace note
+      want.sort();
+      compare(htkRows(r, { "choirRange" }), want);
+      // a grace note's row and mark
+      for (const PlayabilityRow& row : r.rows)
+            if (row.kind == "choirRange" && row.staff == "Sopranos")
+                  QCOMPARE(row.grace, 0);
+      QStringList m = marks(score, r);
+      QVERIFY(m.contains("Sopranos | 0 | 83 | outOfReach"));          // the grace B5 of bar 1
+      QVERIFY(!m.contains("Sopranos | 3840 | 57 | outOfReach"));      // the scoop A3 of bar 3
+      QVERIFY(!m.contains("Sopranos | 9600 | 83 | outOfReach"));      // the hidden grace B5 of bar 6
+      // MuseScore's range colours (rangeInside): a pair staff's note against its own voice's band; "Chorus" with several
+      // lines (G-CH1b) has no band
+      auto inside = [&](int tick, int track) { return int(r.rangeInside.value(chordAt(score, tick, track)->notes().front(), 0)); };
+      QCOMPARE(inside(5760, 1), int(RANGE_LOW_INSIDE | RANGE_HIGH_INSIDE));      // bar 4, the altos' F#3
+      QCOMPARE(inside(5760, 0), int(RANGE_HIGH_INSIDE));                         // bar 4, the sopranos' A3, below Bb3
+      QCOMPARE(inside(0, 9 * VOICES), 0);                                        // Chorus, SATB in one staff
+
+      // R5 on the staves made for it
+      const QStringList r5 = { "TENOR LEAD", "Tenors 2", "BARI BASS", "Tenor I", "Soprano solo", "Sopranos I, II",
+                               "Soprani/Alti", "Sopranos + Altos", "Soprano 4" };
+      QStringList got;
+      for (const PlayabilityRow& row : r.rows)
+            if (row.kind == "tessitura" && r5.contains(row.staff))
+                  got << rowText(row.bar, row.staff, row.verdict, row.reason, row.notes);
+      got.sort();
+      auto why = [](int pct, const char* voice, const char* c, const char* lo, const char* hi) {
+            return QString::fromUtf8("only %1 % of the sung time lies within a 5th of the %2 central pitch %3 (%4–%5); "
+                                     "most of it should (75-80 %), trained singers may go beyond it (solo and section) (Blatter p. 380)")
+                   .arg(pct).arg(voice, c, lo, hi); };
+      const QString ten50 = why(50, "tenor", "B3", "E3", "F#4"), ten25 = why(25, "tenor", "B3", "E3", "F#4");
+      const QString sop25 = why(25, "soprano", "Bb4", "Eb4", "F5"), alt25 = why(25, "alto", "G4", "C4", "D5");
+      want = {
+            rowText(1, "Tenors 2", "risky", ten50, "A4"), rowText(2, "Tenors 2", "risky", ten50, "A4"),
+            rowText(1, "Tenor I", "risky", ten25, "A4"), rowText(2, "Tenor I", "risky", ten25, "A4"), rowText(3, "Tenor I", "risky", ten25, "A4"),
+            rowText(1, "Soprano solo", "risky", sop25, "A5"), rowText(2, "Soprano solo", "risky", sop25, "A5"),
+            rowText(3, "Soprano solo", "risky", sop25, "A5"),
+            rowText(1, "Sopranos I, II", "risky", sop25, "A5"), rowText(2, "Sopranos I, II", "risky", sop25, "A5"),
+            rowText(3, "Sopranos I, II", "risky", sop25, "A5"),
+            rowText(1, "Sopranos + Altos", "risky", alt25, "A3"), rowText(2, "Sopranos + Altos", "risky", alt25, "B3"),
+            rowText(3, "Sopranos + Altos", "risky", alt25, "A3") };
+      // clean: TENOR LEAD and BARI BASS (multi-part), Soprani/Alti (each voice inside its band), Soprano 4 (hidden notes)
+      want.sort();
+      compare(got, want);
+
+      // the name helpers
+      QCOMPARE(foldName(QString::fromUtf8("TÉNORS")), QString("tenors"));
+      QCOMPARE(foldName(QString::fromUtf8("Chœur")), QString::fromUtf8("chœur"));
+      QVERIFY(isChoirName(QString::fromUtf8("Ténors")) && isChoirName(QString::fromUtf8("1.ers TÉNORS.")));
+      VoiceWord up, low;
+      QVERIFY(pairVoices("Sopranos/Altos", "voice.soprano", &up, &low) && QString(up.id) == "voice.soprano" && QString(low.id) == "voice.alto");
+      QVERIFY(pairVoices("Tenors/Basses", "voice.tenor", &up, &low) && QString(low.id) == "voice.bass");
+      QVERIFY(pairVoices("Altos/Contraltos", "voice.alto", &up, &low) && QString(up.id) == "voice.alto" && QString(low.id) == "voice.alto");
+      QVERIFY(!pairVoices("Sopranos/Tenors", "voice.soprano", nullptr, nullptr));
+      QVERIFY(!pairVoices("Altos/Sopranos", "voice.alto", nullptr, nullptr));
+      QVERIFY(!pairVoices("Sopranos/Altos", "strings.violin", nullptr, nullptr));
+      QVERIFY(!pairVoices("Sopranos, Altos, Tenors", "voice.soprano", nullptr, nullptr));
+      QVERIFY(isMultiPartName("TENOR\nLEAD") && isMultiPartName("BARI\nBASS") && isMultiPartName("Soprano and Alto"));
+      QVERIFY(!isMultiPartName("Tenor\nI") && !isMultiPartName("Sopranos I, II") && !isMultiPartName("Soprano\nsolo")
+              && !isMultiPartName("Alto\n(Chorus)"));
       delete score;
       }
 

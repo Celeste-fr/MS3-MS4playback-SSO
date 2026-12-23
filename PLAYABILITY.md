@@ -366,7 +366,11 @@ headless test scores and their checked results are the parity tests.
   at its sounding pitch, inside the band (central pitch ± 7 semitones, both ends inside: soprano E♭4-F5) or not.
   Under 75 % inside (`R5_MIN_SHARE`, Blatter's 75-80 % at its lower end), every chord with notes outside is a "risky"
   row giving the share (rounded down) and those notes are marked; trained singers may go beyond it (Blatter p. 380).
-  Kind `tessitura`.
+  Kind `tessitura`. Hidden notes are not counted (G-R5V, 2026-12-22, as R6). A staff with a multi-part name
+  (`isMultiPartName`: the raw long name split on / & + , "and" "und" "et" and line breaks has two pieces with a voice
+  word or barbershop "lead" / "bari": MuseScore's TTBB / SSAA templates "TENOR\nLEAD", "BARI\nBASS", "Soprano and
+  Alto") is skipped (G-CH2), except a pair name (Choir ranges, R6 › shared staves): there each voice's notes count
+  towards its own centre, notes given to both towards both (inside if inside either band), a row per voice.
   Tests `malletChords`, `clarinetKey`, `stringGliss`, `vocalNotation`, `vocalTessitura` (r1r4-tests.mscx from
   `tools/playability/gen_r1r4_tests.py`, cases in its docstring) and `r1r4OnOldFixtures` (none of these kinds on the older
   fixtures, n1n2t-tests.mscx included). 52 pass, 1 skipped.
@@ -486,7 +490,11 @@ single player apart). Evidence and the critics' rounds: `~/MuseScore/orchestrati
   from his Fig. I-15). Never red.
 - Violin and viola, single player: Sevsay p. 10 and 15 s (Flesch p. 64, Askenfelt 1986 p. 1011); in practice "over 15 s".
   Never red (Flesch: longer is "used less in playing", not impossible).
-- Cello: not timed (no source prints a cello number; Wagner's counts are for violins and violas). Double bass section: dark
+- Cello (G-VC1, owner 2026-12-22, "yes" to the violin limit as a ceiling): timed against the violin's own limits,
+  section (Sevsay p. 10 and Wagner p. 30) and single player (Sevsay p. 10 and 15 s) apart, dark yellow only. No source
+  prints a cello number, but every one puts it at or below the violin's (Sevsay p. 10, Adler p. 20, Wagner p. 30, Del Mar
+  p. 72, Forsyth p. 390, Widor p. 181), so this never warns on a slur any source calls fine and misses the slurs between
+  the true cello limit and the violin's; the message says so. Double bass section: dark
   yellow over 4 s at p, mp, mf, f (Forsyth pp. 445-446), the message giving the remedy (break up the bowing, or "change
   bow at will": Adler p. 87); pp and ff not timed. Single bass: over 4 s at mf and f only, our inference from Forsyth
   (his reason is the bow, his passage a section's), Widor p. 186 (at p a change goes unnoticed, in a forte every attack
@@ -515,10 +523,37 @@ Altos, Tenors, Basses, Soprani, Bassi ..., or Choir / Chorus / Coro / Chor in th
 EVERY source's chorus range for its voice (`R6_RANGES`, sounding): soprano Bb3-A5, mezzo A3-D5, alto F#3-D5, tenor
 Bb2-A4, baritone G2-F4, bass D2-D4. Kennan p. 394: the outer limits are for professional choruses, church and civic
 choirs keep to the practical range; the message says so. A solo singer: no range rule (MuseScore's range colouring,
-V-D3 2026-10-11). Not checked: a staff named for several voices ("Sopranos/Altos": `voiceWords` > 1), MuseScore's
+V-D3 2026-10-11). Not checked: a staff named for several voices other than a pair name (below: "Sopranos/Tenors", "Altos/Sopranos",
+three voices), MuseScore's
 own SATB templates (singular names "Soprano", "Alto" ... read as soloists; rename the parts "Sopranos" etc.) and its
-closed-score templates (voice.female / voice.male ids). Grace notes are not checked.
-Test `choirRange` (`choir-tests.mscx` from `tools/playability/gen_choir_tests.py`).
+closed-score templates (voice.female / voice.male ids). The message (G-CH7, 2026-12-22) says the outer limits suit
+professional choruses (Kennan & Grantham p. 394) and that Blatter p. 314 lets a professional choir follow the solo
+voice ranges; Adler p. 639 has one chart for soloist and chorus.
+
+**Shared staves, grace notes, names (gaps-plan-v2, 2026-12-22; research/gaps-plan-v2.md).**
+- G-CH1, pair names: a choir part whose raw long name holds exactly two voice words of one class, the first ranked at
+  or above the second ("Sopranos/Altos", "Tenors/Basses", "Altos/Contraltos", "Coro: Soprani / Alti"; `pairVoices`),
+  with a voice.* id. A note goes to a voice by its voice track, never by pitch (stems up = the upper part, stems down
+  = the lower, regardless of pitch: Sevsay p. 31, Kennan & Grantham p. 31 for string divisi, Blatter p. 18; applied to
+  choir staves as our reading): a one-note chord in voice 1 is the first-named voice when voice 2 holds a chord or a
+  visible rest then, a one-note chord in voice 2 the second-named when voice 1 does. Everything else is both voices
+  (union: marked only outside both ranges): a chord of 2+ notes in one track (divisi, a hymnal's one-stem S+A), a
+  note with no partner line (or only invisible rests), voices 3-4. So an S2 note is never tested against the alto range;
+  the cost is missing alto notes above D5 inside the soprano range. Female + male pairs ("Sopranos/Tenors", one line
+  an octave apart, Blatter p. 383) and reversed names ("Altos/Sopranos") are still skipped.
+- G-CH1b: a choir part with no voice word ("Chorus", "Choir", "Coro") is skipped whole if it ever has a chord of 2+
+  notes or uses more than one voice track (an SATB reduction: one voice's range would test every line).
+- G-GR1: visible grace notes are tested, with the main chord's voice. A grace note 1 or 2 semitones below a main-chord
+  note inside the range (a scoop or lower neighbour) is not marked: a developer guard that only declines to mark, not
+  a sourced number. Grace notes stay out of R5 (no share of the time).
+- G-NAME: names are compared without diacritics ("Ténors", "1.ers TÉNORS."; `foldName`), "œ" kept.
+- Still not checked: singular names, MuseScore's closed-score templates (voice.female / voice.male), female + male and
+  reversed pairs, three or more voices on one staff (Blatter p. 3 vs Kennan & Grantham p. 31: the books disagree).
+  MuseScore's own range colour on a pair staff is the first voice's instrument's; where a note lies inside its own
+  voice's R6 band, MuseScore's red becomes its amateur dark yellow (MuseScore's range colours); put the lower voice on
+  its own staff to avoid MuseScore's colour altogether.
+Tests `choirRange` (`choir-tests.mscx`) and `choirShared` (`choir-shared-tests.mscx`), both from
+`tools/playability/gen_choir_tests.py`.
 
 ## A section's unmarked chord (2026-11-07)
 
@@ -898,14 +933,14 @@ celesta has no harp limits after the change):
 | Bowed strings (violin, viola, cello, double bass; solo and section) | yes | **no** (MuseScore's) | the lowest string as tuned: String Data, then a scordatura text in force (S1, "below the lowest string"); a natural or artificial harmonic S7/S8 approves is inside on both ends |
 | Guitar (G1-G8 family) | yes | yes | G3 the lowest string, G4 the highest string + 20 frets, as tuned (String Data, "6=D" texts, scordatura); a harmonic G7 recognises is inside on both ends |
 | Woodwinds and brass with a T1 range in `playabilitywinds.h` (piccolo, flute, alto flute, oboe, English horn, clarinets in Bb / A / Eb, bass clarinet, bassoon, contrabassoon, sopranino to bass saxophones, horn, trumpets in Bb / C, cornet, flugelhorn, Eb bass trumpet, trombones (tenor, bass, alto), tubas, euphonium) | yes | yes | T1, rangeLo-rangeHi, sounding |
-| Choir parts (R6: a choir name, one voice word, voice.soprano / mezzo-soprano / alto / tenor / baritone / bass) | yes | yes | `R6_RANGES` (e.g. sopranos Bb3-A5) |
+| Choir parts (R6: a choir name, one voice word, voice.soprano / mezzo-soprano / alto / tenor / baritone / bass; a pair name such as "Sopranos/Altos", G-CH1; not a voiceless "Chorus" holding several lines, G-CH1b) | yes | yes | `R6_RANGES` (e.g. sopranos Bb3-A5); on a pair staff the band of the note's voice by voice track, both voices' (either range) where the voice is not known; set in `checkChoirRange` |
 | Accordion, right hand | yes | yes | A1's concert piano accordion F3-A6, on the key (written pitch without ottava / octave-clef shift) |
 | Accordion, left hand under free bass | yes | yes | A6, E1-C#6, on the sound |
 | Timpani | yes | yes | P1, the lowest drum's bottom to the highest drum's top: D2-A3, D2-C4 when the part names a fifth drum (its names, or a staff text such as "5 drums" or "piccolo timpano", `timpaniFifth`). MuseScore's timpani template (professional C2-D4) already holds D2-C4: this matters only for a user-edited range |
 | Harp | yes | yes | H1, a string for the note: C1-G7 by its spelling (Cb1-G#7). MuseScore's harp template (professional B0-G#7) already holds it: this matters only for a user-edited range |
 
 **Not covered** (MuseScore's colour stays as stock): solo voices (R5 is a tessitura, not a range), staves for several
-voices ("Sopranos/Altos"), woodwinds and brass without a T1 range (bass flute, oboe d'amore, heckelphone, clarinets in C /
+voices other than pair names ("Sopranos/Tenors", "Altos/Sopranos", three voices), woodwinds and brass without a T1 range (bass flute, oboe d'amore, heckelphone, clarinets in C /
 D, alto clarinet, basset horn, contra-alto and contrabass clarinets, C and Bb bass trumpets, Wagner tubas, alto horns,
 mellophone), every recorder and other early wind, the accordion's standard (Stradella) bass, keyboards (K1 is a span
 check), mallets and chimes, the top of the bowed strings, and any instrument the checker does not know. Brass fingering

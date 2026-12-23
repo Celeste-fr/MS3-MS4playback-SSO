@@ -2368,108 +2368,288 @@ void Pass::checkVocalNotation(Part* part, const QString& staffName)
       }
 
 //---------------------------------------------------------
+//   Shared choir staves (gaps-plan-v2, G-CH1 / G-CH2): on a PAIR NAME staff (pairVoices: "Sopranos/Altos")
+//   a note is given to a voice by its voice track, never by its pitch: stems up = the upper part, stems
+//   down = the lower part, regardless of the pitches (Sevsay p. 31, Kennan & Grantham p. 31 for string
+//   divisi on one staff, Blatter p. 18; applying them to SA / TB choir staves is OUR READING). A one-note
+//   chord in voice 1 is the first-named voice when voice 2 holds a chord or a visible rest at that moment,
+//   a one-note chord in voice 2 the second-named when voice 1 does; everything else (a chord of 2+ notes in
+//   one track: divisi or a hymnal's one-stem S+A; a note with no partner line; voices 3-4) is UNION: both
+//   voices, inside if inside either range.
+//---------------------------------------------------------
+
+enum class SharedVoice { UPPER, LOWER, UNION };
+
+struct TrackPresence {
+      std::map<int, std::pair<int, bool>> spans;   // tick -> [end, a chord or a visible rest]
+      bool at(int tick) const
+            {
+            auto it = spans.upper_bound(tick);
+            if (it == spans.begin())
+                  return false;
+            --it;
+            return tick < it->second.first && it->second.second;
+            }
+      };
+
+static std::map<int, TrackPresence> trackPresence(Score* score, Part* part)
+      {
+      std::map<int, TrackPresence> out;
+      for (Segment* s = score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
+            for (int track = part->startTrack(); track < part->endTrack(); ++track) {
+                  Element* e = s->element(track);
+                  if (!e || !e->isChordRest())
+                        continue;
+                  ChordRest* cr = toChordRest(e);
+                  const int tick = cr->tick().ticks();
+                  out[track].spans[tick] = { tick + cr->actualTicks().ticks(), e->isChord() || e->visible() };
+                  }
+      return out;
+      }
+
+static SharedVoice sharedVoice(const Chord* c, const std::map<int, TrackPresence>& presence)
+      {
+      if (c->notes().size() != 1)
+            return SharedVoice::UNION;
+      const int v = c->track() % VOICES, base = c->track() - v, tick = c->tick().ticks();
+      auto present = [&](int track) { auto p = presence.find(track); return p != presence.end() && p->second.at(tick); };
+      if (v == 0 && present(base + 1))
+            return SharedVoice::UPPER;
+      if (v == 1 && present(base))
+            return SharedVoice::LOWER;
+      return SharedVoice::UNION;
+      }
+
+//---------------------------------------------------------
 //   checkVocalTessitura (R5)
 //    voice parts with a central pitch (R5_CENTRES by voice id; others not checked): every staff and
-//    voice of the part, each sung note's time in seconds (the tempo map, secondsBetween; ties merged,
-//    rests left out, grace notes not counted) at its sounding pitch, inside the band (central pitch
+//    voice of the part, each sung (visible) note's time in seconds (the tempo map, secondsBetween; ties
+//    merged, rests left out, grace notes not counted) at its sounding pitch, inside the band (central pitch
 //    ± R5_BAND, both ends inside) or outside. Under R5_MIN_SHARE inside, every chord with notes
 //    outside is a row and those notes are marked (Blatter p. 380).
+//    G-CH2: a staff with a MULTI-PART NAME ("TENOR\nLEAD", "BARI\nBASS") is skipped, except a PAIR NAME:
+//    there each voice's notes (sharedVoice) count towards its own centre; UNION notes count for both voices
+//    and are inside if inside either band; a row per voice under R5_MIN_SHARE.
 //---------------------------------------------------------
 
 void Pass::checkVocalTessitura(Part* part, const QString& staffName)
       {
       QString id, name;
       partIdName(part, &id, &name);
-      const VoiceCentre* centre = nullptr;
-      for (const VoiceCentre& c : R5_CENTRES)
-            if (id == c.id)
-                  centre = &c;
-      if (!centre)
+      auto centreOf = [](const QString& vid) -> const VoiceCentre* {
+            for (const VoiceCentre& c : R5_CENTRES)
+                  if (vid == c.id)
+                        return &c;
+            return nullptr;
+            };
+      VoiceWord up, low;
+      const bool pair = pairVoices(name, id, &up, &low) && QString(up.id) != low.id;
+      if (!pair && isMultiPartName(name))
+            return;                     // a staff for several parts: one centre would measure the others' notes
+      const VoiceCentre* centres[2] = { pair ? centreOf(up.id) : centreOf(id), pair ? centreOf(low.id) : nullptr };
+      if (!centres[0] || (pair && !centres[1]))
             return;
-      const int lo = centre->pitch - R5_BAND, hi = centre->pitch + R5_BAND;
-      double inside = 0, outside = 0;
-      std::vector<std::pair<Chord*, std::vector<Note*>>> out;
+      struct Tally { double inside = 0, outside = 0; std::vector<std::pair<Chord*, std::vector<Note*>>> out; };
+      Tally tally[2];
+      auto inBand = [&](int v, int p) { return p >= centres[v]->pitch - R5_BAND && p <= centres[v]->pitch + R5_BAND; };
+      const std::map<int, TrackPresence> presence = pair ? trackPresence(_score, part) : std::map<int, TrackPresence>();
       for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
             for (int track = part->startTrack(); track < part->endTrack(); ++track) {
                   Element* e = s->element(track);
                   if (!e || !e->isChord())
                         continue;
                   Chord* c = toChord(e);
+                  const SharedVoice sv = pair ? sharedVoice(c, presence) : SharedVoice::UPPER;
                   std::vector<Note*> farNotes;
+                  double in = 0, outSecs = 0;
                   for (Note* n : c->notes()) {
-                        if (n->tieBack())
-                              continue;
+                        if (n->tieBack() || !n->visible())
+                              continue;           // G-R5V: a hidden note is not sung
                         const Chord* lc = n->lastTiedNote()->chord();
                         const double secs = secondsBetween(c->tick().ticks(), (lc->tick() + lc->actualTicks()).ticks());
-                        if (n->ppitch() >= lo && n->ppitch() <= hi)
-                              inside += secs;
+                        const int p = n->ppitch();
+                        const bool inside = sv == SharedVoice::UPPER ? inBand(0, p)
+                                          : sv == SharedVoice::LOWER ? inBand(1, p)
+                                          : (inBand(0, p) || inBand(1, p));
+                        if (inside)
+                              in += secs;
                         else {
-                              outside += secs;
+                              outSecs += secs;
                               farNotes.push_back(n);
                               }
                         }
-                  if (!farNotes.empty())
-                        out.push_back({ c, farNotes });
+                  for (int v = 0; v < (pair ? 2 : 1); ++v) {
+                        if ((sv == SharedVoice::UPPER && v != 0) || (sv == SharedVoice::LOWER && v != 1))
+                              continue;
+                        tally[v].inside += in;
+                        tally[v].outside += outSecs;
+                        if (!farNotes.empty())
+                              tally[v].out.push_back({ c, farNotes });
+                        }
                   }
-      if (inside + outside <= 0 || inside / (inside + outside) >= R5_MIN_SHARE)
-            return;
-      const int pct = int(std::floor(100 * inside / (inside + outside)));
-      QString voice = QString(centre->id).mid(6);
-      if (voice == "child")
-            voice = "boy soprano";
-      const QString reason = QString::fromUtf8("only %1 % of the sung time lies within a 5th of the %2 central pitch %3 (%4–%5); "
-                                               "most of it should (75-80 %), trained singers may go beyond it (solo and section) "
-                                               "(Blatter p. 380)")
-                             .arg(pct).arg(voice, tpcName(centre->tpc, centre->pitch),
-                                           tpcName(centre->tpc - 1, lo), tpcName(centre->tpc + 1, hi));
-      for (const auto& o : out) {
-            QStringList names;
-            for (Note* n : o.second) {
-                  markOver(n, PlayMark::OUT_OF_REACH);
-                  names << tpcName(n->tpc1(), n->ppitch());
+      for (int v = 0; v < (pair ? 2 : 1); ++v) {
+            const Tally& t = tally[v];
+            const VoiceCentre* centre = centres[v];
+            if (t.inside + t.outside <= 0 || t.inside / (t.inside + t.outside) >= R5_MIN_SHARE)
+                  continue;
+            const int lo = centre->pitch - R5_BAND, hi = centre->pitch + R5_BAND;
+            const int pct = int(std::floor(100 * t.inside / (t.inside + t.outside)));
+            QString voice = QString(centre->id).mid(6);
+            if (voice == "child")
+                  voice = "boy soprano";
+            const QString reason = QString::fromUtf8("only %1 % of the sung time lies within a 5th of the %2 central pitch %3 (%4–%5); "
+                                                     "most of it should (75-80 %), trained singers may go beyond it (solo and section) "
+                                                     "(Blatter p. 380)")
+                                   .arg(pct).arg(voice, tpcName(centre->tpc, centre->pitch),
+                                                 tpcName(centre->tpc - 1, lo), tpcName(centre->tpc + 1, hi));
+            for (const auto& o : t.out) {
+                  QStringList names;
+                  for (Note* n : o.second) {
+                        markOver(n, PlayMark::OUT_OF_REACH);
+                        names << tpcName(n->tpc1(), n->ppitch());
+                        }
+                  const int tick = o.first->tick().ticks();
+                  addRow(tick, tick, o.first->track(), staffName, "tessitura", "risky", reason, names.join(" + "));
+                  _res.outOfReach++;
                   }
-            const int tick = o.first->tick().ticks();
-            addRow(tick, tick, o.first->track(), staffName, "tessitura", "risky", reason, names.join(" + "));
-            _res.outOfReach++;
             }
       }
 
 //---------------------------------------------------------
 //   checkChoirRange (R6, playabilityrules.h): one row per chord with notes outside the chorus range
+//    G-CH1: on a PAIR NAME staff each note is tested against its voice's range (sharedVoice; UNION: marked
+//    only when outside both). G-CH1b: a choir part with no voice word ("Chorus") that ever has a chord of
+//    2+ notes or uses more than one voice track holds several lines: skipped whole. G-GR1: the visible grace
+//    notes of each main chord are tested too, with the main chord's voice; a grace note 1 or 2 semitones
+//    below a main-chord note inside the range is a scoop or lower neighbour and is not marked (a developer
+//    guard that only declines to mark, not a sourced number).
 //---------------------------------------------------------
 
 void Pass::checkChoirRange(Part* part, const QString& staffName)
       {
       QString id, name;
       partIdName(part, &id, &name);
-      if (!isChoirName(name) || voiceWords(name) > 1)
-            return;                     // a staff for several voices ("Sopranos/Altos"): whose range is unknown
-      const ChoirRange* rg = nullptr;
-      for (const ChoirRange& c : R6_RANGES)
-            if (id == c.id)
-                  rg = &c;
-      if (!rg)
+      if (!isChoirName(name))
             return;
-      const QString reason = QString::fromUtf8("beyond every source's chorus range for a %1 section, %2–%3 (outer limits, "
-                                               "for professional choruses; church and civic choirs keep to the practical "
-                                               "range, Kennan & Grantham p. 394) (section) (%4)")
-                             .arg(rg->voice, tpcName(rg->loTpc, rg->lo), tpcName(rg->hiTpc, rg->hi), rg->sources);
+      auto rangeOf = [](const QString& vid) -> const ChoirRange* {
+            for (const ChoirRange& c : R6_RANGES)
+                  if (vid == c.id)
+                        return &c;
+            return nullptr;
+            };
+      VoiceWord up, low;
+      const bool pair = pairVoices(name, id, &up, &low);
+      const int words = voiceWords(name);
+      if (!pair && words > 1)
+            return;                     // a staff for several voices of unknown assignment ("Sopranos/Tenors", "Altos/Sopranos")
+      struct Band { int lo, loTpc, hi, hiTpc; QString voice, sources; };
+      auto band = [](const ChoirRange* r) { return Band { r->lo, r->loTpc, r->hi, r->hiTpc, r->voice, r->sources }; };
+      Band bands[3];                    // UPPER, LOWER, UNION
+      if (pair) {
+            const ChoirRange* ru = rangeOf(up.id);
+            const ChoirRange* rl = rangeOf(low.id);
+            if (!ru || !rl)
+                  return;
+            bands[0] = band(ru);
+            bands[1] = band(rl);
+            Band& u = bands[2];
+            u = bands[0];
+            if (rl->lo < u.lo) {
+                  u.lo = rl->lo;
+                  u.loTpc = rl->loTpc;
+                  }
+            if (rl->hi > u.hi) {
+                  u.hi = rl->hi;
+                  u.hiTpc = rl->hiTpc;
+                  }
+            if (ru != rl) {
+                  u.voice = QString(ru->voice) + " or " + rl->voice;
+                  QStringList src = QString(ru->sources).split("; ");
+                  for (const QString& x : QString(rl->sources).split("; "))
+                        if (!src.contains(x))
+                              src << x;
+                  u.sources = src.join("; ");
+                  }
+            }
+      else {
+            const ChoirRange* rg = rangeOf(id);
+            if (!rg)
+                  return;
+            bands[0] = bands[1] = bands[2] = band(rg);
+            }
+      if (!pair && words == 0) {
+            // G-CH1b: "Chorus" / "Choir" / "Coro" holding several lines (an SATB reduction): one voice's range is unknown
+            std::set<int> tracks;
+            bool chords = false;
+            for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
+                  for (int track = part->startTrack(); track < part->endTrack(); ++track) {
+                        Element* e = s->element(track);
+                        if (!e || !e->isChord())
+                              continue;
+                        tracks.insert(track);
+                        chords |= toChord(e)->notes().size() > 1;
+                        }
+            if (chords || tracks.size() > 1)
+                  return;
+            }
+      auto reason = [](const Band& b) {
+            return QString::fromUtf8("outside every chorus range the sources give for a %1 section, %2–%3; Kennan & Grantham "
+                                     "p. 394: the outer limits suit professional choruses, church and civic choirs keep to the "
+                                     "practical range; Blatter p. 314: a professional choir may follow the solo voice ranges "
+                                     "(section) (%4)")
+                   .arg(b.voice, tpcName(b.loTpc, b.lo), tpcName(b.hiTpc, b.hi), b.sources);
+            };
+      const std::map<int, TrackPresence> presence = pair ? trackPresence(_score, part) : std::map<int, TrackPresence>();
       for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
             for (int track = part->startTrack(); track < part->endTrack(); ++track) {
                   Element* e = s->element(track);
                   if (!e || !e->isChord())
                         continue;
+                  Chord* c = toChord(e);
+                  const Band& b = bands[pair ? int(sharedVoice(c, presence)) : 0];
+                  auto inside = [&](int p) { return p >= b.lo && p <= b.hi; };
+                  const int tick = s->tick().ticks();
+                  // MuseScore's range colours: the R6 band of the note's voice (union: either), only while the part's
+                  // first instrument (whose name and id R6 reads) is in force
+                  if (part->instrument(s->tick()) == part->instrument()) {
+                        for (const Chord* g : c->graceNotes())
+                              for (const Note* n : g->notes())
+                                    inRange(n, n->ppitch() >= b.lo, n->ppitch() <= b.hi);
+                        for (const Note* n : c->notes())
+                              inRange(n, n->ppitch() >= b.lo, n->ppitch() <= b.hi);
+                        }
+                  const QVector<Chord*>& graces = c->graceNotes();
+                  for (int g = 0; g < graces.size(); ++g) {
+                        QStringList names;
+                        for (Note* n : graces[g]->notes()) {
+                              const int p = n->ppitch();
+                              if (!n->visible() || n->tieBack() || inside(p))
+                                    continue;
+                              bool scoop = false;
+                              for (Note* m : c->notes())
+                                    if (inside(m->ppitch()) && (m->ppitch() - p == 1 || m->ppitch() - p == 2))
+                                          scoop = true;
+                              if (scoop)
+                                    continue;
+                              markOver(n, PlayMark::OUT_OF_REACH);
+                              names << tpcName(n->tpc1(), p);
+                              }
+                        if (names.isEmpty())
+                              continue;
+                        addRow(tick, tick, track, staffName, "choirRange", "risky", reason(b), names.join(" + "));
+                        _res.rows.back().grace = g;
+                        _res.outOfReach++;
+                        }
                   QStringList names;
-                  for (Note* n : toChord(e)->notes()) {
-                        if (!n->visible() || n->tieBack() || (n->ppitch() >= rg->lo && n->ppitch() <= rg->hi))
+                  for (Note* n : c->notes()) {
+                        if (!n->visible() || n->tieBack() || inside(n->ppitch()))
                               continue;
                         markOver(n, PlayMark::OUT_OF_REACH);
                         names << tpcName(n->tpc1(), n->ppitch());
                         }
                   if (names.isEmpty())
                         continue;
-                  const int tick = s->tick().ticks();
-                  addRow(tick, tick, track, staffName, "choirRange", "risky", reason, names.join(" + "));
+                  addRow(tick, tick, track, staffName, "choirRange", "risky", reason(b), names.join(" + "));
                   _res.outOfReach++;
                   }
       }
@@ -2477,23 +2657,17 @@ void Pass::checkChoirRange(Part* part, const QString& staffName)
 //---------------------------------------------------------
 //   rangeBands: MuseScore's range colours (PLAYABILITY.md › MuseScore's range colours). Per note, the
 //   ends of the checker's own range it lies inside, for the families whose range is read here: woodwinds
-//   and brass with a T1 range (windData's rangeLo-rangeHi, the instrument in force at the chord), R6 choir
-//   parts (the checks' own conditions), timpani (P1: the lowest drum's bottom to the highest drum's top,
-//   the piccolo drum when the part names one), harp (H1: a string for the note, C1-G7 by its spelling).
-//   The bowed strings (lowest string), guitar (G3 / G4) and accordion (A1 / A6) are read in their own
-//   passes, where the tuning and the hand are known.
+//   and brass with a T1 range (windData's rangeLo-rangeHi, the instrument in force at the chord), timpani
+//   (P1: the lowest drum's bottom to the highest drum's top, the piccolo drum when the part names one), harp
+//   (H1: a string for the note, C1-G7 by its spelling).
+//   The bowed strings (lowest string), guitar (G3 / G4), accordion (A1 / A6) and choir parts (R6 with G-CH1's
+//   voice per note) are read in their own passes.
 //---------------------------------------------------------
 
 void Pass::rangeBands(Part* part)
       {
-      QString id, name;
-      partIdName(part, &id, &name);
-      const ChoirRange* choir = nullptr;
-      if (isChoirName(name) && voiceWords(name) <= 1)
-            for (const ChoirRange& c : R6_RANGES)
-                  if (id == c.id)
-                        choir = &c;
-      // choir, timpani and harp come from the part's first instrument (partIdName, familyOf), as their checks: only
+      // choir parts: set in checkChoirRange, where the voice of each note on a shared staff is known (G-CH1)
+      // timpani and harp come from the part's first instrument (partIdName, familyOf), as their checks: only
       // while that instrument is in force (a harp part changed to celesta has no harp limits)
       const Instrument* first = part->instrument();
       const Family f = familyOf(part);
@@ -2518,8 +2692,6 @@ void Pass::rangeBands(Part* part)
                   inRange(n, p >= wd->rangeLo, p <= wd->rangeHi);
             if (!firstInstrument)
                   return;
-            if (choir)
-                  inRange(n, p >= choir->lo, p <= choir->hi);
             if (timpHi >= timpLo)
                   inRange(n, p >= timpLo, p <= timpHi);
             if (f == Family::HARP) {

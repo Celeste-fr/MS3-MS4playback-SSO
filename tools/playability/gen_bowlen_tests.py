@@ -3,8 +3,10 @@
 (playabilityrules.h above BowSource; orchestration-checker/research/bow-table-decision.md) for
 tst_playability::bowLengths.
 
-Five staves play the same slurs (alternating notes, 4/4): Violins (section), Solo Violin, Violoncelli (section:
-never timed), Contrabasses (section), Solo Contrabass (single player; a plain "Contrabass" would be a section in a score laid out as an orchestra). Section violins warn only over BOTH Sevsay
+Six staves play the same slurs (alternating notes, 4/4): Violins (section), Solo Violin, Violoncelli (section), Contrabasses
+(section), Solo Contrabass (single player; a plain "Contrabass" would be a section in a score laid out as an orchestra),
+Solo Cello. The cello section and the solo cello are timed exactly as the violin section and the solo violin (G-VC1,
+owner 2026-12-22: the violin's limits as a lenient ceiling, never red), so their rows are the violins'. Section violins warn only over BOTH Sevsay
 (12 / 6 / 3 / 1 / 0.5 s) and Wagner (at ♩ <= 72: 8 quarters pp-mf, 4 at f/ff; faster: 16 / 8); the soloist over
 Sevsay and 15 s; every bass (section or single) dark yellow over 4 s at p, mf, f (Forsyth; never red: Blatter p. 68).
   bars 1-2    ♩ = 54, p, halves, 8 q = 8.9 s    Wagner Fig. I-14 (2 bars per bow): violins clean; basses warn
@@ -26,13 +28,15 @@ Sevsay and 15 s; every bass (section or single) dark yellow over 4 s at p, mf, f
               velocities) over bar 50, read at the middle of each 16th of the bar: 8 at p (<= 72, 2 s), 5 at mf (<= 88,
               1.25 s), 3 at f (0.75 s), then bar 51 at f (4 s). Violins: Sevsay 2/6 + 1.25/3 + 4.75/1 = 550%, Wagner
               (♩ <= 72) 2/8 + 1.25/8 + 4.75/4 = 159%: warn; solo 8/15: clean; basses 8/4 = 200%: warn
+  bars 53-56  ♩ = 68, pp, 16 q = 14.1 s          violins warn (Sevsay 12 s, Wagner 8); solo clean (under 15 s); basses:
+                                                no pp limit
 Run: python3 tools/playability/gen_bowlen_tests.py
 """
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', '..', 'mtest', 'libmscore', 'playability', 'bowlen-tests.mscx')
-BARS = 51
+BARS = 56
 FULL = '<Rest><durationType>measure</durationType><duration>4/4</duration></Rest>'
 # first bar, bars, dynamic at the start, {bar: dynamic inside}, note value, text at the start
 CASES = [(1, 2, 'p', {}, 'half', ''), (4, 5, 'p', {}, 'half', ''), (9, 4, 'p', {}, 'half', ''),
@@ -40,15 +44,16 @@ CASES = [(1, 2, 'p', {}, 'half', ''), (4, 5, 'p', {}, 'half', ''), (9, 4, 'p', {
          (21, 3, 'pp', {}, 'half', ''), (25, 2, 'ff', {}, 'half', ''), (28, 4, 'p', {30: 'f'}, 'half', ''),
          (33, 4, 'pp', {}, 'half', ''), (38, 2, 'f', {}, 'half', ''), (41, 1, 'p', {}, 'q3', ''),
          (43, 4, 'pp', {}, 'half', 'change bow at will'), (48, 1, 'p', {}, 'q3', 'free bowing'),
-         (50, 2, 'p', {51: 'f'}, 'half', '')]
+         (50, 2, 'p', {51: 'f'}, 'half', ''), (53, 4, 'pp', {}, 'half', '')]
 HAIRPIN = 50   # a crescendo hairpin over bar 50, from its p to the f at bar 51
-TEMPO = {1: 54, 14: 44, 16: 120, 33: 40, 38: 54, 41: 40, 50: 60}
+TEMPO = {1: 54, 14: 44, 16: 120, 33: 40, 38: 54, 41: 40, 50: 60, 53: 68}
 STAVES = [  # name, instrument id, program, clef, low (pitch, tpc), high (pitch, tpc)
     ('Violins', 'strings.violin', 48, 'G', (69, 17), (71, 19)),
     ('Solo Violin', 'strings.violin', 40, 'G', (69, 17), (71, 19)),
     ('Violoncelli', 'strings.cello', 48, 'F', (48, 14), (50, 16)),
     ('Contrabasses', 'strings.contrabass', 48, 'F', (45, 17), (47, 19)),
     ('Solo Contrabass', 'strings.contrabass', 43, 'F', (45, 17), (47, 19)),
+    ('Solo Cello', 'strings.cello', 42, 'F', (48, 14), (50, 16)),
 ]
 
 

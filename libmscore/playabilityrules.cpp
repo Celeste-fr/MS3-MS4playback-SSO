@@ -789,6 +789,15 @@ BowRules bowRules(const StringInstrument& in)
             r.valid = true;
             r.warn = { &SEVSAY, in.section ? &WAGNER : &FLESCH };
             }
+      else if (in.name == "Cello") {
+            // G-VC1 (owner 2026-12-22): the violin's own limits as a lenient ceiling, section and single player apart,
+            // never red. Every source puts the cello's bow at or below the violin's (Sevsay p. 10 "respectively shorter",
+            // Adler p. 20, Wagner p. 30, Del Mar p. 72), so this misses slurs between the true cello limit and the
+            // violin's, never warns on one a source calls fine.
+            r.valid = true;
+            r.warn = { &SEVSAY, in.section ? &WAGNER : &FLESCH };
+            r.note = "the violin's limits as a lenient ceiling: the cello's bow is shorter, Sevsay p. 10, Adler p. 20";
+            }
       else if (in.name == "Double bass") {
             r.valid = true;
             r.warn = { in.section ? &FORSYTH : &FORSYTH_ONE };
@@ -963,24 +972,78 @@ int divState(const QString& text)
       return -1;
       }
 
+QString foldName(const QString& name)
+      {
+      // G-NAME: "Ténors", "TÉNORS" as "tenors" (NFD, the combining marks dropped); "œ" has no decomposition and stays
+      const QString d = name.normalized(QString::NormalizationForm_D);
+      QString out;
+      out.reserve(d.size());
+      for (const QChar c : d)
+            if (c.category() != QChar::Mark_NonSpacing)
+                  out += c;
+      return out.toLower();
+      }
+
 bool isChoirName(const QString& name)
       {
       static const QRegularExpression CHOIR(QString::fromUtf8(
             "(^|[^a-z])(sopranos|soprani|mezzos|mezzo-sopranos|altos|alti|contraltos|tenors|tenori|baritones|baritoni|"
             "basses|bassi|choir|chorus|coro|chor|chœur|choeur)([^a-z]|$)"));
-      return CHOIR.match(name.toLower()).hasMatch();
+      return CHOIR.match(foldName(name)).hasMatch();
+      }
+
+// the voice words of a name in the order they first appear, one per voice stem (as voiceWords counts them)
+std::vector<VoiceWord> voiceWordList(const QString& name)
+      {
+      struct Stem { const char* stem; const char* id; int rank; const char* voice; };
+      static const Stem STEMS[] = {
+            { "sopran", "voice.soprano", 1, "soprano" }, { "mezzo", "voice.mezzo-soprano", 2, "mezzo" },
+            { "alt", "voice.alto", 3, "alto" }, { "contralt", "voice.alto", 3, "alto" },
+            { "tenor", "voice.tenor", 4, "tenor" }, { "barit", "voice.baritone", 5, "baritone" },
+            { "bass", "voice.bass", 6, "bass" } };
+      QString low = foldName(name);
+      low.replace(QRegularExpression("mezzo[\\s-]*sopran"), "mezzo");     // one voice
+      std::vector<VoiceWord> out;
+      for (const Stem& w : STEMS) {
+            QRegularExpressionMatch m = QRegularExpression(QString("(^|[^a-z])") + w.stem + "[a-z]*").match(low);
+            if (m.hasMatch())
+                  out.push_back({ m.capturedStart(0) + m.capturedLength(1), w.id, w.rank, w.voice });
+            }
+      std::stable_sort(out.begin(), out.end(), [](const VoiceWord& a, const VoiceWord& b) { return a.pos < b.pos; });
+      return out;
       }
 
 int voiceWords(const QString& name)
       {
-      static const char* WORDS[] = { "sopran", "mezzo", "alt", "contralt", "tenor", "barit", "bass" };
-      int n = 0;
-      QString low = name.toLower();
-      low.replace(QRegularExpression("mezzo[\\s-]*sopran"), "mezzo");     // one voice
-      for (const char* w : WORDS)
-            if (QRegularExpression(QString("(^|[^a-z])") + w + "[a-z]*").match(low).hasMatch())
-                  ++n;
-      return n;
+      return int(voiceWordList(name).size());
+      }
+
+bool pairVoices(const QString& rawName, const QString& id, VoiceWord* upper, VoiceWord* lower)
+      {
+      if (!id.startsWith("voice."))
+            return false;
+      std::vector<VoiceWord> w = voiceWordList(rawName);
+      if (w.size() != 2)
+            return false;
+      const bool female0 = w[0].rank <= 3, female1 = w[1].rank <= 3;
+      if (female0 != female1 || w[0].rank > w[1].rank)
+            return false;           // "Sopranos/Tenors" (one line an octave apart, Blatter p. 383), "Altos/Sopranos"
+      if (upper)
+            *upper = w[0];
+      if (lower)
+            *lower = w[1];
+      return true;
+      }
+
+bool isMultiPartName(const QString& rawName)
+      {
+      static const QRegularExpression SPLIT("[/&+,\\n\\r\\x{2028}]| and | und | et ");
+      static const QRegularExpression PART_WORD("(^|[^a-z])(sopran|mezzo|alt|contralt|tenor|barit|bass|lead|bari)");
+      int parts = 0;
+      for (const QString& piece : foldName(rawName).split(SPLIT))
+            if (PART_WORD.match(piece).hasMatch())
+                  ++parts;
+      return parts >= 2;
       }
 
 int nonDivState(const QString& text)

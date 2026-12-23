@@ -197,7 +197,12 @@ QString inspectNatural(const StringInstrument& in, const std::vector<HarmonicNot
 //   Violin and viola, single player: Sevsay p. 10 and 15 s at every tier (Flesch p. 64: a spun note
 //     "varies between 1 and 15 seconds"; Askenfelt 1986 p. 1011: slowest steady bow about 15 s). Never red.
 //   Viola as violin: Sevsay and Forsyth say shorter but print no number (a miss, never a false alarm).
-//   Cello: not timed (no source prints a cello number; Widor p. 181 is about strokes, not lengths).
+//   Cello (G-VC1, owner 2026-12-22): timed against the violin's own limits (section: Sevsay p. 10 and Wagner p. 30;
+//     single player: Sevsay p. 10 and 15 s) as a lenient ceiling, never red. No source prints a cello number, but every
+//     one puts it at or below the violin's: Sevsay p. 10 ("respectively shorter on the viola, cello and double bass"),
+//     Adler p. 20 ("a bit shorter"), Wagner p. 30 ("Violoncello and contrabass bows are shorter"), Del Mar p. 72,
+//     Forsyth p. 390 and Widor p. 181 (the same as the violin). So it misses slurs between the true cello limit and the
+//     violin's, and never warns on a slur any source calls fine.
 //   Double bass section: over 4 s at p (mp), mf, f (Forsyth p. 445: "even in the p the bow must be changed
 //     every three or four seconds"; p. 446: at f and mf "still more pressing"); pp, ff: not timed (no source
 //     brackets them). The message gives the books' remedy: break up the bowing (Forsyth p. 445) or "change
@@ -754,10 +759,25 @@ constexpr ChoirRange R6_RANGES[] = {
       { "voice.tenor",         46, 12, 69, 17, "tenor",    "Kennan & Grantham p. 393; Blatter Ex. 7.22" },     // Bb2 (Blatter) - A4
       { "voice.baritone",      43, 15, 65, 13, "baritone", "Blatter Ex. 7.24" },                               // G2 - F4
       { "voice.bass",          38, 16, 62, 16, "bass",     "Kennan & Grantham p. 393; Blatter Ex. 7.26" } };   // D2 (Blatter) - D4
+// a name folded for the word tests: lower case, diacritics dropped (G-NAME: "Ténors" = "tenors"; "œ" kept)
+QString foldName(const QString& name);
 // a choir part: a plural voice name (Sopranos, Altos, Tenors, Basses, Soprani, Bassi ...) or Choir / Chorus / Coro / Chor
 bool isChoirName(const QString& name);
-// how many different voice words (soprano, mezzo, alto, contralto, tenor, baritone, bass) a name holds
+// a voice word of a name: where it starts, the voice's id (R6_RANGES / R5_CENTRES), its rank (soprano 1, mezzo 2,
+// alto and contralto 3, tenor 4, baritone 5, bass 6; female = 1-3, male = 4-6) and the voice as the rows name it
+struct VoiceWord { int pos; const char* id; int rank; const char* voice; };
+// the different voice words (soprano, mezzo, alto, contralto, tenor, baritone, bass) of a name, in the order they appear
+std::vector<VoiceWord> voiceWordList(const QString& name);
+// how many different voice words a name holds
 int voiceWords(const QString& name);
+// G-CH1 PAIR NAME (gaps-plan-v2): a voice.* id and a raw long name with exactly two voice words of one class, the first
+// ranked at or above the second ("Sopranos/Altos", "Tenors/Basses", "Altos/Contraltos"). Female + male ("Sopranos/Tenors",
+// one line sung an octave apart: Blatter p. 383) and reversed names ("Altos/Sopranos") are not pairs.
+bool pairVoices(const QString& rawName, const QString& id, VoiceWord* upper, VoiceWord* lower);
+// G-CH2 MULTI-PART NAME: the raw long name split on / & + , " and " " und " " et " and line breaks has two or more
+// pieces with a part word (the voice words, barbershop "lead" and "bari"): "TENOR\nLEAD", "BARI\nBASS",
+// "Soprano and Alto"; not "Tenor\nI", "Sopranos I, II", "Soprano\nsolo"
+bool isMultiPartName(const QString& rawName);
 
 constexpr int R5_BAND = 7;                          // semitones either side, both ends inside
 constexpr double R5_MIN_SHARE = 0.75;               // Blatter's 75-80 %, the lower end
