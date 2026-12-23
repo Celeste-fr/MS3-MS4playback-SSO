@@ -2389,7 +2389,7 @@ Fretted frettedKind(const QString& id, const QString& names)
       {
       static const QRegularExpression EXCLUDED(QString::fromUtf8(
             "mandola|mandocell|mandoloncell|mandolone|octave[\\s-]*mandolin|oktavmandolin|banjolin|banjo[\\s-]*mandolin|"
-            "banjolele|banjo[\\s-]*uk|banjitar|guitar[\\s-]*banjo|\\b6[\\s-]*string[\\s-]*banjo|six[\\s-]*string[\\s-]*banjo|"
+            "banjolele|banjo[\\s-]*uk|banjitar|cello[\\s-]*banjo|banjo[\\s-]*cello|bass[\\s-]*banjo|banjo[\\s-]*bass|bariton\\w*[\\s-]*banjo|guitar[\\s-]*banjo|\\b6[\\s-]*string[\\s-]*banjo|six[\\s-]*string[\\s-]*banjo|"
             "plectrum[\\s-]*banjo|\\b[68][\\s-]*string[\\s-]*uk|(six|eight)[\\s-]*string[\\s-]*uk|taropatch|guitall?ele|"
             "guitarlele|guitalele|timple|\\btiple|\\blutes?\\b|\\blaute|\\bliuto|bouzouk|balalai|\\boud\\b"), CI_U);
       static const QRegularExpression TENOR_BANJO(QString::fromUtf8("tenor[\\s-]*banjo|banjo[\\s-]*t[ée]nor|tenorbanjo"), CI_U);
@@ -2452,8 +2452,8 @@ int frettedTop(Fretted k, const std::vector<int>& strings)
 
 // The plan's gates (plan-organ-plucked-v2.md, P4 / P5 "after the sweep, if clean"); the sweep's result:
 // research/false-alarm-sweep-plucked.md
-static constexpr bool BANJO_UKULELE_TOP_SHIPPED = false;
-static constexpr bool MANDOLIN_REACH_SHIPPED = false;
+static constexpr bool BANJO_UKULELE_TOP_SHIPPED = false;    // sweep 2026-12-23: not clean
+static constexpr bool MANDOLIN_REACH_SHIPPED = true;        // sweep 2026-12-23: clean
 
 bool frettedTopShipped(Fretted k)
       {

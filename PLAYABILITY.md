@@ -1095,7 +1095,9 @@ expected rows).
   importmxmlpass2.cpp), puts the voice it is written in on the feet from its tick until "man." / manual / manuale /
   "manualiter" / a hand text in that voice, or a rest longer than a measure. Only the **lowest struck note of each
   chord** of that voice is the feet's (a "Ped." under a tenor and bass voice must not give the tenor to the feet); the
-  second lowest may join it in K1 if its key is <= G4 and the hands then fit. "manualiter" before the first note: no
+  second lowest may join it in K1 if its key is <= G4 and the hands then fit. When another voice of the same staff strikes a lower note at that
+  moment, the duty chord's lowest note is only a K1 candidate, and the lower staff's lowest notes are candidates too
+  (the sweep: exports put "Ped." on the staff's first voice while the pedal line is another voice). "manualiter" before the first note: no
   feet anywhere in the part.
 - **The key**: the written note, `pitch()` less an octave clef's sign (the pipe-organ template's F8vb pedal reads as
   written), ottava lines left out. The books' ranges are written ranges; 16' / 8' / 4' change the sound, not the key
@@ -1153,8 +1155,8 @@ readings mandolin top A6 and ukulele one octave per string (2026-12-22). Code: `
 | P2 a string for every note | the mandolin when settled; banjo / ukulele in a stated tuning | otherwise | — |
 | pluckedHeld (P2 for held notes) | — | — | a held note written longer than it can ring |
 | P3 below the lowest string | in a stated, settled tuning | otherwise | — |
-| P4 top | — | above the top (mandolin; banjo / ukulele after a clean sweep) | — |
-| P5 mandolin stop reach | — | every assignment over the violin's reach between neighbouring courses (after a clean sweep) | — |
+| P4 top | — | above the top (mandolin only; banjo / ukulele left off after the sweep) | — |
+| P5 mandolin stop reach | — | every assignment over the violin's reach between neighbouring courses | — |
 | P6 banjo string V under a pick | — | a pick text in force and the notes need string V | — |
 | P7 mandolin tremolo | no row | | |
 
@@ -1163,7 +1165,7 @@ readings mandolin top A6 and ukulele one octave per string (2026-12-22). Code: `
   template); no id and a whole-word name (mandolin / mandoline / mandolino / mandolina, banjo / bangio, tenor banjo /
   banjo ténor / Tenorbanjo / banjo tenore, ukulele / ukulélé / uke). Exclusions first: mandola, octave mandolin,
   mandocello, mandolone, banjolin / banjo-mandolin, banjolele / banjo-ukulele, banjitar / guitar-banjo, 6-string and
-  plectrum banjo, 6- and 8-string ukulele, taropatch, guitalele, timple, tiple, lute, bouzouki, balalaika, oud (no
+  plectrum banjo, cello / bass / baritone banjo (tuned lower: the sweep's only red false alarm), 6- and 8-string ukulele, taropatch, guitalele, timple, tiple, lute, bouzouki, balalaika, oud (no
   source gives their compass). Another id wins over a name. No bowed check reads them (`lookup` does not know them).
 - **Template and tuning** (`pluckedTuning`): MuseScore gives pre-3.6 files and MusicXML imports the first template with
   the id (`updateInstrumentId`). A name word picks the template first (baritone, low G, Irish); else the String Data
@@ -1196,8 +1198,8 @@ readings mandolin top A6 and ukulele one octave per string (2026-12-22). Code: `
   (Sevsay p. 226, Adler p. 104); banjo, both kinds: the highest open string of all strings + 14 (a major 9th, Blatter
   p. 291, Adler p. 107: standard 5-string G4 + 14 = A5, string V counts); ukulele highest + 12 (Blatter Ex. 6.29);
   baritone highest + 18 (Blatter p. 289, "12 to 18 frets"). Dark yellow: real instruments have more frets.
-  **Shipped for the mandolin; banjo / ukulele gated** (`frettedTopShipped`), see the sweep below.
-- **P5** (`mandolinReach`, gated: `mandolinReachShipped`): Blatter p. 289, mandolin chords "following the cautions
+  **Shipped for the mandolin only**: the sweep was not clean for banjo / ukulele (`frettedTopShipped`; below).
+- **P5** (`mandolinReach`; shipped after the clean sweep, `mandolinReachShipped`): Blatter p. 289, mandolin chords "following the cautions
   given for such writing on the violin". Over every assignment of distinct courses (crossings allowed), the violin's
   stretch (|fret a - fret b|, open strings free) only between notes on **neighbouring** courses, against
   `reachAt(violin, the lowest stopped fret)` (Forsyth p. 357, Adler p. 11). Dark yellow only if every assignment is
@@ -1216,6 +1218,13 @@ Adler p. 787; MuseScore's G8vb clef follows Sevsay, rows name the sound).
 tenor banjo E5 vs F#5; baritone ukulele E5 vs A#5). The bands are in one function, `pluckedRangeBand`
 (playabilityrules.h, "Range bands for MuseScore's range colours"), for mscolour's coverage list: low = the lowest
 string as tuned, high = `frettedTop` only where P4 is shipped and the octave settled.
+
+**Sweep** (2026-12-23, `~/MuseScore/orchestration-checker/research/false-alarm-sweep-organ-plucked.md`): 475 PDMX files
+(CC0 / public-domain licence field) with organ, mandolin, banjo or ukulele parts. P5 gave no row on 77 detected mandolin
+parts: shipped. P4 for banjo gave 117 rows on notes real banjos play (A#5-C6), for ukulele 6: left off. Two fixes from
+the sweep (both remove marks): cello / bass / baritone banjo excluded (90 red rows on a cello banjo); feet duty with a
+lower note in another voice (6 K1 reds on organ parts). Open: banjo P2 / P3 dark yellow is one row per moment (about
+2,000 rows in 35 files, true by the rule).
 
 **The guitar's slash notes (F-b)**: `checkGuitar` leaves slash / rhythm notes out (`HEAD_SLASH` or play off), as the
 plucked checks do: strumming parts written with slashes gave G1 / G2 rows before.

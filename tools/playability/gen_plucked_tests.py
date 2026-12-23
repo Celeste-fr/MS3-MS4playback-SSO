@@ -21,8 +21,8 @@ plucked-tests.mscx
     12  A4 <-> E5 two-note tremolo           clean
     13  A3 + F#5 | B3 + D5 (halves)          clean (P5: non-neighbouring courses)
     14  D4 G4 B4 G5 | A3 + C#6 (halves)      clean
-    15  G#3 D#4 A#4 C6                       Y P5 (gated: frets 1-1-1-8, the E course 7 frets from its neighbour)
-    16  G#3 A#4 B4                           Y P5 (gated: every assignment 7+ frets between neighbours)
+    15  G#3 D#4 A#4 C6                       Y P5 (frets 1-1-1-8, the E course 7 frets from its neighbour)
+    16  G#3 A#4 B4                           Y P5 (every assignment 7+ frets between neighbours)
     17  E6 diamond                           clean (harmonic heads are left out)
     18  G3 D4 A4 E5 B5 with slash heads      clean (slash notes are left out)
     19  G3 D4 A4 E5 B5, every note play off  clean (MuseScore's slash notation: play off)
@@ -54,7 +54,8 @@ plucked-tests.mscx
   Ukulele X (pluck.ukulele, String Data G3 C4 E4 A4, text "Tuning: G C E A")  1 F#3 R P3 (stated)
   Baritone Ukulele (pluck.ukulele.tenor, D3 G3 B3 E4)  1 A#5 clean;  2 B5 Y P4 (gated)
   Baritone Ukulele 2 (pluck.ukulele.tenor with the tenor ukulele's strings, as an import leaves it)  1 D3 clean (no P3)
-  Mandola (pluck.mandola), Octave Mandolin (pluck.mandolin.octave), Banjolele, 8-string Ukulele (pluck.ukulele), Lute:
+  Mandola (pluck.mandola), Octave Mandolin (pluck.mandolin.octave), Banjolele, 8-string Ukulele (pluck.ukulele), Lute,
+  Cello Banjo (pluck.banjo: tuned an octave lower, the sweep's red false alarm):
      1  C2 + G3 C4 E4 A4 D5                  no plucked rows (out of scope)
   Guitar (pluck.guitar.nylon-string)  1 seven slash notes clean;  2 seven notes play off clean;  3 seven notes R G1 (F-b)
 plucked-single.mscx: Mandolin I + Guitar (no mandolin orchestra): 1 five pitches  R P1
@@ -184,6 +185,7 @@ write('plucked-tests.mscx',
        part('Banjolele', '', 105, 'G'),
        part('8-string Ukulele', 'pluck.ukulele', 24, 'G', [67, 60, 64, 69]),
        part('Lute', '', 24, 'G'),
+       part('Cello Banjo', 'pluck.banjo', 105, 'F', [55, 36, 43, 47, 50]),
        part('Guitar', 'pluck.guitar.nylon-string', 24, 'G8vb', [40, 45, 50, 55, 59, 64])],
       [staff(mandolin, 'G', True),
        staff({1: w(FIVE)}),
@@ -208,6 +210,7 @@ write('plucked-tests.mscx',
        staff({1: w(OUT)}),
        staff({1: w(OUT)}),
        staff({1: w(OUT)}),
+       staff({1: w('G2 C3')}, 'F'),
        staff({1: w(SEVEN, SLASH), 2: w(SEVEN, NOPLAY), 3: w(SEVEN)}, 'G8vb')])
 
 write('plucked-single.mscx',

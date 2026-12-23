@@ -3770,6 +3770,7 @@ void TestPlayability::plucked()
       QVERIFY(frettedKind("", QString::fromUtf8("Banjo ténor")) == Fretted::TENOR_BANJO);
       QVERIFY(frettedKind("", "Banjolele") == Fretted::NONE);
       QVERIFY(frettedKind("", "Plectrum Banjo") == Fretted::NONE);
+      QVERIFY(frettedKind("pluck.banjo", "Cello Banjo") == Fretted::NONE);      // the sweep: tuned an octave lower
       QVERIFY(frettedKind("", "Uke") == Fretted::UKULELE);
       QVERIFY(frettedKind("", "Baritone Ukulele") == Fretted::BARITONE_UKE);
       QVERIFY(frettedKind("pluck.ukulele", "8-string Ukulele") == Fretted::NONE);

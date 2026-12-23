@@ -54,6 +54,10 @@ Organ P (keyboard.organ, 2 staves; "Ped." on the lower staff, voice 1, bar 1: fe
    3  "man.", lower G#4 + A4                   clean (hands again)
    4  "Ped." again, lower C3 E3 G3, upper C4 E4 G4
                                                clean (C3 feet; E3 G3 with the hands; no O5 off a pedal staff)
+   5  lower voice 1 (on feet duty) A3 C#4, voice 2 F#2; upper A4 C#5 F#5 A5
+                                               clean (the sweep's case: the "Ped." sits on voice 1, the pedal line is
+                                               voice 2; a lower note in another voice makes A3 only a candidate, F#2
+                                               goes to the feet)
 Organ S (keyboard.organ, 2 staves; staff text "Ped.: Subbass 16'")
    1  lower G#4 + A4                           clean (a registration text starts no feet duty)
 Organ Q (keyboard.organ, 2 staves; a text-only Pedal start on the lower staff: MusicXML's <pedal type="start">)
@@ -124,11 +128,13 @@ def head(clef, tempo_mark):
             + (TEMPO if tempo_mark else '') + dyn('mf'))
 
 
-def staff(bars, clef, tempo_mark=False):
+def staff(bars, clef, tempo_mark=False, voice2=None):
     out = []
     for b in range(1, BARS + 1):
         v = bars.get(b, FULL)
-        out.append('<Measure><voice>%s%s</voice></Measure>' % (head(clef, tempo_mark) if b == 1 else '', v))
+        v2 = (voice2 or {}).get(b)
+        out.append('<Measure><voice>%s%s</voice>%s</Measure>' % (head(clef, tempo_mark) if b == 1 else '', v,
+                                                                 '<voice>%s</voice>' % v2 if v2 else ''))
     return out
 
 
@@ -199,8 +205,9 @@ staves = [
     staff({1: w(KUP), 2: w(KUP)}, 'G'), staff({1: w(KLO), 2: w('B1 A3 D4')}, 'F'),
     staff({1: w(KUP)}, 'G'), staff({1: text('manualiter') + w(KLO)}, 'F'),
     staff({1: w(KUP)}, 'G'), staff({1: w(KLO)}, 'F'),
-    staff({4: w('C4 E4 G4')}, 'G'),
-    staff({1: text('Ped.') + w('G#4 A4'), 2: w('B1'), 3: text('man.') + w('G#4 A4'), 4: text('Ped.') + w('C3 E3 G3')}, 'F'),
+    staff({4: w('C4 E4 G4'), 5: w('A4 C#5 F#5 A5')}, 'G'),
+    staff({1: text('Ped.') + w('G#4 A4'), 2: w('B1'), 3: text('man.') + w('G#4 A4'), 4: text('Ped.') + w('C3 E3 G3'),
+           5: w('A3 C#4')}, 'F', voice2={5: w('F#2')}),
     staff({}, 'G'), staff({1: text("Ped.: Subbass 16'") + w('G#4 A4')}, 'F'),
     staff({}, 'G'), staff({1: PEDAL_TEXT_ONLY + w('G#4 A4'), 2: PEDAL_END + FULL}, 'F'),
     staff({}, 'G'), staff({1: w('B1')}, 'F'),

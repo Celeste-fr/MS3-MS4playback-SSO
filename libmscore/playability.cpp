@@ -5576,22 +5576,38 @@ void Pass::organFeet(Part* part, const OrganPart& op, const PartMoment& m, std::
                   duty[pn.chord].push_back(&pn);
             }
       const bool manualiter = op.manualiter || op.manualiterAt.on(m.tick);
+      auto addCandidate = [&](const PartNote* pn) {
+            if (!feet->count(pn) && std::find(candidates->begin(), candidates->end(), pn) == candidates->end())
+                  candidates->push_back(pn);
+            };
       for (auto& d : duty) {
             std::stable_sort(d.second.begin(), d.second.end(), byKey);
-            feet->insert(d.second.front());
+            // the sweep (2026-12-23): an exported "Ped." often sits on the staff's first voice while the pedal line is
+            // another voice of the staff; a lower note struck in another voice of the same staff means the duty
+            // chord's lowest note is not surely the feet's: it becomes a candidate (the best division decides)
+            bool lowerElsewhere = false;
+            for (const PartNote& pn : m.notes)
+                  if (pn.attack && pn.own == d.second.front()->own && pn.chord != d.first && key(&pn) < key(d.second.front()))
+                        lowerElsewhere = true;
+            if (lowerElsewhere) {
+                  if (key(d.second.front()) <= ORGAN_PEDAL_HI && !manualiter)
+                        addCandidate(d.second.front());
+                  }
+            else
+                  feet->insert(d.second.front());
             if (d.second.size() >= 2 && key(d.second[1]) <= ORGAN_PEDAL_HI && !manualiter)
-                  candidates->push_back(d.second[1]);
+                  addCandidate(d.second[1]);
             }
-      if (duty.empty() && op.twoStaff && !manualiter) {
+      if (op.twoStaff && !manualiter) {
             std::vector<const PartNote*> lower;
             for (const PartNote& pn : m.notes)
-                  if (pn.attack && pn.own == 1)
+                  if (pn.attack && pn.own == 1 && !feet->count(&pn))
                         lower.push_back(&pn);
             std::stable_sort(lower.begin(), lower.end(), byKey);
-            for (size_t i = 0; i < lower.size() && int(candidates->size()) < ORGAN_FEET; ++i) {
+            for (size_t i = 0; i < lower.size() && i < size_t(ORGAN_FEET); ++i) {
                   if (key(lower[i]) > ORGAN_PEDAL_HI)
                         break;
-                  candidates->push_back(lower[i]);
+                  addCandidate(lower[i]);
                   }
             }
       std::stable_sort(candidates->begin(), candidates->end(), byKey);
