@@ -989,7 +989,7 @@ rule (D21 stands: no printed band).
 - F2 (`writtenTranspose`): the written-pitch rules (W2/B1 saxophones and trumpets, W5, B8, SX) take the part's own
   transposition at the tick, so a generic saxophone id named "Alto Sax" with -9 is read at the alto's written pitch; a
   part with no transposition whose wind data transposes (an import without `<transpose>`) skips them (what the player
-  reads is unknown). A part transposition an octave (or octaves) from the wind data's is an import's octave slip: the
+  reads is unknown). For saxophones, a part transposition an octave (or octaves) from the wind data's is an import's octave slip: the
   wind data's is used. The horn keeps the wind data's (read as in F). The generic saxophone id is sized by the part's
   transposition (+3 sopranino, -2 soprano, -9 alto, -14 tenor, -21 baritone, -26 bass, -33 contrabass; `windAt`), for
   the rows and the range coverage.
@@ -1005,8 +1005,10 @@ and a size word (Blatter p. 301's table; "descant" = soprano, "treble" = alto); 
 is enough ("Alto Rec."). A size read from the name sits on MuseScore's generic recorder range, not the size's, so there
 the books' band alone decides: dark yellow outside it, never red, the row saying to choose the size (the sweep's
 "Treble Recorder" / "Alto Recorder" imports); inside it, the notes MuseScore's generic range colours (an alto's F4-B4)
-get one teal `recorderSize` row per stretch, every such note marked, "size read from the name: choose the size in the Instruments dialog". When the
-id gives one size and the name another, every row of that stretch says so. REC-LOW stays red: no book on disk gives a note
+get one teal `recorderSize` row per stretch, every such note marked, "size read from the name: choose the size in the Instruments dialog";
+notes whose octave the clef does not settle join that row when read as stored (shift 0). When the
+id gives one size and the name another (the instrument in force's own name; the part's names only when it has none),
+every row of that stretch says so. REC-LOW stays red: no book on disk gives a note
 below the bottom, nor closing the bell (searched 2026-12-23). Books' bands (`REC_RANGES`, sounding):
 sopranino F5-G7, soprano C5-D7, alto F4-G6, tenor C4-D6, bass F3-G5, great bass C3-D5 (Sevsay p. 137; Blatter p. 302
 Ex. 6.42), contrabass F2-G4 (Blatter Ex. 6.42 alone); each 26 semitones. MuseScore's ranges come from the Instrument.

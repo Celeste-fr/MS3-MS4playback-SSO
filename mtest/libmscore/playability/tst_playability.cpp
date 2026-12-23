@@ -1542,7 +1542,9 @@ void TestPlayability::saxAltissimo()
             row(2, "Tenor Saxophone", "SX2-ALT-LOW", "F5"), row(2, "Tenor Saxophone", "SX2-ALT-LOW", "F5"),
             row(1, "Bari", "SX1-FSHARP", "A4"), row(1, "Bari", "SX4-BAR", "Bb4"),
             row(1, "Alto Saxophone 3", "SX1-FSHARP", "A5"), row(1, "Alto Saxophones 1-2", "SX1-FSHARP", "A5"),
-            row(1, "Alto Saxophone 4", "SX2-ALT-LOW", "D6") };
+            row(1, "Alto Saxophone 4", "SX2-ALT-LOW", "D6"),
+            // follow-up: the octave-slip rule is for saxophones; a trumpet reads its part's own -14
+            rowText(1, "Trumpet in Bb 2", "impossible", QString(windRule("B1-TPT-HIGH")->text) + " (" + windRule("B1-TPT-HIGH")->source + ")", "Bb4") };
       // nothing on the contrabass's pp Bb3 (no W2-SAX-LOW for the new wind data) nor on the melody saxophone
       want.sort();
       QStringList got = htkRows(r, { "register", "dynamic" });
@@ -1555,7 +1557,7 @@ void TestPlayability::saxAltissimo()
       QVERIFY(m.contains("Alto Saxophone | 9600 | 88 | outOfReach"));
       QVERIFY(m.contains("Alto Saxophone | 3360 | 93 | outOfReach"));
       for (const QString& x : m)
-            QVERIFY2(x.endsWith("notation") || (!x.startsWith("Sax |") && !x.startsWith("Melody") && !x.contains("impossible")),
+            QVERIFY2(x.endsWith("notation") || x.startsWith("Trumpet") || (!x.startsWith("Sax |") && !x.startsWith("Melody") && !x.contains("impossible")),
                      qPrintable(x));
       bool trill = false;
       for (const PlayabilityRow& pr : r.rows)
@@ -1659,7 +1661,12 @@ void TestPlayability::recorders()
             // the id and the name disagree; a size change mid-part (and a plural name)
             red(1, "Descant Recorder 2", low("alto", al, "E4") + "; the part is set up as the alto recorder, its name says soprano", "Eb4"),
             red(1, "Recorders", low("soprano", so, "C5"), "B4"), red(2, "Recorders", low("alto", al, "E4"), "Eb4"),
-            dy(1, "Descant Recorder", byName("soprano", so), "B4") };
+            dy(1, "Descant Recorder", byName("soprano", so), "B4"),
+            // follow-up: the instrument in force's own name gives the size (no "name says" after the change to soprano)
+            red(1, "Alto Recorder 3", low("alto", al, "E4"), "Eb4"), red(2, "Alto Recorder 3", low("soprano", so, "C5"), "B4"),
+            // follow-up: unsettled, read as stored (shift 0), a size from the name: the same teal row as settled notes
+            rowText(1, "Bass Recorder 3", "notation", nameTeal("bass"), "F3 " + E + " G4 (3 notes)"),
+            rowText(1, "Tenor Recorder 2", "notation", nameTeal("tenor"), "C4 " + E + " B4 (3 notes)") };
       // clean: Soprano Recorder 3 and Bass Recorder 2 (shift 0 fits), Soprano Recorder 4 (8va line), "Alto" (no family
       // word), Flauto (a flute)
       want.sort();

@@ -25,13 +25,17 @@ The octave not settled by the clef:
 Size by name, generic id (MuseScore's generic ranges 72-93 / 72-98, not the size's: the books alone, never red):
   Recorder (no size)                               1 F4 B4 C5 G6  2 E2: T on F4, B4 (one row); E2 outside F2-G7: no row
   Altblockflöte (alto)                             1 Eb4 W
-  Treble Recorder (alto)                           1 Eb4 W · F4 G4 B4: T, one row for the run (inside the books, outside
-                                                   the generic amateur range)  2 C5 (ends the run) · F4: T, a new row
+  Treble Recorder (alto)                           1 Eb4 W · F4 G4 B4  2 C5 F4: T on F4 G4 B4 F4 (inside the books, outside
+                                                   the generic amateur range), one row for the stretch
   Descant Recorder (soprano, G8va)                 1 B4 W
   Alto (no instrument id, no family word)          1 Eb4: no recorder row
   Flauto (wind.flutes.flute)                       1 C4 D7: no recorder row
   Descant Recorder 2 (the alto's id and ranges, G) 1 Eb4 R, the row saying the name says soprano
   Recorders (soprano id, G8va)                     1 B4 R  2 a change to the alto recorder and a G clef, Eb4 R (alto)
+  Alto Recorder 3 (alto id, G)                     1 Eb4 R  2 a change to the soprano recorder and a G8va clef, B4 R
+                                                   (soprano): no "name says" (the instrument in force's own name decides)
+  Bass Recorder 3 (generic id, plain F: unsettled) 1 F3 C4 G4 G5: shift 0; T on F3 C4 G4 (one row, as a settled stretch)
+  Tenor Recorder 2 (generic id, G8va: unsettled)   1 C4 F4 B4 D6: shift 0; T on C4 F4 B4 (one row)
 Run: python3 tools/playability/gen_recorder_tests.py
 """
 import os
@@ -127,6 +131,15 @@ ALTO_CHANGE = ('<Clef><concertClefType>G</concertClefType><transposingClefType>G
                '<instrumentId>wind.flutes.recorder.alto</instrumentId><clef>G</clef><Channel><program value="74"/></Channel>'
                '</Instrument><text>To Alto Recorder</text></InstrumentChange>')
 add('Recorders', R + '.soprano', 'G8va', ((72, 93), (72, 103)), [quarters(['B4']), ALTO_CHANGE + quarters(['Eb4'])])
+SOPRANO_CHANGE = ('<Clef><concertClefType>G8va</concertClefType><transposingClefType>G8va</transposingClefType></Clef>'
+                  '<InstrumentChange><Instrument id="soprano-recorder"><longName>Soprano Recorder</longName>'
+                  '<trackName>Soprano Recorder</trackName><minPitchP>72</minPitchP><maxPitchP>103</maxPitchP>'
+                  '<minPitchA>72</minPitchA><maxPitchA>93</maxPitchA><instrumentId>wind.flutes.recorder.soprano</instrumentId>'
+                  '<clef>G8va</clef><Channel><program value="74"/></Channel></Instrument><text>To Soprano Recorder</text>'
+                  '</InstrumentChange>')
+add('Alto Recorder 3', R + '.alto', 'G', ((65, 88), (64, 96)), [quarters(['Eb4']), SOPRANO_CHANGE + quarters(['B4'])])
+add('Bass Recorder 3', R, 'F', GENERIC, [quarters(['F3', 'C4', 'G4', 'G5'])])
+add('Tenor Recorder 2', R, 'G8va', GENERIC, [quarters(['C4', 'F4', 'B4', 'D6'])])
 
 body = ''.join('<Staff id="%d">%s</Staff>\n' % (i + 1, ''.join('<Measure><voice>%s</voice></Measure>' % b for b in bars))
                for i, bars in enumerate(staves))

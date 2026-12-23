@@ -579,7 +579,8 @@ static double levelAt(const StateList& dyn, const std::vector<HairpinSpan>& hair
 
 // F2 (research/plan-sax-recorders-v2.md): the transposition giving a wind part's WRITTEN pitch (written = sounding -
 // this) for the written-pitch rules (W2/B1 saxophones and trumpets, W5, B8, SX): the part's own transposition at the tick
-// when it has one, so a generic saxophone id named "Alto Sax" with -9 is read at the alto's written pitch. A part without
+// when it has one, so a generic saxophone id named "Alto Sax" with -9 is read at the alto's written pitch; for saxophones
+// a part transposition an octave (or octaves) from the wind data's is an import's octave slip, read with the data's. A part without
 // a transposition whose wind data transposes (a MusicXML import without <transpose>) gives NO_WRITTEN: what the player
 // reads is unknown, so the written-pitch rules are skipped there. The horn keeps the wind data's (read as in F, B1/B8).
 constexpr int NO_WRITTEN = -1000;
@@ -589,7 +590,7 @@ static int writtenTranspose(const Part* part, int tick, const QString& id, int w
       if (id == "horn")
             return windTr;
       const int pt = part->instrument(Fraction::fromTicks(tick))->transpose().chromatic;
-      if (pt != 0 && windTr != 0 && (pt - windTr) % 12 == 0)
+      if (pt != 0 && windTr != 0 && (pt - windTr) % 12 == 0 && id.contains("saxophone"))
             return windTr;              // only the octave differs (an import's octave slip): the instrument's own reading
       if (pt != 0)
             return pt;
@@ -2835,7 +2836,8 @@ void Pass::checkRecorder(Part* part, const QString& staffName)
                   for (const RecorderRange& r : REC_RANGES)
                         byId |= id == r.id;
                   QString clash;
-                  const int named = recorderSize(REC_GENERIC_ID, name + " | " + partNames);
+                  // the instrument in force's own name; the part's names only when it has none
+                  const int named = recorderSize(REC_GENERIC_ID, name.trimmed().isEmpty() ? partNames : name);
                   if (byId && named >= 0 && named != size)
                         clash = QString("; the part is set up as the %1 recorder, its name says %2").arg(REC_RANGES[size].size, REC_RANGES[named].size);
                   stretches.push_back({ ins, size, !byId, clash, {} });
@@ -2954,23 +2956,26 @@ void Pass::checkRecorder(Part* part, const QString& staffName)
                  QString("below the books' range for the %1 recorder (%2); the size is read from the part's name and the part "
                          "has MuseScore's generic recorder range: choose the size in the Instruments dialog (solo and section)")
                  .arg(rr.size, band));
-            {
-                  // one teal row per stretch (a row per run of notes gave 174 rows on one real part: alarm fatigue)
-                  std::vector<const PartNote*> on;
-                  for (const auto& x : nameGeneric)
-                        on.push_back(x.second);
-                  stretchRow(on, "recorderSize",
+            // one teal row per stretch (a row per run of notes gave 174 rows on one real part: alarm fatigue), written
+            // after the unsettled notes read as stored have joined it
+            std::vector<const PartNote*> nameTeal;
+            for (const auto& x : nameGeneric)
+                  nameTeal.push_back(x.second);
+            auto nameTealRow = [&]() {
+                  stretchRow(nameTeal, "recorderSize",
                              QString("size read from the name (%1 recorder): MuseScore checks the part with its generic "
                                      "recorder range; choose the size in the Instruments dialog").arg(rr.size));
-                  }
+                  };
             rows(nameHigh, "recorderRange", false,
                  QString("above the books' typical range for the %1 recorder (%2); the size is read from the part's name and "
                          "the part has MuseScore's generic recorder range: choose the size in the Instruments dialog (solo and "
                          "section)").arg(rr.size, band));
 
             // unsettled: the octave assumed
-            if (unsettled.empty())
+            if (unsettled.empty()) {
+                  nameTealRow();
                   continue;
+                  }
             int best = 0, bestOut = -1;
             for (int shift : { 0, 12, -12 }) {
                   int out = 0;
@@ -2993,7 +2998,10 @@ void Pass::checkRecorder(Part* part, const QString& staffName)
                         outside.push_back(x);
                   else if (best != 0 && (stored < aLo || stored > aHi))
                         teal.push_back(x.second);
+                  else if (best == 0 && st.byName && (stored < aLo || stored > aHi))
+                        nameTeal.push_back(x.second);     // read as stored, a size from the name: as the settled notes
                   }
+            nameTealRow();
             if (best != 0)
                   stretchRow(teal, "recorderOctave",
                              QString("the clef does not give the %1 recorder's octave (Blatter p. 301: it %4): MuseScore reads "
