@@ -24,6 +24,12 @@ Sopranino Saxophone (+3)    1 Eb6 E6 G6 C#7: Eb6 nothing; SX5 on E6, G6, C#7 (no
 Bass Saxophone (-26)        1 Eb6 E6 C7: Eb6 nothing; SX6 on E6, C7
 Contrabass Saxophone (-33)  1 F6 F#6: SX7 on F#6  2 pp Bb3: nothing (no W2-SAX-LOW for the new wind data entry)
 Melody Saxophone (-12)      1 G6: nothing (no book covers it; no wind data)
+Critic fixes and the plan's remaining cases (2026-12-23):
+Tenor Saxophone             2 G6, rest, G6: two SX2 rows (a rest ends the run)
+Bari (wind.reed.saxophone, -21: the generic id sized by its transposition)   1 F#6 G6: SX1, SX4-BAR
+Alto Saxophone 3 (alto id, part transposition -21: an octave slip, read with the alto's -9)   1 F#6: SX1
+Alto Saxophones 1-2 (plural)   1 F#6: SX1
+Alto Saxophone 4            1 written B6 with a trill: W5-SAX-HIGH and SX2  2 a change to flute, then G6 (flute): no SX
 Run: python3 tools/playability/gen_saxalt_tests.py
 """
 import os
@@ -44,7 +50,7 @@ TIE_END = '<Spanner type="Tie"><prev><location><fractions>-1/2</fractions></loca
 KEYS = {
     'alto': (3, 9, -5, -9), 'tenor': (2, 14, -8, -14), 'bari': (3, 21, -12, -21), 'soprano': (2, 2, -1, -2),
     'sopranino': (3, -3, 2, 3), 'bass': (2, 26, -15, -26), 'contrabass': (3, 33, -19, -33), 'melody': (0, 12, -7, -12),
-    'none': (0, 0, 0, 0),
+    'none': (0, 0, 0, 0), 'alto-oct': (3, 9, -12, -21),
 }
 
 
@@ -112,7 +118,8 @@ alto = [quarters(['F6', 'F#6', 'G6', 'C7'], 'alto'),
         quarters(['A6', 'G6'], 'alto'),
         quarters(['C#7'], 'alto', 'pp')]
 add('Alto Saxophone', 'wind.reed.saxophone.alto', 'alto', 65, alto)
-add('Tenor Saxophone', 'wind.reed.saxophone.tenor', 'tenor', 66, [quarters(['F#6', 'G6', 'C7', 'C#7'], 'tenor')])
+add('Tenor Saxophone', 'wind.reed.saxophone.tenor', 'tenor', 66, [quarters(['F#6', 'G6', 'C7', 'C#7'], 'tenor'),
+                                                                   chord('G6', 'tenor') + QREST + chord('G6', 'tenor') + QREST])
 add('Alto Sax', 'wind.reed.saxophone', 'alto', 65, [quarters(['F#6', 'G6'], 'alto'), quarters(['Bb3'], 'alto', 'pp')])
 # stored at the pitches a -14 saxophone would read as written F#6 G6 C#7 and Bb3, but the part has no transposition
 SAX_NONE = [quarters(['E5', 'F5', 'B5'], 'none'), quarters(['Ab2'], 'none', 'pp')]
@@ -126,6 +133,15 @@ add('Bass Saxophone', 'wind.reed.saxophone.bass', 'bass', 67, [quarters(['Eb6', 
 add('Contrabass Saxophone', 'wind.reed.saxophone.contrabass', 'contrabass', 67,
     [quarters(['F6', 'F#6'], 'contrabass'), quarters(['Bb3'], 'contrabass', 'pp')])
 add('Melody Saxophone', 'wind.reed.saxophone.melody', 'melody', 65, [quarters(['G6'], 'melody')])
+add('Bari', 'wind.reed.saxophone', 'bari', 67, [quarters(['F#6', 'G6'], 'bari')])
+add('Alto Saxophone 3', 'wind.reed.saxophone.alto', 'alto-oct', 65, [quarters(['F#6'], 'alto-oct')])
+add('Alto Saxophones 1-2', 'wind.reed.saxophone.alto', 'alto', 65, [quarters(['F#6'], 'alto')])
+FLUTE_CHANGE = ('<InstrumentChange><Instrument id="flute"><longName>Flute</longName><trackName>Flute</trackName>'
+                '<instrumentId>wind.flutes.flute</instrumentId><Channel><program value="73"/></Channel></Instrument>'
+                '<text>To Flute</text></InstrumentChange>')
+add('Alto Saxophone 4', 'wind.reed.saxophone.alto', 'alto', 65,
+    [chord('B6', 'alto', pre='<Articulation><subtype>ornamentTrill</subtype></Articulation>') + QREST * 3,
+     FLUTE_CHANGE + chord('G6', 'none') + QREST * 3])
 
 body = ''.join('<Staff id="%d">%s</Staff>\n' % (i + 1, ''.join('<Measure><voice>%s</voice></Measure>' % b for b in bars))
                for i, bars in enumerate(staves))

@@ -1535,7 +1535,14 @@ void TestPlayability::saxAltissimo()
             row(1, "Sopranino Saxophone", "SX5-SOPRANINO", "G6"), row(1, "Sopranino Saxophone", "SX5-SOPRANINO", "Bb6"),
             row(1, "Sopranino Saxophone", "SX5-SOPRANINO", "E7"),
             row(1, "Bass Saxophone", "SX6-BASS", "D4"), row(1, "Bass Saxophone", "SX6-BASS", "Bb4"),
-            row(1, "Contrabass Saxophone", "SX7-CONTRABASS", "A3") };
+            row(1, "Contrabass Saxophone", "SX7-CONTRABASS", "A3"),
+            // critic 2026-12-23: a rest ends a run; the generic id sized by its transposition; an octave slip in the part's
+            // transposition read with the alto's; a plural name; a trilled B6 (W5 too, kind "trill"); after a change to flute
+            // nothing
+            row(2, "Tenor Saxophone", "SX2-ALT-LOW", "F5"), row(2, "Tenor Saxophone", "SX2-ALT-LOW", "F5"),
+            row(1, "Bari", "SX1-FSHARP", "A4"), row(1, "Bari", "SX4-BAR", "Bb4"),
+            row(1, "Alto Saxophone 3", "SX1-FSHARP", "A5"), row(1, "Alto Saxophones 1-2", "SX1-FSHARP", "A5"),
+            row(1, "Alto Saxophone 4", "SX2-ALT-LOW", "D6") };
       // nothing on the contrabass's pp Bb3 (no W2-SAX-LOW for the new wind data) nor on the melody saxophone
       want.sort();
       QStringList got = htkRows(r, { "register", "dynamic" });
@@ -1550,6 +1557,10 @@ void TestPlayability::saxAltissimo()
       for (const QString& x : m)
             QVERIFY2(x.endsWith("notation") || (!x.startsWith("Sax |") && !x.startsWith("Melody") && !x.contains("impossible")),
                      qPrintable(x));
+      bool trill = false;
+      for (const PlayabilityRow& pr : r.rows)
+            trill |= pr.kind == "trill" && pr.staff == "Alto Saxophone 4" && pr.reason.contains("above written A6");
+      QVERIFY(trill);
       // concert pitch on: the same rows
       score->style().set(Sid::concertPitch, true);
       PlayabilityResult r2 = Playability::analyse(score);
@@ -1602,6 +1613,9 @@ void TestPlayability::recorders()
             return QString("below the books' range for the %1 recorder (%2); the size is read from the part's name and the part "
                            "has MuseScore's generic recorder range: choose the size in the Instruments dialog (solo and section)")
                    .arg(size, b); };
+      auto nameTeal = [&](const char* size) {
+            return QString("size read from the name (%1 recorder): MuseScore checks the part with its generic recorder range; "
+                           "choose the size in the Instruments dialog").arg(size); };
       auto out = [&](const char* size, const QString& b) {
             return QString("outside the books' range for the %1 recorder (%2), the octave assumed (the clef does not settle it) "
                            "(solo and section)").arg(size, b); };
@@ -1641,6 +1655,10 @@ void TestPlayability::recorders()
             // the size by name on the generic id: the books alone, dark yellow (the part has MuseScore's generic range)
             dy(1, QString::fromUtf8("Altblockflöte"), byName("alto", al), "Eb4"),
             dy(1, "Treble Recorder", byName("alto", al), "Eb4"),
+            rowText(1, "Treble Recorder", "notation", nameTeal("alto"), "F4 " + E + " B4 (4 notes)"),
+            // the id and the name disagree; a size change mid-part (and a plural name)
+            red(1, "Descant Recorder 2", low("alto", al, "E4") + "; the part is set up as the alto recorder, its name says soprano", "Eb4"),
+            red(1, "Recorders", low("soprano", so, "C5"), "B4"), red(2, "Recorders", low("alto", al, "E4"), "Eb4"),
             dy(1, "Descant Recorder", byName("soprano", so), "B4") };
       // clean: Soprano Recorder 3 and Bass Recorder 2 (shift 0 fits), Soprano Recorder 4 (8va line), "Alto" (no family
       // word), Flauto (a flute)

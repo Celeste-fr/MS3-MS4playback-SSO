@@ -655,7 +655,19 @@ QString windAt(const Part* part, int tick)
       {
       QString id, name;
       instrumentAt(part, Fraction::fromTicks(tick), &id, &name);
-      return windResolve(id, name);
+      QString w = windResolve(id, name);
+      if (w == "saxophone") {
+            // the generic saxophone id: the size from the part's transposition (sopranino +3 ... contrabass -33),
+            // for the rows and the range coverage alike; none (or another) keeps the generic id (critic 2026-12-23)
+            static const std::map<int, const char*> BY_TR = {
+                  { 3, "sopranino-saxophone" }, { -2, "soprano-saxophone" }, { -9, "alto-saxophone" },
+                  { -14, "tenor-saxophone" }, { -21, "baritone-saxophone" }, { -26, "bass-saxophone" },
+                  { -33, "contrabass-saxophone" } };
+            auto i = BY_TR.find(part->instrument(Fraction::fromTicks(tick))->transpose().chromatic);
+            if (i != BY_TR.end())
+                  w = i->second;
+            }
+      return w;
       }
 
 static QString stripNumber(const QString& name)

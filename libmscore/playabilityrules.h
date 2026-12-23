@@ -850,6 +850,8 @@ constexpr const char* GUITAR_KINDS[] = {
 // is 26 semitones, two octaves and a major 2nd ("a little over two octaves", Blatter p. 301). octave: +1 = the size sounds
 // an octave above the written note (Blatter p. 301; MuseScore's templates write it in G8va / F8va), 0 = as written.
 // MuseScore's own ranges are read from the Instrument, never copied here. The garklein has no book: not listed.
+// REC-LOW stays red below the bottom: no book on disk gives a note below these (searched 2026-12-23: Blatter pp. 301-302,
+// Sevsay pp. 136-137, Kennan & Grantham, Jacob, Adler; nor closing the bell).
 struct RecorderRange {
       const char* id;               // MusicXML instrument id (Instrument::instrumentId)
       const char* size;             // as the rows name it

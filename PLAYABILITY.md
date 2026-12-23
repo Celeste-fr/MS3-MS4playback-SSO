@@ -976,7 +976,8 @@ the mscolour merge both set `rangeInside` (see the coverage table in MuseScore's
 | SX6-BASS | bass | E6 and up (most bass saxophones stop at Eb6) | Kennan & Grantham p. 357 n. 1, p. 343 |
 | SX7-CONTRABASS | contrabass | F#6 and up (books disagree whether it plays altissimo) | Sevsay p. 87; Blatter p. 126 n. 28 |
 
-SX1 and SX2 give one row per run of the same note repeated in a voice (lead-alto parts), every note marked. Attack only
+SX1 and SX2 give one row per run of the same note repeated in a voice (lead-alto parts), every note marked; a rest
+or gap in that voice ends the run. Attack only
 (tied continuations not again), grace notes counted, ottava lines included (`ppitch`), instrument changes followed. Not
 covered (no book in the studies folder): melody, mezzo-soprano, sopranissimo and subcontrabass saxophones. No soft-top
 rule (D21 stands: no printed band).
@@ -988,7 +989,10 @@ rule (D21 stands: no printed band).
 - F2 (`writtenTranspose`): the written-pitch rules (W2/B1 saxophones and trumpets, W5, B8, SX) take the part's own
   transposition at the tick, so a generic saxophone id named "Alto Sax" with -9 is read at the alto's written pitch; a
   part with no transposition whose wind data transposes (an import without `<transpose>`) skips them (what the player
-  reads is unknown). The horn keeps the wind data's (read as in F).
+  reads is unknown). A part transposition an octave (or octaves) from the wind data's is an import's octave slip: the
+  wind data's is used. The horn keeps the wind data's (read as in F). The generic saxophone id is sized by the part's
+  transposition (+3 sopranino, -2 soprano, -9 alto, -14 tenor, -21 baritone, -26 bass, -33 contrabass; `windAt`), for
+  the rows and the range coverage.
 - F3: the W1 graph's top for the sopranino and bass saxophones is written Eb6 (Kennan & Grantham p. 357 n. 1); soprano to
   baritone keep Adler's written G6 (Ex. 7-84; Kennan & Grantham's F6 is a separate source and does not replace it).
 - F4: a contrabass saxophone wind data entry (-33, written Bb3-F6 from Sevsay p. 87, no register bands), used by SX7
@@ -1000,7 +1004,10 @@ family word (recorder, Blockflöte and compounds, flûte à bec, flûte douce, f
 and a size word (Blatter p. 301's table; "descant" = soprano, "treble" = alto); on the generic id the size word alone
 is enough ("Alto Rec."). A size read from the name sits on MuseScore's generic recorder range, not the size's, so there
 the books' band alone decides: dark yellow outside it, never red, the row saying to choose the size (the sweep's
-"Treble Recorder" / "Alto Recorder" imports). Books' bands (`REC_RANGES`, sounding):
+"Treble Recorder" / "Alto Recorder" imports); inside it, the notes MuseScore's generic range colours (an alto's F4-B4)
+get one teal `recorderSize` row per stretch, every such note marked, "size read from the name: choose the size in the Instruments dialog". When the
+id gives one size and the name another, every row of that stretch says so. REC-LOW stays red: no book on disk gives a note
+below the bottom, nor closing the bell (searched 2026-12-23). Books' bands (`REC_RANGES`, sounding):
 sopranino F5-G7, soprano C5-D7, alto F4-G6, tenor C4-D6, bass F3-G5, great bass C3-D5 (Sevsay p. 137; Blatter p. 302
 Ex. 6.42), contrabass F2-G4 (Blatter Ex. 6.42 alone); each 26 semitones. MuseScore's ranges come from the Instrument.
 
@@ -1026,7 +1033,12 @@ Tests `saxAltissimo` (`saxalt-tests.mscx` from `tools/playability/gen_saxalt_tes
 (`recorder-tests.mscx` from `tools/playability/gen_recorder_tests.py`), `windDynRules`, `windDynamics` (F1).
 
 **Sweep** (2026-12-23, `~/MuseScore/orchestration-checker/research/false-alarm-sweep-winds-choir.md`): 73 real scores
-(choir, saxophone, recorder). No red added; F1 removed one. The first pass found 727 dark-yellow rows and 3 reds on
-recorder parts sized by name on MuseScore's generic id (fixed: books alone there, never red). After it: the SX rows
-fall on real altissimo (a Leo P baritone solo to written C#8, an alto duet's F#6 and G6-C7) and on one corrupt file;
-G-R5V removed 308 R5 rows on hidden playback staves, G-CH2 46 on a barbershop "Bari/Bass" staff.
+(choir, saxophone, recorder), compared by ROWS, not colours (the dump has no colours; the tests cover them), against a
+wt-organ binary, not main (a main build was not cheap; the banjo rows are the only difference that shows). No red added;
+F1 removed one. The first pass found 727 dark-yellow rows and 3 reds on recorder parts sized by name on MuseScore's
+generic id (fixed: books alone there, never red); the size-by-name teal is one row per stretch (+13). The SX rows fall on
+real altissimo (a Leo P baritone solo to written C#8, an alto duet's F#6 and G6-C7) and on one corrupt file; G-R5V
+removed 308 R5 rows on hidden playback staves, G-CH2 46 on a barbershop "Bari/Bass" staff. The pair-name "Tenor/Bass"
+staff first gave 142 R5 rows, 71 false and 71 duplicates (notes outside both bands); after the fix, 0. The corpus has no
+recorder instrument ids, so the id path (REC-LOW, REC-MSRANGE, the octave teal) never ran in the sweep; on the critic's
+17 copies with ids added it gave one REC-LOW red (an alto's D4, true), two dark yellow E4s, one REC-HIGH, no octave rows.

@@ -86,7 +86,9 @@ MAP = {
 # The graph's WRITTEN range ends replacing T1's (None = keep T1's end), each from a printed page
 # (research/plan-sax-recorders-v2.md fixes F3 and F4, owner-approved 2026-12-22). T1's saxophone top, written G6, comes
 # from Adler's chart (Ex. 7-84) and stays for soprano to baritone; Kennan & Grantham's text (written F6, optional F#6
-# key) is a separate source and does not replace it. Read only by the W1 graph and the mscolour range coverage.
+# key) is a separate source and does not replace it. For the sopranino and bass the instrument-specific source wins
+# (Kennan & Grantham's note names them); Adler's chart, drawn for all saxophones, would give written G6 there too.
+# Read only by the W1 graph and the mscolour range coverage.
 RANGE_WRITTEN = {
     'sopranino-saxophone': (None, 'Eb6'),     # Kennan & Grantham p. 357 n. 1 (written Eb); Blatter p. 126 n. 28
     'bass-saxophone': (None, 'Eb6'),          # Kennan & Grantham p. 357 n. 1: most bass saxophones stop at written Eb

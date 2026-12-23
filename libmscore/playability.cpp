@@ -589,6 +589,8 @@ static int writtenTranspose(const Part* part, int tick, const QString& id, int w
       if (id == "horn")
             return windTr;
       const int pt = part->instrument(Fraction::fromTicks(tick))->transpose().chromatic;
+      if (pt != 0 && windTr != 0 && (pt - windTr) % 12 == 0)
+            return windTr;              // only the octave differs (an import's octave slip): the instrument's own reading
       if (pt != 0)
             return pt;
       return windTr == 0 ? 0 : NO_WRITTEN;
@@ -1264,7 +1266,19 @@ void Pass::checkWindDynamics(Part* part, const QString& staffName)
             return;
       std::map<int, StaffTexts> texts;
       std::map<std::pair<const WindDynRule*, int>, int> runs;     // [run rule, track] -> the note of the run in progress
+      std::map<int, int> lastEnd;                                  // track -> where its last note's sound ends
       for (const PartMoment& m : partMoments(part)) {
+            // a rest or a gap before this moment ends the runs of that track (critic 2026-12-23)
+            for (const PartNote& pn : m.notes) {
+                  const int t = pn.chord->track();
+                  auto le = lastEnd.find(t);
+                  if (le == lastEnd.end() || m.tick <= le->second)
+                        continue;
+                  for (auto it = runs.begin(); it != runs.end();)
+                        it = it->first.second == t ? runs.erase(it) : std::next(it);
+                  }
+            for (const PartNote& pn : m.notes)
+                  lastEnd[pn.chord->track()] = std::max(lastEnd.count(pn.chord->track()) ? lastEnd[pn.chord->track()] : 0, pn.end);
             QString id = windAt(part, m.tick);
             auto wd = windData().find(id);
             if (wd == windData().end())
@@ -2795,10 +2809,20 @@ void Pass::checkRecorder(Part* part, const QString& staffName)
       // byName: the size read from the name on a generic (or no) id: the Instrument then carries MuseScore's generic
       // recorder range, not the size's, so MuseScore's ranges are not used for it (sweep 2026-12-23: "Treble Recorder"
       // and "Alto Recorder" imports on the generic id)
-      struct Stretch { const Instrument* ins; int size; bool byName; std::vector<std::pair<const PartMoment*, const PartNote*>> notes; };
+      // clash: the id gives one size, the name another (the rows say so)
+      struct Stretch { const Instrument* ins; int size; bool byName; QString clash;
+                       std::vector<std::pair<const PartMoment*, const PartNote*>> notes; };
+      const QString partNames = plainText(part->longName()) + " | " + plainText(part->partName());
+      bool anyRecorder = false;
+      for (auto i = part->instruments()->begin(); i != part->instruments()->end(); ++i) {
+            QString id, name;
+            idNameAt(part, Fraction::fromTicks(i->first), &id, &name);
+            anyRecorder |= id.startsWith(REC_GENERIC_ID) || (id.isEmpty() && recorderSize(id, name + " | " + partNames) != REC_SIZE_NONE);
+            }
+      if (!anyRecorder)
+            return;
       const std::vector<PartMoment> moments = partMoments(part);
       std::vector<Stretch> stretches;
-      const QString partNames = plainText(part->longName()) + " | " + plainText(part->partName());
       for (const PartMoment& m : moments) {
             const Instrument* ins = part->instrument(Fraction::fromTicks(m.tick));
             if (stretches.empty() || stretches.back().ins != ins) {
@@ -2810,7 +2834,11 @@ void Pass::checkRecorder(Part* part, const QString& staffName)
                   bool byId = false;
                   for (const RecorderRange& r : REC_RANGES)
                         byId |= id == r.id;
-                  stretches.push_back({ ins, size, !byId, {} });
+                  QString clash;
+                  const int named = recorderSize(REC_GENERIC_ID, name + " | " + partNames);
+                  if (byId && named >= 0 && named != size)
+                        clash = QString("; the part is set up as the %1 recorder, its name says %2").arg(REC_RANGES[size].size, REC_RANGES[named].size);
+                  stretches.push_back({ ins, size, !byId, clash, {} });
                   }
             for (const PartNote& pn : m.notes)
                   if (pn.attack)
@@ -2823,7 +2851,7 @@ void Pass::checkRecorder(Part* part, const QString& staffName)
             return ct == ClefType::INVALID ? 0 : ClefInfo::octChng(ct);
             };
       // a row per moment for the notes of one finding
-      auto rows = [&](const std::vector<std::pair<const PartMoment*, const PartNote*>>& hits, const QString& kind, bool red,
+      auto rowsOf = [&](const std::vector<std::pair<const PartMoment*, const PartNote*>>& hits, const QString& kind, bool red,
                       const QString& reason) {
             std::map<const PartMoment*, std::vector<const PartNote*>> by;
             std::vector<const PartMoment*> order;
@@ -2873,6 +2901,8 @@ void Pass::checkRecorder(Part* part, const QString& staffName)
                   continue;
                   }
             const RecorderRange& rr = REC_RANGES[st.size];
+            auto rows = [&](const std::vector<std::pair<const PartMoment*, const PartNote*>>& hits, const QString& kind, bool red,
+                            const QString& reason) { rowsOf(hits, kind, red, reason + st.clash); };
             const QString band = QString::fromUtf8("%1–%2, %3").arg(tpcName(rr.loTpc, rr.lo), tpcName(rr.hiTpc, rr.hi), rr.sources);
             const bool transposed = rr.octave != 0 && ins->transpose().chromatic == 12 * rr.octave;
             std::vector<std::pair<const PartMoment*, const PartNote*>> settled, unsettled;
@@ -2880,17 +2910,20 @@ void Pass::checkRecorder(Part* part, const QString& staffName)
                   (transposed || clefOctave(x.second) == rr.octave ? settled : unsettled).push_back(x);
 
             // settled
-            std::vector<std::pair<const PartMoment*, const PartNote*>> low, below, high, highBoth, msRange, nameLow, nameHigh;
+            std::vector<std::pair<const PartMoment*, const PartNote*>> low, below, high, highBoth, msRange, nameLow, nameHigh,
+                                                                       nameGeneric;
             for (const auto& x : settled) {
                   const int p = x.second->note->ppitch();
                   inRange(x.second->note, p >= rr.lo, p <= rr.hi);     // MuseScore's range colours: the books' band
                   if (st.byName) {
                         // the books alone: dark yellow outside their band, never red (MuseScore's own range for the size
-                        // is not known here)
+                        // is not known here); inside it, a note MuseScore's generic range colours gets a teal row
                         if (p < rr.lo)
                               nameLow.push_back(x);
                         else if (p > rr.hi)
                               nameHigh.push_back(x);
+                        else if (p < aLo || p > aHi)
+                              nameGeneric.push_back(x);
                         continue;
                         }
                   if (p < std::min(rr.lo, pLo))
@@ -2921,6 +2954,15 @@ void Pass::checkRecorder(Part* part, const QString& staffName)
                  QString("below the books' range for the %1 recorder (%2); the size is read from the part's name and the part "
                          "has MuseScore's generic recorder range: choose the size in the Instruments dialog (solo and section)")
                  .arg(rr.size, band));
+            {
+                  // one teal row per stretch (a row per run of notes gave 174 rows on one real part: alarm fatigue)
+                  std::vector<const PartNote*> on;
+                  for (const auto& x : nameGeneric)
+                        on.push_back(x.second);
+                  stretchRow(on, "recorderSize",
+                             QString("size read from the name (%1 recorder): MuseScore checks the part with its generic "
+                                     "recorder range; choose the size in the Instruments dialog").arg(rr.size));
+                  }
             rows(nameHigh, "recorderRange", false,
                  QString("above the books' typical range for the %1 recorder (%2); the size is read from the part's name and "
                          "the part has MuseScore's generic recorder range: choose the size in the Instruments dialog (solo and "
