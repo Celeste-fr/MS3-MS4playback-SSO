@@ -5870,20 +5870,14 @@ QColor stockRangeColor(const Note* note, bool selected, bool* low)
       return QColor();
       }
 
-// whether MuseScore's amateur-range dark yellow is hidden too, or only its professional-range red (the owner's
-// call, pending 2026-12-22: option (b) is false)
-constexpr bool HIDE_STOCK_AMATEUR = true;
-
-// stock: the colour stockRangeColor gave (red = professional), low: its side
+// the owner, 2026-12-22 ("Red only"): only MuseScore's professional-range red is hidden; its amateur-range dark
+// yellow stays, inside the checker's range too. stock: the colour stockRangeColor gave, low: its side
 static bool hides(const Note* note, const QColor& stock, bool low)
       {
-      if (!enabled || !stock.isValid())
+      if (!enabled || (stock != QColor(Qt::red) && stock != QColor(Qt::darkRed)))
             return false;
       const PlayabilityResult* r = note->score()->playability();
       if (!r)
-            return false;
-      const bool professional = stock == QColor(Qt::red) || stock == QColor(Qt::darkRed);
-      if (!professional && !HIDE_STOCK_AMATEUR)
             return false;
       return r->rangeInside.value(note, 0) & (low ? RANGE_LOW_INSIDE : RANGE_HIGH_INSIDE);
       }

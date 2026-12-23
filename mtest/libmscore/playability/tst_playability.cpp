@@ -3161,10 +3161,12 @@ void TestPlayability::museScoreRangeColours()
       QCOMPARE(noteColor(solo, false), red);                 // a solo singer: MuseScore's colour stays
       QCOMPARE(noteColor(solo, true), QColor(Qt::darkRed));
       QVERIFY(!hidesStockRange(solo));
-      setPitch(sop, 81);                                     // A5: MuseScore's amateur top is G5
+      setPitch(sop, 81);                                     // A5: inside R6, above MuseScore's amateur top G5
       score->doLayout();
       QCOMPARE(stockRangeColor(sop, false), yellow);
-      QVERIFY(!noteColor(sop, false).isValid());
+      QVERIFY(!markColor(sop, false).isValid());
+      QVERIFY(!hidesStockRange(sop));                        // the owner, "Red only": MuseScore's amateur yellow stays
+      QCOMPARE(noteColor(sop, false), yellow);
       setPitch(sop, 57);                                     // A3, below the band: the checker's R6 colour, not MuseScore's red
       score->doLayout();
       QCOMPARE(stockRangeColor(sop, false), red);
@@ -3183,6 +3185,7 @@ void TestPlayability::museScoreRangeColours()
       score->doLayout();
       QCOMPARE(noteColor(sop, false), yellow);
       Playability::enabled = true;
+      setPitch(sop, 58);
       score->doLayout();
       QVERIFY(!noteColor(sop, false).isValid());
       // warnPitchRange off (Preferences): no range colour at all, the checker's marks stay
@@ -3202,10 +3205,12 @@ void TestPlayability::museScoreRangeColours()
       setStockRange(score->staff(3)->part(), 49, 80, 49, 92);
       Note* sax = noteIn(score, 3, 1);
       QVERIFY(sax);
-      setPitch(sax, 82);                                     // Bb5, the T1 top: MuseScore's dark yellow left out
+      setPitch(sax, 82);                                     // Bb5, the T1 top: MuseScore's amateur yellow stays ("Red only")
       score->doLayout();
       QCOMPARE(stockRangeColor(sax, false), yellow);
-      QVERIFY(!noteColor(sax, false).isValid());
+      QVERIFY(!markColor(sax, false).isValid());
+      QVERIFY(!hidesStockRange(sax));
+      QCOMPARE(noteColor(sax, false), yellow);
       setPitch(sax, 83);                                     // B5, above T1, no mark of the checker's: MuseScore's colour stays
       score->doLayout();
       QVERIFY(!markColor(sax, false).isValid());

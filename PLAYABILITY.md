@@ -868,20 +868,23 @@ frets, held open strings in G5); guitarHeld became notation, detection gained "V
 
 ## MuseScore's range colours (2026-12-22)
 
-The owner: "you are working with the source code. just remove MS's own range colors where it conflicts with ours".
-MuseScore paints a notehead red outside the instrument template's professional range and dark yellow outside its
-amateur range (Preferences › Score › *Color notes outside of usable pitch range*). Before, the checker's marks were only
-drawn over that, so a note the books call playable but MuseScore's template does not kept MuseScore's colour (choir
-sopranos on Bb3-B3, the oboe's E6-A6, the alto saxophone's A5-Bb5 sounding).
+The owner: "you are working with the source code. just remove MS's own range colors where it conflicts with ours";
+then, asked whether MuseScore's amateur dark yellow should go too: "Red only". MuseScore paints a notehead red outside
+the instrument template's professional range and dark yellow outside its amateur range (Preferences › Score › *Color
+notes outside of usable pitch range*). Before, the checker's marks were only drawn over that, so a note the books call
+playable but MuseScore's template calls out of the professional range kept MuseScore's red (choir sopranos on Bb3-B3,
+choir tenors on Bb2-B2, the tenor trombone's Eb5-F5).
 
 **Rule** (`Playability::noteColor`, which `Note::draw` uses; `stockRangeColor` is the stock code moved unchanged): a note
-lying beyond MuseScore's range on one side (low or high) loses MuseScore's colour when the checker has its own limit for
-that side of the note's instrument and the note lies inside that limit (`hidesStockRange`). The checker's own mark, if
-any, is drawn as before. A note outside the checker's limit keeps whatever it had: the checker's mark where the checker
-marks it (R6, A1, A6, G3, G4, P1, H1), else MuseScore's colour (a wind above its T1 range, a single bowed note below the
-lowest string: the checker marks neither). With the checker off (`Playability::enabled` false) and in printing, nothing
-changes: MuseScore as stock. Whether MuseScore's amateur dark yellow is hidden too, or only its professional red, is one
-constant (`HIDE_STOCK_AMATEUR` in playability.cpp, true; the owner's call is pending). View only: the pass keeps the result beside the score (`PlayabilityResult::rangeInside`, per
+MuseScore colours **red** on one side (low or high) loses the red when the checker has its own limit for that side of
+the note's instrument and the note lies inside that limit (`hidesStockRange`); it is then drawn in the checker's mark,
+else plain. MuseScore's **dark yellow** (inside the professional range, outside the amateur one) always stays, inside the
+checker's range too (the oboe's E6-A6, the alto saxophone's A5-Bb5 sounding, a choir soprano's A5 keep it). The checker's
+own mark, if any, is drawn over either as before. A note outside the checker's limit keeps whatever it had: the
+checker's mark where the checker marks it (R6, A1, A6, G3, G4, P1, H1), else MuseScore's colour (a wind above its T1
+range, a single bowed note below the lowest string: the checker marks neither). With the checker off
+(`Playability::enabled` false) and in printing, nothing changes: MuseScore as stock. View only: the pass keeps the
+result beside the score (`PlayabilityResult::rangeInside`, per
 note the ends it lies inside), nothing is written to the file.
 
 **Covered** (the limits the checker uses). Woodwinds / brass and the bowed strings read the instrument in force at the
@@ -897,8 +900,8 @@ celesta has no harp limits after the change):
 | Choir parts (R6: a choir name, one voice word, voice.soprano / mezzo-soprano / alto / tenor / baritone / bass) | yes | yes | `R6_RANGES` (e.g. sopranos Bb3-A5) |
 | Accordion, right hand | yes | yes | A1's concert piano accordion F3-A6, on the key (written pitch without ottava / octave-clef shift) |
 | Accordion, left hand under free bass | yes | yes | A6, E1-C#6, on the sound |
-| Timpani | yes | yes | P1, the lowest drum's bottom to the highest drum's top: D2-A3, D2-C4 when the part names a fifth drum (its names, or a staff text such as "5 drums" or "piccolo timpano", `timpaniFifth`). MuseScore's timpani template (amateur D2-C4, professional C2-D4) already holds D2-C4: this matters only for a user-edited range |
-| Harp | yes | yes | H1, a string for the note: C1-G7 by its spelling (Cb1-G#7). MuseScore's harp template (B0-G#7) already holds it: this matters only for a user-edited range |
+| Timpani | yes | yes | P1, the lowest drum's bottom to the highest drum's top: D2-A3, D2-C4 when the part names a fifth drum (its names, or a staff text such as "5 drums" or "piccolo timpano", `timpaniFifth`). MuseScore's timpani template (professional C2-D4) already holds D2-C4: this matters only for a user-edited range |
+| Harp | yes | yes | H1, a string for the note: C1-G7 by its spelling (Cb1-G#7). MuseScore's harp template (professional B0-G#7) already holds it: this matters only for a user-edited range |
 
 **Not covered** (MuseScore's colour stays as stock): solo voices (R5 is a tessitura, not a range), staves for several
 voices ("Sopranos/Altos"), woodwinds and brass without a T1 range (bass flute, oboe d'amore, heckelphone, clarinets in C /
