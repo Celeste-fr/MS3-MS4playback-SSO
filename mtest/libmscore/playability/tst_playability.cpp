@@ -3157,7 +3157,8 @@ void TestPlayability::museScoreRangeColours()
       QVERIFY(!markColor(sop, false).isValid() && !markColor(solo, false).isValid());
       QCOMPARE(stockRangeColor(sop, false), red);            // MuseScore: below the professional range
       QVERIFY(hidesStockRange(sop));
-      QVERIFY(!noteColor(sop, false).isValid());             // inside the books' band: plain black
+      QCOMPARE(noteColor(sop, false), yellow);               // inside the books' band: MuseScore's amateur yellow, not its red
+      QCOMPARE(noteColor(sop, true), QColor(0x565600));      // selected: MuseScore's darker yellow
       QCOMPARE(noteColor(solo, false), red);                 // a solo singer: MuseScore's colour stays
       QCOMPARE(noteColor(solo, true), QColor(Qt::darkRed));
       QVERIFY(!hidesStockRange(solo));
@@ -3187,7 +3188,7 @@ void TestPlayability::museScoreRangeColours()
       Playability::enabled = true;
       setPitch(sop, 58);
       score->doLayout();
-      QVERIFY(!noteColor(sop, false).isValid());
+      QCOMPARE(noteColor(sop, false), yellow);
       // warnPitchRange off (Preferences): no range colour at all, the checker's marks stay
       MScore::warnPitchRange = false;
       QVERIFY(!noteColor(solo, false).isValid());
@@ -3236,7 +3237,13 @@ void TestPlayability::museScoreRangeColours()
       setPitch(vn, 56);
       score->doLayout();
       QCOMPARE(stockRangeColor(vn, false), red);
-      QVERIFY(!noteColor(vn, false).isValid());
+      QCOMPARE(noteColor(vn, false), yellow);
+      setPitch(vn, 55);                                      // the open G: the checker's open-string grey wins over the yellow
+      score->doLayout();
+      QCOMPARE(stockRangeColor(vn, false), red);
+      QVERIFY(hidesStockRange(vn));
+      QCOMPARE(noteColor(vn, false), markColor(vn, false));
+      QCOMPARE(noteColor(vn, false), QColor(0x7d8791));
       setPitch(vn, 54);                                      // below the G string: the checker marks no single note
       score->doLayout();
       QCOMPARE(noteColor(vn, false), red);

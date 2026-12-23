@@ -5870,8 +5870,9 @@ QColor stockRangeColor(const Note* note, bool selected, bool* low)
       return QColor();
       }
 
-// the owner, 2026-12-22 ("Red only"): only MuseScore's professional-range red is hidden; its amateur-range dark
-// yellow stays, inside the checker's range too. stock: the colour stockRangeColor gave, low: its side
+// the owner, 2026-12-22 ("Red only"): only MuseScore's professional-range red is replaced (noteColor draws its
+// amateur dark yellow instead: such a note is outside the amateur range too); its dark yellow stays as it is.
+// stock: the colour stockRangeColor gave, low: its side
 static bool hides(const Note* note, const QColor& stock, bool low)
       {
       if (!enabled || (stock != QColor(Qt::red) && stock != QColor(Qt::darkRed)))
@@ -5896,8 +5897,13 @@ QColor noteColor(const Note* note, bool selected)
             return QColor();
       bool low = false;
       QColor c = stockRangeColor(note, selected, &low);
-      if (hides(note, c, low))
-            c = QColor();
+      if (hides(note, c, low)) {
+            // MuseScore's amateur warning instead of its red, when the note is outside that range too (it always is
+            // with a template whose amateur range lies inside the professional one)
+            const Instrument* in = note->part()->instrument(chord->tick());
+            const int i = note->ppitch();
+            c = (i < in->minPitchA() || i > in->maxPitchA()) ? (selected ? QColor(0x565600) : QColor(Qt::darkYellow)) : QColor();
+            }
       // the checker's marks, drawn over the range colours as the plugin drew them
       const QColor pc = markColor(note, selected);
       return pc.isValid() ? pc : c;

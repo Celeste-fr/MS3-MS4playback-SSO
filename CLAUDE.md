@@ -176,9 +176,9 @@ Microtonal Tuner plugin is frozen: update or drop `tst_tuning::pluginParity` whe
 
 **Playability** (PLAYABILITY.md): `libmscore/playabilityrules.*`, `playability.*`, `playabilitydiagram.*`,
 `mscore/playabilitypanel.*`. `Note::draw` always takes its colour from `Playability::noteColor`, which gives the stock
-range colour when the checker is off; with it on, MuseScore's red (out of the professional range) is left out where the
-checker has its own range for the note and the note lies inside it, while its amateur dark yellow stays (the owner: "Red
-only"; PLAYABILITY.md › MuseScore's range colours).
+range colour when the checker is off; with it on, MuseScore's red (out of the professional range) becomes its amateur dark
+yellow where the checker has its own range for the note and the note lies inside it (the checker's own mark still wins);
+MuseScore's dark yellow stays (the owner: "Red only"; PLAYABILITY.md › MuseScore's range colours).
 
 **Sound libraries** (`libmscore/soundlibrary.h`; map format `share/soundlibraries/README.md`)
 - `SoundLib`: loads maps, matches instruments by `Instrument::getId()`, builds the `Want` from MS4 articulations and

@@ -225,10 +225,10 @@ QColor markColor(const Note* note, bool selected);
 
 // MuseScore's range colours (PLAYABILITY.md › MuseScore's range colours; the owner, 2026-12-22: "just remove MS's own
 // range colors where it conflicts with ours"; then "Red only"). Where the checker has its own range for the note's
-// instrument and that end of it, and the note lies inside it, MuseScore's red (out of the professional range) is not
-// drawn: only the checker's mark (or none) shows. A note MuseScore colours dark yellow (inside its professional range,
-// outside its amateur range) keeps it. Everywhere else, and with the checker off, MuseScore colours as stock. View
-// only, never saved.
+// instrument and that end of it, and the note lies inside it, MuseScore's red (out of the professional range) becomes
+// its amateur dark yellow (the note is outside the amateur range too); the checker's own mark still wins over it. A
+// note MuseScore colours dark yellow keeps it. Everywhere else, and with the checker off, MuseScore colours as stock.
+// View only, never saved.
 constexpr unsigned char RANGE_LOW_INSIDE = 1;         // at or above the checker's low limit for the note
 constexpr unsigned char RANGE_HIGH_INSIDE = 2;        // at or below its high limit
 // MuseScore's own range colour (stock Note::draw): red outside the instrument's professional range, dark yellow
@@ -236,10 +236,10 @@ constexpr unsigned char RANGE_HIGH_INSIDE = 2;        // at or below its high li
 // drum staff. *low: the note lies below the range (else above)
 QColor stockRangeColor(const Note* note, bool selected, bool* low = nullptr);
 // the checker is on, MuseScore's colour for the note is the professional-range red, and the checker's own range
-// covers that side of the instrument's range with the note inside it: the red is left out
+// covers that side of the instrument's range with the note inside it: the red is replaced by the amateur dark yellow
 bool hidesStockRange(const Note* note);
-// the colour Note::draw gives a notehead outside printing: MuseScore's range colour unless hidesStockRange, the
-// checker's mark over it; invalid: the note's own colour
+// the colour Note::draw gives a notehead outside printing: MuseScore's range colour (dark yellow for its red where
+// hidesStockRange), the checker's mark over it; invalid: the note's own colour
 QColor noteColor(const Note* note, bool selected);
 
 }     // namespace Playability

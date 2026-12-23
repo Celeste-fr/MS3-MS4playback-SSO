@@ -873,14 +873,15 @@ then, asked whether MuseScore's amateur dark yellow should go too: "Red only". M
 the instrument template's professional range and dark yellow outside its amateur range (Preferences › Score › *Color
 notes outside of usable pitch range*). Before, the checker's marks were only drawn over that, so a note the books call
 playable but MuseScore's template calls out of the professional range kept MuseScore's red (choir sopranos on Bb3-B3,
-choir tenors on Bb2-B2, the tenor trombone's Eb5-F5).
+choir tenors on Bb2-B2, the tenor trombone's Eb5-F5); they now show dark yellow.
 
 **Rule** (`Playability::noteColor`, which `Note::draw` uses; `stockRangeColor` is the stock code moved unchanged): a note
 MuseScore colours **red** on one side (low or high) loses the red when the checker has its own limit for that side of
-the note's instrument and the note lies inside that limit (`hidesStockRange`); it is then drawn in the checker's mark,
-else plain. MuseScore's **dark yellow** (inside the professional range, outside the amateur one) always stays, inside the
-checker's range too (the oboe's E6-A6, the alto saxophone's A5-Bb5 sounding, a choir soprano's A5 keep it). The checker's
-own mark, if any, is drawn over either as before. A note outside the checker's limit keeps whatever it had: the
+the note's instrument and the note lies inside that limit (`hidesStockRange`): it shows MuseScore's amateur **dark
+yellow** instead (such a note is outside the amateur range too; the owner's reason for "Red only" was to keep MuseScore's
+amateur warning), or the checker's own mark where the checker marks it. MuseScore's dark yellow (inside the professional
+range, outside the amateur one) always stays, inside the checker's range too (the oboe's E6-A6, the alto saxophone's
+A5-Bb5 sounding, a choir soprano's A5 keep it). The checker's own mark, if any, is drawn over either as before. A note outside the checker's limit keeps whatever it had: the
 checker's mark where the checker marks it (R6, A1, A6, G3, G4, P1, H1), else MuseScore's colour (a wind above its T1
 range, a single bowed note below the lowest string: the checker marks neither). With the checker off
 (`Playability::enabled` false) and in printing, nothing changes: MuseScore as stock. View only: the pass keeps the
