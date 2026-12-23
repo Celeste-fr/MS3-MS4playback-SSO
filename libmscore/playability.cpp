@@ -4985,7 +4985,7 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
                         if (hand.assignable && hand.fingers > GUITAR_FINGERS)
                               momentRow(m, ordinary, staffName, "guitarFingers", false,
                                         QString("%1 left-hand fingers needed at best%2 (the index barring the lowest fret, derived): "
-                                                "the left hand stops with four (Sevsay p. 225; Blatter pp. 285, 445)")
+                                                "the left hand stops with four (Sevsay p. 225; Blatter p. 445; the barre: Blatter p. 285)")
                                         .arg(hand.fingers).arg(withHeld));
                         }
                   }
