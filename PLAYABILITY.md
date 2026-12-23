@@ -173,7 +173,7 @@ headless test scores and their checked results are the parity tests.
   a note in a register band at a level the books call hard is dark yellow, impossible red, decided at
   draw time (nothing saved). Marks: flute B6–D7 soft (W); oboe B♭3–D4 at p/mp (W) and soft (R), E♭4–F4
   soft (W), F6–A6 at fff (R); bassoon B♭1–F2 soft (W); every saxophone written B♭3–F4 at p/mp (W) and soft
-  (R); horn D5–F5 sounding soft (W, any horn id, read as in F like the valve check); trumpets in C and
+  (W; red until 2026-12-22, fix F1: Blatter p. 127 names who can, exceptional players); horn D5–F5 sounding soft (W, any horn id, read as in F like the valve check); trumpets in C and
   B♭ written B5–D6 soft (R) and F♯3–B3 soft (W); cornet and flugelhorn not covered. Panel notes (no
   mark): low flute, low piccolo, low alto flute,
   top E♭ clarinet, high bassoon. Soft = the pp tier of `dynamicTier` (pp or softer), p/mp = its p tier,
@@ -932,8 +932,9 @@ celesta has no harp limits after the change):
 |---|---|---|---|
 | Bowed strings (violin, viola, cello, double bass; solo and section) | yes | **no** (MuseScore's) | the lowest string as tuned: String Data, then a scordatura text in force (S1, "below the lowest string"); a natural or artificial harmonic S7/S8 approves is inside on both ends |
 | Guitar (G1-G8 family) | yes | yes | G3 the lowest string, G4 the highest string + 20 frets, as tuned (String Data, "6=D" texts, scordatura); a harmonic G7 recognises is inside on both ends |
-| Woodwinds and brass with a T1 range in `playabilitywinds.h` (piccolo, flute, alto flute, oboe, English horn, clarinets in Bb / A / Eb, bass clarinet, bassoon, contrabassoon, sopranino to bass saxophones, horn, trumpets in Bb / C, cornet, flugelhorn, Eb bass trumpet, trombones (tenor, bass, alto), tubas, euphonium) | yes | yes | T1, rangeLo-rangeHi, sounding |
+| Woodwinds and brass with a T1 range in `playabilitywinds.h` (piccolo, flute, alto flute, oboe, English horn, clarinets in Bb / A / Eb, bass clarinet, bassoon, contrabassoon, sopranino to contrabass saxophones (tops: sopranino and bass written Eb6, F3; contrabass Bb3-F6, F4), horn, trumpets in Bb / C, cornet, flugelhorn, Eb bass trumpet, trombones (tenor, bass, alto), tubas, euphonium) | yes | yes | T1, rangeLo-rangeHi, sounding |
 | Choir parts (R6: a choir name, one voice word, voice.soprano / mezzo-soprano / alto / tenor / baritone / bass; a pair name such as "Sopranos/Altos", G-CH1; not a voiceless "Chorus" holding several lines, G-CH1b) | yes | yes | `R6_RANGES` (e.g. sopranos Bb3-A5); on a pair staff the band of the note's voice by voice track, both voices' (either range) where the voice is not known; set in `checkChoirRange` |
+| Recorders (sopranino to contrabass, by id or by name; REC) | yes | yes | `REC_RANGES`, the books' band (Sevsay p. 137; Blatter p. 302 Ex. 6.42), sounding, the instrument in force; only where the clef settles the octave, or where the stored pitches are read as they stand (no octave shift); set in `checkRecorder` |
 | Accordion, right hand | yes | yes | A1's concert piano accordion F3-A6, on the key (written pitch without ottava / octave-clef shift) |
 | Accordion, left hand under free bass | yes | yes | A6, E1-C#6, on the sound |
 | Timpani | yes | yes | P1, the lowest drum's bottom to the highest drum's top: D2-A3, D2-C4 when the part names a fifth drum (its names, or a staff text such as "5 drums" or "piccolo timpano", `timpaniFifth`). MuseScore's timpani template (professional C2-D4) already holds D2-C4: this matters only for a user-edited range |
@@ -942,6 +943,87 @@ celesta has no harp limits after the change):
 **Not covered** (MuseScore's colour stays as stock): solo voices (R5 is a tessitura, not a range), staves for several
 voices other than pair names ("Sopranos/Tenors", "Altos/Sopranos", three voices), woodwinds and brass without a T1 range (bass flute, oboe d'amore, heckelphone, clarinets in C /
 D, alto clarinet, basset horn, contra-alto and contrabass clarinets, C and Bb bass trumpets, Wagner tubas, alto horns,
-mellophone), every recorder and other early wind, the accordion's standard (Stradella) bass, keyboards (K1 is a span
+mellophone), the garklein and a recorder of unknown size, a recorder whose octave the clef does not settle when a
+shift is assumed, other early winds, the cello's slur timing (G-VC1 is a bow length, not a range), the accordion's standard (Stradella) bass, keyboards (K1 is a span
 check), mallets and chimes, the top of the bowed strings, and any instrument the checker does not know. Brass fingering
 rows (B4-B6: no slide position or fingering) are marks, not a range: they show as before but give no limit.
+
+## Saxophone altissimo, SX1-SX7, and recorders, REC (2026-12-22)
+
+The owner approved `~/MuseScore/orchestration-checker/research/plan-sax-recorders-v2.md` (2026-12-22; all readings
+confirmed the same day, the contrabass recorder's F2-G4 included). MuseScore's own range colours: the owner's rule
+"remove MS's own range colors where it conflicts with ours" is built on the `mscolour` branch; this work gives every
+note its own mark where the plan wanted one, and the plan's `rangeOverride` switch is not built (the colour rule
+replaces it). The range bands for mscolour's coverage: the saxophones' in `playabilitywinds.h` (T1, `rangeLo`-`rangeHi`,
+sounding; the contrabass saxophone new), the recorders' in **`REC_RANGES`** (`playabilityrules.h`, sounding); since
+the mscolour merge both set `rangeInside` (see the coverage table in MuseScore's range colours).
+
+**Saxophone altissimo** (rows of kind `register`, dark yellow only: the books disagree how far up it goes; in
+`tools/playability/w2b1_rules.py` with `group='register'`, generated into `playabilitywindsdyn.h`, checked by
+`checkWindDynamics` at every level). Written pitch = sounding − the part's own transposition (F2 below).
+
+| Row | Instruments | Written (inclusive) | Source |
+|---|---|---|---|
+| SX1-FSHARP | soprano, alto, tenor, `saxophone`, baritone | F#6 (the optional high F# key) | Kennan & Grantham p. 343 |
+| SX2-ALT-LOW | alto, tenor, `saxophone` | G6-C7 (most professionals, many advanced students) | Kennan & Grantham p. 343 |
+| SX3-ALT-HIGH | alto, tenor, `saxophone`, baritone, soprano | C#7 and up | Kennan & Grantham p. 343; Sevsay p. 87 |
+| SX4-SOP | soprano | G6-C7 (virtuoso soloists only) | Kennan & Grantham p. 343 |
+| SX4-BAR | baritone | G6-C7 (derived: Sevsay's one range for all sizes; K&G names no baritone) | Sevsay p. 87; Kennan & Grantham pp. 343-344 |
+| SX5-SOPRANINO | sopranino | E6 and up (above its keys, written Eb6) | Kennan & Grantham p. 357 n. 1; Blatter p. 126 n. 28, Ex. 3.74g |
+| SX6-BASS | bass | E6 and up (most bass saxophones stop at Eb6) | Kennan & Grantham p. 357 n. 1, p. 343 |
+| SX7-CONTRABASS | contrabass | F#6 and up (books disagree whether it plays altissimo) | Sevsay p. 87; Blatter p. 126 n. 28 |
+
+SX1 and SX2 give one row per run of the same note repeated in a voice (lead-alto parts), every note marked. Attack only
+(tied continuations not again), grace notes counted, ottava lines included (`ppitch`), instrument changes followed. Not
+covered (no book in the studies folder): melody, mezzo-soprano, sopranissimo and subcontrabass saxophones. No soft-top
+rule (D21 stands: no printed band).
+
+**Fixes to existing code** (plan section 5):
+- F1: W2-SAX-LOW-B (written Bb3-F4 at pp or softer) dark yellow, not red: Blatter p. 127 says exceptional players
+  manage it, and the baritone and bass have more delicate attacks in the lowest fifth; Adler p. 218 and Kennan &
+  Grantham p. 344 say "difficult".
+- F2 (`writtenTranspose`): the written-pitch rules (W2/B1 saxophones and trumpets, W5, B8, SX) take the part's own
+  transposition at the tick, so a generic saxophone id named "Alto Sax" with -9 is read at the alto's written pitch; a
+  part with no transposition whose wind data transposes (an import without `<transpose>`) skips them (what the player
+  reads is unknown). The horn keeps the wind data's (read as in F).
+- F3: the W1 graph's top for the sopranino and bass saxophones is written Eb6 (Kennan & Grantham p. 357 n. 1); soprano to
+  baritone keep Adler's written G6 (Ex. 7-84; Kennan & Grantham's F6 is a separate source and does not replace it).
+- F4: a contrabass saxophone wind data entry (-33, written Bb3-F6 from Sevsay p. 87, no register bands), used by SX7
+  and the graph only: not in W2-SAX-LOW or W5.
+
+**Recorders** (`Pass::checkRecorder`; kinds `recorderRange`, notation `recorderOctave`, `recorderSize`). The size by
+MusicXML id (`wind.flutes.recorder.sopranino` ... `.contrabass`), else, for the generic id or none, by name when it holds a
+family word (recorder, Blockflöte and compounds, flûte à bec, flûte douce, flauto dolce, flauto a becco, flauta dulce)
+and a size word (Blatter p. 301's table; "descant" = soprano, "treble" = alto); on the generic id the size word alone
+is enough ("Alto Rec."). A size read from the name sits on MuseScore's generic recorder range, not the size's, so there
+the books' band alone decides: dark yellow outside it, never red, the row saying to choose the size (the sweep's
+"Treble Recorder" / "Alto Recorder" imports). Books' bands (`REC_RANGES`, sounding):
+sopranino F5-G7, soprano C5-D7, alto F4-G6, tenor C4-D6, bass F3-G5, great bass C3-D5 (Sevsay p. 137; Blatter p. 302
+Ex. 6.42), contrabass F2-G4 (Blatter Ex. 6.42 alone); each 26 semitones. MuseScore's ranges come from the Instrument.
+
+| Row | Colour | Rule |
+|---|---|---|
+| REC-LOW | red | below the books' bottom and MuseScore's professional bottom, octave settled, size by id (no source names a lower note) |
+| below the books | dark yellow | below the books' bottom, inside MuseScore's professional range (the alto's E4; Sevsay p. 137: auxiliary keys) |
+| REC-HIGH | dark yellow | above the books' top, inside MuseScore's professional range (soprano 99-103, alto 92-96, tenor 87-91) |
+| REC-HIGH-BOTH | dark yellow | above the books' top and MuseScore's professional top (the books give a "typical" range: never red) |
+| REC-MSRANGE | dark yellow | inside the books' band, outside MuseScore's professional range (bass 78-79, great bass 73-74, contrabass 66-67) |
+| REC-OCTAVE | teal | octave not settled, a shift fits better: the notes MuseScore colours that fit after it; one row per stretch |
+| REC-OCT-OUT | dark yellow | octave not settled: outside the books' band even after the shift ("the octave assumed"), never red |
+| REC-GENERIC | teal | no size: notes outside MuseScore's generic amateur range inside F2-G7; one row per stretch ("choose the size") |
+
+The octave is settled at a note when the clef in force carries the size's octave sign (G8va / F8va for sopranino,
+soprano, bass, great bass; none for alto, tenor, contrabass: Blatter p. 301) or the instrument transposes by that octave.
+Otherwise, per stretch (between instrument changes), the shift 0 / +12 / -12 leaving the fewest notes outside the books'
+band (ties 0). Every row says "(solo and section)": a range belongs to the instrument. Not checked (no source):
+garklein, recorder dynamics, keys, trills, breath, half-holing; a semitone below the bottom by closing the bell
+(D-REC-BOTTOM: no source in the studies folder).
+
+Tests `saxAltissimo` (`saxalt-tests.mscx` from `tools/playability/gen_saxalt_tests.py`), `recorders`
+(`recorder-tests.mscx` from `tools/playability/gen_recorder_tests.py`), `windDynRules`, `windDynamics` (F1).
+
+**Sweep** (2026-12-23, `~/MuseScore/orchestration-checker/research/false-alarm-sweep-winds-choir.md`): 73 real scores
+(choir, saxophone, recorder). No red added; F1 removed one. The first pass found 727 dark-yellow rows and 3 reds on
+recorder parts sized by name on MuseScore's generic id (fixed: books alone there, never red). After it: the SX rows
+fall on real altissimo (a Leo P baritone solo to written C#8, an alto duet's F#6 and G6-C7) and on one corrupt file;
+G-R5V removed 308 R5 rows on hidden playback staves, G-CH2 46 on a barbershop "Bari/Bass" staff.

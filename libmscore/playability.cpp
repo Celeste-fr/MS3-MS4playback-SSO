@@ -302,6 +302,7 @@ class Pass {
       void checkVocalNotation(Part* part, const QString& staffName);
       void checkVocalTessitura(Part* part, const QString& staffName);
       void checkChoirRange(Part* part, const QString& staffName);
+      void checkRecorder(Part* part, const QString& staffName);
       // C1-C3 (SPEC-c1c3)
       bool multiClefAt(Part* part, const Fraction& tick);
       void checkClefs(Part* part, const QString& staffName);
@@ -576,13 +577,32 @@ static double levelAt(const StateList& dyn, const std::vector<HairpinSpan>& hair
       return base;
       }
 
-// a wind rule's instrument, band (both ends) and level
+// F2 (research/plan-sax-recorders-v2.md): the transposition giving a wind part's WRITTEN pitch (written = sounding -
+// this) for the written-pitch rules (W2/B1 saxophones and trumpets, W5, B8, SX): the part's own transposition at the tick
+// when it has one, so a generic saxophone id named "Alto Sax" with -9 is read at the alto's written pitch. A part without
+// a transposition whose wind data transposes (a MusicXML import without <transpose>) gives NO_WRITTEN: what the player
+// reads is unknown, so the written-pitch rules are skipped there. The horn keeps the wind data's (read as in F, B1/B8).
+constexpr int NO_WRITTEN = -1000;
+
+static int writtenTranspose(const Part* part, int tick, const QString& id, int windTr)
+      {
+      if (id == "horn")
+            return windTr;
+      const int pt = part->instrument(Fraction::fromTicks(tick))->transpose().chromatic;
+      if (pt != 0)
+            return pt;
+      return windTr == 0 ? 0 : NO_WRITTEN;
+      }
+
+// a wind rule's instrument, band (both ends) and level; tr: writtenTranspose
 static bool windRuleHits(const WindDynRule& r, const QString& id, int tr, int ppitch, double level)
       {
       bool inst = false;
       for (const char* i : r.instruments)
             if (id == QLatin1String(i))
                   inst = true;
+      if (r.written && tr == NO_WRITTEN)
+            return false;
       int p = r.written ? ppitch - tr : ppitch;
       return inst && p >= r.lo && p <= r.hi && windLevelMatches(r.level, level);
       }
@@ -1223,8 +1243,9 @@ void Pass::momentRow(const PartMoment& m, const std::vector<const PartNote*>& on
 //    level the books call hard (dark yellow) or impossible (red), or a note for the panel only
 //    (playabilitywindsdyn.h, generated from tools/playability/w2b1_rules.py). The level is the
 //    dynamics and hairpins' at the note's chord (levelAt); bands are sounding pitches, or
-//    written (sounding - the instrument's transposition). Tied continuations are not checked
-//    again. One row per moment and rule.
+//    written (sounding - writtenTranspose). Tied continuations are not checked again. One row per
+//    moment and rule; a "run" rule (SX1, SX2) one row per run of the same note in a voice. The SX
+//    saxophone altissimo rows (reg) have kind "register", the others "dynamic".
 //---------------------------------------------------------
 
 double Pass::windLevel(const Note* n, int tick)
@@ -1242,11 +1263,13 @@ void Pass::checkWindDynamics(Part* part, const QString& staffName)
       if (!any)
             return;
       std::map<int, StaffTexts> texts;
+      std::map<std::pair<const WindDynRule*, int>, int> runs;     // [run rule, track] -> the note of the run in progress
       for (const PartMoment& m : partMoments(part)) {
             QString id = windAt(part, m.tick);
             auto wd = windData().find(id);
             if (wd == windData().end())
                   continue;
+            const int tr = writtenTranspose(part, m.tick, id, wd->second.tr);
             std::vector<double> levels;
             for (const PartNote& n : m.notes) {
                   int st = n.note->staffIdx();
@@ -1259,9 +1282,29 @@ void Pass::checkWindDynamics(Part* part, const QString& staffName)
                         continue;
                   std::vector<const PartNote*> on;
                   for (size_t k = 0; k < m.notes.size(); ++k)
-                        if (m.notes[k].attack && windRuleHits(r, id, wd->second.tr, m.notes[k].note->ppitch(), levels[k]))
+                        if (m.notes[k].attack && windRuleHits(r, id, tr, m.notes[k].note->ppitch(), levels[k]))
                               on.push_back(&m.notes[k]);
-                  momentRow(m, on, staffName, "dynamic", r.kind == WindDynKind::RED, QString(r.text) + " (" + r.source + ")");
+                  const QString kind = r.reg ? "register" : "dynamic";
+                  const bool red = r.kind == WindDynKind::RED;
+                  if (r.run) {
+                        // one row per run of the same note repeated in a voice; every note keeps its mark
+                        std::vector<const PartNote*> fresh;
+                        std::map<int, int> now;           // track -> the pitch hitting the rule now
+                        for (const PartNote* pn : on) {
+                              const int track = pn->chord->track(), p = pn->note->ppitch();
+                              auto run = runs.find({ &r, track });
+                              if (run != runs.end() && run->second == p)
+                                    red ? mark(pn->note, PlayMark::IMPOSSIBLE) : warnNote(pn->note, kind);
+                              else
+                                    fresh.push_back(pn);
+                              now[track] = p;
+                              }
+                        for (const PartNote& pn : m.notes)
+                              if (pn.attack)
+                                    runs[{ &r, pn.chord->track() }] = now.count(pn.chord->track()) ? now[pn.chord->track()] : -1;
+                        on = fresh;
+                        }
+                  momentRow(m, on, staffName, kind, red, QString(r.text) + " (" + r.source + ")");
                   }
             }
       }
@@ -2660,8 +2703,8 @@ void Pass::checkChoirRange(Part* part, const QString& staffName)
 //   and brass with a T1 range (windData's rangeLo-rangeHi, the instrument in force at the chord), timpani
 //   (P1: the lowest drum's bottom to the highest drum's top, the piccolo drum when the part names one), harp
 //   (H1: a string for the note, C1-G7 by its spelling).
-//   The bowed strings (lowest string), guitar (G3 / G4), accordion (A1 / A6) and choir parts (R6 with G-CH1's
-//   voice per note) are read in their own passes.
+//   The bowed strings (lowest string), guitar (G3 / G4), accordion (A1 / A6), choir parts (R6 with G-CH1's
+//   voice per note) and recorders (REC_RANGES, settled octave) are read in their own passes.
 //---------------------------------------------------------
 
 void Pass::rangeBands(Part* part)
@@ -2712,6 +2755,201 @@ void Pass::rangeBands(Part* part)
                   for (const Note* n : toChord(e)->notes())
                         judge(n, wd, firstInstrument);
                   }
+      }
+
+//---------------------------------------------------------
+//   checkRecorder (REC-*, research/plan-sax-recorders-v2.md section 3, owner-approved 2026-12-22)
+//    The size by id, else by name (recorderSize); the books' SOUNDING band from REC_RANGES, MuseScore's ranges from
+//    the Instrument. Every attacked visible note (grace notes too, tied continuations not again), on ppitch()
+//    (sounding, ottava lines included). Stretch = the notes between two instrument changes of the part.
+//    The octave is SETTLED at a note when the clef in force carries the size's octave sign (G8va / F8va for the
+//    sizes sounding an octave up; none for alto, tenor, contrabass) or the instrument transposes by that octave.
+//    Settled:   below the books' bottom and MuseScore's professional bottom: red (REC-LOW; no source names a lower
+//               note); below the books' bottom only (the alto's E4): dark yellow (Sevsay p. 137: auxiliary keys);
+//               above the books' top: dark yellow (REC-HIGH, inside MuseScore's professional range; REC-HIGH-BOTH
+//               above it too: the books give a "typical" range, so dark yellow, never red); inside the books' band
+//               but outside MuseScore's professional range: dark yellow (REC-MSRANGE).
+//    Unsettled: per stretch the shift (0, +12, -12, ties 0) leaving the fewest notes outside the books' band; with a
+//               shift, a teal notation row (recorderOctave) on the notes MuseScore colours that fit after it; notes
+//               outside even then dark yellow (REC-OCT-OUT), never red (the octave is assumed).
+//    Generic recorder (no size): teal (recorderSize) on the notes outside MuseScore's amateur range that lie inside
+//    the union of the sizes (REC_UNION_LO-HI), one row per stretch.
+//---------------------------------------------------------
+
+void Pass::checkRecorder(Part* part, const QString& staffName)
+      {
+      // byName: the size read from the name on a generic (or no) id: the Instrument then carries MuseScore's generic
+      // recorder range, not the size's, so MuseScore's ranges are not used for it (sweep 2026-12-23: "Treble Recorder"
+      // and "Alto Recorder" imports on the generic id)
+      struct Stretch { const Instrument* ins; int size; bool byName; std::vector<std::pair<const PartMoment*, const PartNote*>> notes; };
+      const std::vector<PartMoment> moments = partMoments(part);
+      std::vector<Stretch> stretches;
+      const QString partNames = plainText(part->longName()) + " | " + plainText(part->partName());
+      for (const PartMoment& m : moments) {
+            const Instrument* ins = part->instrument(Fraction::fromTicks(m.tick));
+            if (stretches.empty() || stretches.back().ins != ins) {
+                  QString id, name;
+                  idNameAt(part, Fraction::fromTicks(m.tick), &id, &name);
+                  int size = recorderSize(id, name);
+                  if (size == REC_SIZE_GENERIC || (size == REC_SIZE_NONE && id.isEmpty()))
+                        size = std::max(size, recorderSize(id, name + " | " + partNames));
+                  bool byId = false;
+                  for (const RecorderRange& r : REC_RANGES)
+                        byId |= id == r.id;
+                  stretches.push_back({ ins, size, !byId, {} });
+                  }
+            for (const PartNote& pn : m.notes)
+                  if (pn.attack)
+                        stretches.back().notes.push_back({ &m, &pn });
+            }
+      const int first = part->staff(0)->idx(), nst = part->nstaves();
+      auto clefOctave = [&](const PartNote* pn) {
+            const int vs = std::min(std::max(pn->chord->vStaffIdx() - first, 0), nst - 1);
+            const ClefType ct = part->staff(vs)->clef(pn->chord->tick());
+            return ct == ClefType::INVALID ? 0 : ClefInfo::octChng(ct);
+            };
+      // a row per moment for the notes of one finding
+      auto rows = [&](const std::vector<std::pair<const PartMoment*, const PartNote*>>& hits, const QString& kind, bool red,
+                      const QString& reason) {
+            std::map<const PartMoment*, std::vector<const PartNote*>> by;
+            std::vector<const PartMoment*> order;
+            for (const auto& h : hits) {
+                  if (!by.count(h.first))
+                        order.push_back(h.first);
+                  by[h.first].push_back(h.second);
+                  }
+            for (const PartMoment* m : order)
+                  momentRow(*m, by[m], staffName, kind, red, reason);
+            };
+      // one notation row for a whole stretch, every note marked teal
+      auto stretchRow = [&](const std::vector<const PartNote*>& on, const QString& kind, const QString& reason) {
+            if (on.empty())
+                  return;
+            int lo = on.front()->note->ppitch(), hi = lo;
+            const PartNote* l = on.front();
+            const PartNote* h = on.front();
+            for (const PartNote* pn : on) {
+                  warnNote(pn->note, kind);
+                  if (pn->note->ppitch() < lo) { lo = pn->note->ppitch(); l = pn; }
+                  if (pn->note->ppitch() > hi) { hi = pn->note->ppitch(); h = pn; }
+                  }
+            const QString nl = tpcName(l->note->tpc1(), lo), nh = tpcName(h->note->tpc1(), hi);
+            const QString names = on.size() == 1 ? nl : QString("%1 %2 %3 (%4 notes)").arg(nl, QString(QChar(0x2026)), nh).arg(on.size());
+            const int tick = on.front()->chord->tick().ticks();
+            const int end = on.back()->chord->tick().ticks();
+            addRow(tick, end, on.front()->chord->track(), staffName, kind, "risky", reason, names);
+            _res.rows.back().grace = on.front()->grace;
+            countLast();
+            };
+      for (const Stretch& st : stretches) {
+            if (st.size == REC_SIZE_NONE || st.notes.empty())
+                  continue;
+            const Instrument* ins = st.ins;
+            const int aLo = ins->minPitchA(), aHi = ins->maxPitchA(), pLo = ins->minPitchP(), pHi = ins->maxPitchP();
+            if (st.size == REC_SIZE_GENERIC) {
+                  std::vector<const PartNote*> on;
+                  for (const auto& x : st.notes) {
+                        const int p = x.second->note->ppitch();
+                        if ((p < aLo || p > aHi) && p >= REC_UNION_LO && p <= REC_UNION_HI)
+                              on.push_back(x.second);
+                        }
+                  stretchRow(on, "recorderSize", QString("recorder size not set: MuseScore checks this part with its generic "
+                                                         "(soprano-like) range; choose the size in the Instruments dialog "
+                                                         "(Sevsay p. 137, Blatter p. 301: each size has its own range)"));
+                  continue;
+                  }
+            const RecorderRange& rr = REC_RANGES[st.size];
+            const QString band = QString::fromUtf8("%1–%2, %3").arg(tpcName(rr.loTpc, rr.lo), tpcName(rr.hiTpc, rr.hi), rr.sources);
+            const bool transposed = rr.octave != 0 && ins->transpose().chromatic == 12 * rr.octave;
+            std::vector<std::pair<const PartMoment*, const PartNote*>> settled, unsettled;
+            for (const auto& x : st.notes)
+                  (transposed || clefOctave(x.second) == rr.octave ? settled : unsettled).push_back(x);
+
+            // settled
+            std::vector<std::pair<const PartMoment*, const PartNote*>> low, below, high, highBoth, msRange, nameLow, nameHigh;
+            for (const auto& x : settled) {
+                  const int p = x.second->note->ppitch();
+                  inRange(x.second->note, p >= rr.lo, p <= rr.hi);     // MuseScore's range colours: the books' band
+                  if (st.byName) {
+                        // the books alone: dark yellow outside their band, never red (MuseScore's own range for the size
+                        // is not known here)
+                        if (p < rr.lo)
+                              nameLow.push_back(x);
+                        else if (p > rr.hi)
+                              nameHigh.push_back(x);
+                        continue;
+                        }
+                  if (p < std::min(rr.lo, pLo))
+                        low.push_back(x);
+                  else if (p < rr.lo)
+                        below.push_back(x);
+                  else if (p > rr.hi)
+                        (p <= pHi ? high : highBoth).push_back(x);
+                  else if (p < pLo || p > pHi)
+                        msRange.push_back(x);
+                  }
+            rows(low, "recorderRange", true,
+                 QString("below every source's range for the %1 recorder: the books' (%2) and MuseScore's professional range "
+                         "(from %3); no source names a lower note (solo and section)").arg(rr.size, band, plainName(pLo)));
+            rows(below, "recorderRange", false,
+                 QString("below the books' range for the %1 recorder (%2), inside MuseScore's professional range: some "
+                         "instruments have auxiliary keys (Sevsay p. 137) (solo and section)").arg(rr.size, band));
+            rows(high, "recorderRange", false,
+                 QString("above the books' typical range for the %1 recorder (%2), inside MuseScore's professional range: the "
+                         "sources disagree (solo and section)").arg(rr.size, band));
+            rows(highBoth, "recorderRange", false,
+                 QString("above the books' typical range for the %1 recorder (%2) and MuseScore's professional range "
+                         "(solo and section)").arg(rr.size, band));
+            rows(msRange, "recorderRange", false,
+                 QString("inside the books' range for the %1 recorder (%2), outside MuseScore's professional range "
+                         "(solo and section)").arg(rr.size, band));
+            rows(nameLow, "recorderRange", false,
+                 QString("below the books' range for the %1 recorder (%2); the size is read from the part's name and the part "
+                         "has MuseScore's generic recorder range: choose the size in the Instruments dialog (solo and section)")
+                 .arg(rr.size, band));
+            rows(nameHigh, "recorderRange", false,
+                 QString("above the books' typical range for the %1 recorder (%2); the size is read from the part's name and "
+                         "the part has MuseScore's generic recorder range: choose the size in the Instruments dialog (solo and "
+                         "section)").arg(rr.size, band));
+
+            // unsettled: the octave assumed
+            if (unsettled.empty())
+                  continue;
+            int best = 0, bestOut = -1;
+            for (int shift : { 0, 12, -12 }) {
+                  int out = 0;
+                  for (const auto& x : unsettled) {
+                        const int p = x.second->note->ppitch() + shift;
+                        out += p < rr.lo || p > rr.hi;
+                        }
+                  if (bestOut < 0 || out < bestOut) {
+                        best = shift;
+                        bestOut = out;
+                        }
+                  }
+            std::vector<const PartNote*> teal;
+            std::vector<std::pair<const PartMoment*, const PartNote*>> outside;
+            for (const auto& x : unsettled) {
+                  const int stored = x.second->note->ppitch(), p = stored + best;
+                  if (best == 0)
+                        inRange(x.second->note, p >= rr.lo, p <= rr.hi);     // read as stored: the band applies
+                  if (p < rr.lo || p > rr.hi)
+                        outside.push_back(x);
+                  else if (best != 0 && (stored < aLo || stored > aHi))
+                        teal.push_back(x.second);
+                  }
+            if (best != 0)
+                  stretchRow(teal, "recorderOctave",
+                             QString("the clef does not give the %1 recorder's octave (Blatter p. 301: it %4): MuseScore reads "
+                                     "and plays the part an octave %2; %3")
+                             .arg(rr.size, best > 0 ? "low" : "high",
+                                  rr.octave ? QString("use the %1 8va clef").arg(QString(rr.lo >= 60 ? "treble" : "bass"))
+                                            : QString("use a clef without an octave sign"),
+                                  rr.octave ? QString("sounds an octave above the written note") : QString("sounds as written")));
+            rows(outside, "recorderRange", false,
+                 QString("outside the books' range for the %1 recorder (%2), the octave assumed (the clef does not settle it) "
+                         "(solo and section)").arg(rr.size, band));
+            }
       }
 
 //---------------------------------------------------------
@@ -3249,7 +3487,7 @@ static bool windTrillHits(const WindTrillRule& r, const QString& id, int tr, con
       for (const char* i : r.instruments)
             if (id == QLatin1String(i))
                   inst = true;
-      if (!inst)
+      if (!inst || (r.written && tr == NO_WRITTEN))
             return false;
       int x = r.written ? e.pa - tr : e.pa;
       int y = r.written ? e.pb - tr : e.pb;
@@ -3302,8 +3540,9 @@ void Pass::checkWindTrills(Part* part, const QString& staffName)
                   auto wd = windData().find(id);
                   if (wd == windData().end())
                         continue;
+                  const int tr = writtenTranspose(part, c->tick().ticks(), id, wd->second.tr);
                   for (const WindTrillEvent& e : windTrillEvents(c, false)) {
-                        for (const auto& hit : windTrillRulesFor(id, wd->second.tr, e)) {
+                        for (const auto& hit : windTrillRulesFor(id, tr, e)) {
                               const WindTrillRule& r = *hit.first;
                               if (r.kind == WindTrillKind::NOTE)
                                     continue;
@@ -3348,12 +3587,12 @@ static bool listed(const std::vector<const char*>& ids, const QString& id)
       return false;
       }
 
-// the B8 groups of the instrument at the tick; *tr its WindData transposition (0 if none)
+// the B8 groups of the instrument at the tick; *tr its written-pitch transposition (writtenTranspose; 0 if no wind data)
 static int brassTrillGroups(const Part* part, int tick, Brass type, int* tr)
       {
       QString id = windAt(part, tick);
       auto wd = windData().find(id);
-      *tr = wd == windData().end() ? 0 : wd->second.tr;
+      *tr = wd == windData().end() ? 0 : writtenTranspose(part, tick, id, wd->second.tr);
       int g = 0;
       if (wd != windData().end() && listed(b8TrumpetIds(), id))
             g |= B8_TRUMPETS;
@@ -3394,7 +3633,7 @@ static int trillValveChanges(const BrassPart& bp, int transposeChromatic, int a,
 static bool brassTrillHits(const BrassTrillRule& r, int groups, int tr, const BrassPart& bp, int tc,
                            const WindTrillEvent& e, int* changes)
       {
-      if (!(r.groups & groups) || (e.tremolo ? !r.tremolo : !r.trill))
+      if (!(r.groups & groups) || (e.tremolo ? !r.tremolo : !r.trill) || (r.written && tr == NO_WRITTEN))
             return false;
       int x = r.written ? e.pa - tr : e.pa;
       int y = r.written ? e.pb - tr : e.pb;
@@ -5537,6 +5776,7 @@ void Pass::run()
             checkVocalNotation(part, staffName);
             checkVocalTessitura(part, staffName);
             checkChoirRange(part, staffName);
+            checkRecorder(part, staffName);
             checkClefs(part, staffName);
             checkSlurRepeats(part, staffName);
             }
@@ -5622,15 +5862,16 @@ ChordInfo Pass::inspect(Chord* chord)
       collectSpanners();
       std::vector<Note*> notes(chord->notes().begin(), chord->notes().end());
       std::stable_sort(notes.begin(), notes.end(), [](const Note* a, const Note* b) { return a->ppitch() < b->ppitch(); });
+      const int wtr = writtenTranspose(chord->part(), tick, id, wd->second.tr);
       for (const Note* n : notes) {
             double level = windLevel(n, tick);
             for (const WindDynRule& r : windDynRules())
-                  if (windRuleHits(r, id, wd->second.tr, n->ppitch(), level))
+                  if (windRuleHits(r, id, wtr, n->ppitch(), level))
                         info.windNotes << tpcName(n->tpc1(), n->ppitch()) + ": " + r.text + " (" + r.source + ")";
             }
       // W5: the chord's trills and the two-note tremolo it is part of, every rule (panel notes too)
       for (const WindTrillEvent& e : windTrillEvents(chord, true))
-            for (const auto& hit : windTrillRulesFor(id, wd->second.tr, e))
+            for (const auto& hit : windTrillRulesFor(id, wtr, e))
                   info.windNotes << e.name + ": " + hit.second;
       // B3: the chord's entrance and the leaps reaching it, every rule (panel notes too)
       for (const BrassEntryEvent& e : brassEntryEvents(chord->staffIdx()))

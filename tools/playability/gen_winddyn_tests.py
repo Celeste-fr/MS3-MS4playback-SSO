@@ -25,12 +25,12 @@ Bassoon
   2 p   Bb1 F2                clean
   3 mf  G4 Ab4 Eb5 E5         N Ab4, Eb5 (68-75)
 Alto Saxophone (written)
-  1 pp  A3 Bb3 F4 F#4         R Bb3 [Db3], F4 [Ab3]
+  1 pp  A3 Bb3 F4 F#4         W Bb3 [Db3], F4 [Ab3] (red before F1, 2026-12-22)
   2 mp  A3 Bb3 F4 F#4         W Bb3, F4
   3 mf  Bb3                   clean
-Tenor Saxophone: 1 pp Bb3 [Ab2] F4 [Eb3]: R both; 2 p Bb3: W
-Baritone Saxophone: 1 pp F4 [Ab2] F#4: R F4; 2 p A3 Bb3 [Db2]: W Bb3
-Soprano Saxophone: 1 pp Bb3 [Ab3] F#4: R Bb3
+Tenor Saxophone: 1 pp Bb3 [Ab2] F4 [Eb3]: W both; 2 p Bb3: W
+Baritone Saxophone: 1 pp F4 [Ab2] F#4: W F4; 2 p A3 Bb3 [Db2]: W Bb3
+Soprano Saxophone: 1 pp Bb3 [Ab3] F#4: W Bb3
 Horn in F (written)
   1 pp  G#5 A5 [D5] C6 [F5] C#6   W A5, C6
   2 p   A5 C6                 clean

@@ -17,6 +17,11 @@
 #   kind         'warning' / 'red' (a mark on the note and a row) or 'note' (panel only)
 #   text         what the row or the panel says
 #   source       book and page
+#   group        optional: 'dynamic' (default, rows of kind "dynamic") or 'register' (a register row at every level,
+#                kind "register": the saxophone altissimo SX rows, research/plan-sax-recorders-v2.md, owner-approved
+#                2026-12-22)
+#   run          optional: True = one row per run of the same written note repeated in a voice (every note is
+#                still marked), as the guitar's G4 (lead-alto parts repeat these notes)
 
 SAXOPHONES = ['sopranino-saxophone', 'soprano-saxophone', 'alto-saxophone', 'tenor-saxophone', 'saxophone',
               'baritone-saxophone', 'bass-saxophone']
@@ -38,8 +43,12 @@ RULES = [
          text='bassoon Bb1-F2 is hard to play pp or softer (solo and section)', source='Adler p. 222'),
     dict(id='W2-SAX-LOW-A', instruments=SAXOPHONES, pitch='written', lo='Bb3', hi='F4', level='p/mp', kind='warning',
          text='saxophone written Bb3-F4 is hard to play p or mp (solo and section)', source='Blatter p. 127'),
-    dict(id='W2-SAX-LOW-B', instruments=SAXOPHONES, pitch='written', lo='Bb3', hi='F4', level='soft', kind='red',
-         text='saxophone written Bb3-F4 cannot be played pp or softer (solo and section)', source='Blatter p. 127; Adler p. 218'),
+    # F1 (plan-sax-recorders-v2, 2026-12-22): dark yellow, not red. Blatter p. 127 names who can attack these notes
+    # softly (exceptional players; baritone and bass more controlled in the lowest fifth); Adler p. 218 and Kennan &
+    # Grantham p. 344 say "difficult", none says no player can.
+    dict(id='W2-SAX-LOW-B', instruments=SAXOPHONES, pitch='written', lo='Bb3', hi='F4', level='soft', kind='warning',
+         text='saxophone written Bb3-F4: a soft attack is very hard; only exceptional players manage it pp or softer (solo and section)',
+         source='Blatter p. 127; Adler p. 218'),
     dict(id='B1-HN-HIGH', instruments=['horn'], pitch='sounding', lo='D5', hi='F5', check=('written', 'A5', 'C6'),
          level='soft', kind='warning',
          text='horn D5-F5 (written A5-C6) is hard to play pp or softer (solo and section); doubling the line in unison within the section helps',
@@ -48,6 +57,44 @@ RULES = [
          text='trumpet written B5-D6 cannot be played pp or softer (solo and section)', source='band Adler p. 332; Sevsay p. 120'),
     dict(id='B1-TPT-LOW', instruments=TRUMPETS, pitch='written', lo='F#3', hi='B3', level='soft', kind='warning',
          text='trumpet written F#3-B3 is hard to play pp or softer (solo and section)', source='Adler p. 332; Sevsay p. 102'),
+    # SX saxophone altissimo (plan-sax-recorders-v2 section 2, owner-approved 2026-12-22): register rows at every level,
+    # dark yellow only (the books disagree how far up the altissimo goes: Kennan & Grantham p. 343, Sevsay p. 87, Blatter
+    # p. 126). Written pitch (writtenTranspose: the part's own transposition). Precedence by instrument lists: soprano and
+    # baritone take G6-C7 from SX4, sopranino / bass / contrabass have their own rows from E6 / F#6.
+    dict(id='SX1-FSHARP', instruments=['soprano-saxophone', 'alto-saxophone', 'tenor-saxophone', 'saxophone', 'baritone-saxophone'],
+         pitch='written', lo='F#6', hi='F#6', level='any', kind='warning', group='register', run=True,
+         text='written F#6 needs the optional high F# key, else an altissimo fingering; Kennan & Grantham list the key for soprano, alto and tenor only (solo and section)',
+         source='Kennan & Grantham p. 343'),
+    dict(id='SX2-ALT-LOW', instruments=['alto-saxophone', 'tenor-saxophone', 'saxophone'],
+         pitch='written', lo='G6', hi='C7', level='any', kind='warning', group='register', run=True,
+         text='altissimo, written G6-C7: playable by most professional and many advanced student players (solo and section)',
+         source='Kennan & Grantham p. 343'),
+    dict(id='SX3-ALT-HIGH', instruments=['alto-saxophone', 'tenor-saxophone', 'saxophone', 'baritone-saxophone', 'soprano-saxophone'],
+         pitch='written', lo='C#7', hi=None, level='any', kind='warning', group='register',
+         text='altissimo above written C7: extremely difficult; only for players known to have these notes (solo and section)',
+         source='Kennan & Grantham p. 343; Sevsay p. 87'),
+    dict(id='SX4-SOP', instruments=['soprano-saxophone'],
+         pitch='written', lo='G6', hi='C7', level='any', kind='warning', group='register',
+         text='soprano saxophone altissimo, written G6 and up: used only by virtuoso soloists (solo and section)',
+         source='Kennan & Grantham p. 343'),
+    # derived: Sevsay p. 87 gives every size the same written range and fingering; Kennan & Grantham p. 343 does not name
+    # the baritone (more marks, never fewer)
+    dict(id='SX4-BAR', instruments=['baritone-saxophone'],
+         pitch='written', lo='G6', hi='C7', level='any', kind='warning', group='register',
+         text='baritone saxophone altissimo, written G6 and up: Kennan & Grantham p. 343 grades the altissimo for soprano, alto and tenor only (solo and section)',
+         source='Sevsay p. 87; Kennan & Grantham pp. 343-344'),
+    dict(id='SX5-SOPRANINO', instruments=['sopranino-saxophone'],
+         pitch='written', lo='E6', hi=None, level='any', kind='warning', group='register',
+         text='above the sopranino\'s keys (written Eb6): altissimo only, rarely asked (solo and section)',
+         source='Kennan & Grantham p. 357 n. 1; Blatter p. 126 n. 28, Ex. 3.74g'),
+    dict(id='SX6-BASS', instruments=['bass-saxophone'],
+         pitch='written', lo='E6', hi=None, level='any', kind='warning', group='register',
+         text='above most bass saxophones\' keys (written Eb6) (solo and section)',
+         source='Kennan & Grantham p. 357 n. 1, p. 343'),
+    dict(id='SX7-CONTRABASS', instruments=['contrabass-saxophone'],
+         pitch='written', lo='F#6', hi=None, level='any', kind='warning', group='register',
+         text='contrabass saxophone above written F6: the books disagree whether it plays altissimo (solo and section)',
+         source='Sevsay p. 87; Blatter p. 126 n. 28'),
     # panel notes (no mark)
     dict(id='W2-FL-LOW', instruments=['flute'], pitch='sounding', lo='B3', hi='B4', level='any', kind='note',
          text='low flute: weak and easily covered, only effective solo or with light accompaniment; ff hardly possible',

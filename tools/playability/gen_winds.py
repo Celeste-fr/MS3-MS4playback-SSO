@@ -55,6 +55,7 @@ MAP = {
  'saxophone':            (-14, 'Saxophones (all)', 'Tenor saxophone (B♭)', 'Saxophones'),
  'baritone-saxophone':   (-21, 'Saxophones (all)', 'Baritone saxophone (E♭)', 'Saxophones'),
  'bass-saxophone':       (-26, 'Saxophones (all)', 'Bass saxophone (B♭)', 'Saxophones'),
+ 'contrabass-saxophone': (-33, None, None, 'Saxophones'),
  'horn':                 (-7,  'Horn in F', 'Horn in F', 'Horn'),
  'trumpet':              (-2,  'Trumpet in C / B♭', 'Trumpet in B♭', 'Trumpets'),
  'bb-trumpet':           (-2,  'Trumpet in C / B♭', 'Trumpet in B♭', 'Trumpets'),
@@ -80,6 +81,16 @@ MAP = {
  'eb-alto-horn':         (-9,  None, None, 'Wagner tuba group'),
  'f-alto-horn':          (-7,  None, None, 'Wagner tuba group'),
  'mellophone':           (-7,  None, None, 'Wagner tuba group'),
+}
+
+# The graph's WRITTEN range ends replacing T1's (None = keep T1's end), each from a printed page
+# (research/plan-sax-recorders-v2.md fixes F3 and F4, owner-approved 2026-12-22). T1's saxophone top, written G6, comes
+# from Adler's chart (Ex. 7-84) and stays for soprano to baritone; Kennan & Grantham's text (written F6, optional F#6
+# key) is a separate source and does not replace it. Read only by the W1 graph and the mscolour range coverage.
+RANGE_WRITTEN = {
+    'sopranino-saxophone': (None, 'Eb6'),     # Kennan & Grantham p. 357 n. 1 (written Eb); Blatter p. 126 n. 28
+    'bass-saxophone': (None, 'Eb6'),          # Kennan & Grantham p. 357 n. 1: most bass saxophones stop at written Eb
+    'contrabass-saxophone': ('Bb3', 'F6'),    # Sevsay p. 87: one written range, Bb3-F6, for all seven sizes
 }
 
 # A family curve moved by this many semitones for one instrument (owner-approved, 2026-10-05):
@@ -122,8 +133,11 @@ for iid, (tr, t1n, t2n, fam) in MAP.items():
     if mst != tr:
         problems.append('%s: MuseScore transposes %d, map says %d' % (iid, mst, tr))
     rec = {'tr': tr}
-    if t1n:
-        lo, hi = written_range(t1[t1n])
+    if t1n or iid in RANGE_WRITTEN:
+        lo, hi = written_range(t1[t1n]) if t1n else (None, None)
+        olo, ohi = RANGE_WRITTEN.get(iid, (None, None))
+        lo = midi(olo) if olo else lo
+        hi = midi(ohi) if ohi else hi
         rec['range'] = [lo + tr, hi + tr]
     if t2n:
         rec['bands'] = [[midi(a) if midi(a) is not None else a, midi(b) if midi(b) is not None else b, w]

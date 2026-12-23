@@ -833,11 +833,49 @@ constexpr const char* C3_LEGATO_WORDS = "legato";
 constexpr const char* NOTATION_KINDS[] = {
       "ledger", "clef", "divisi", "firstDynamic", "technique", "accidental", "clarinetKey",
       "stringName", "harmonicString", "harmonicLine", "vocal", "tempo", "slurRepeat",
-      "accordionNotation", "guitarHeld" };
+      "accordionNotation", "guitarHeld", "recorderOctave", "recorderSize" };
 // the guitar's row kinds (G1-G8), in order
 constexpr const char* GUITAR_KINDS[] = {
       "guitarNotes", "guitarStrings", "guitarLow", "guitarHigh", "guitarSpan", "guitarFingers", "guitarHarmonic",
       "guitarHarmonicSpeed", "guitarHeld" };
+
+//---------------------------------------------------------
+//   Recorders (REC-*, research/plan-sax-recorders-v2.md section 3, owner-approved 2026-12-22; the contrabass
+//   reading F2-G4 confirmed by the owner 2026-12-22)
+//---------------------------------------------------------
+
+// REC_RANGES: THE BOOKS' RANGE BAND per recorder size, SOUNDING MIDI, both ends inside (the table the mscolour range
+// coverage reads: inside it MuseScore's own range colour is not drawn). Sevsay p. 137 (six sizes, "the most common sizes
+// and ranges") and Blatter p. 302 Ex. 6.42 (seven sizes, "typical"); the contrabass from Blatter's example alone. Each band
+// is 26 semitones, two octaves and a major 2nd ("a little over two octaves", Blatter p. 301). octave: +1 = the size sounds
+// an octave above the written note (Blatter p. 301; MuseScore's templates write it in G8va / F8va), 0 = as written.
+// MuseScore's own ranges are read from the Instrument, never copied here. The garklein has no book: not listed.
+struct RecorderRange {
+      const char* id;               // MusicXML instrument id (Instrument::instrumentId)
+      const char* size;             // as the rows name it
+      int lo, loTpc, hi, hiTpc;
+      int octave;
+      const char* sources;
+      };
+constexpr RecorderRange REC_RANGES[] = {
+      { "wind.flutes.recorder.sopranino",  "sopranino",  77, 13, 103, 15, 1, "Sevsay p. 137; Blatter p. 302 Ex. 6.42" },  // F5-G7
+      { "wind.flutes.recorder.soprano",    "soprano",    72, 14,  98, 16, 1, "Sevsay p. 137; Blatter p. 302 Ex. 6.42" },  // C5-D7
+      { "wind.flutes.recorder.alto",       "alto",       65, 13,  91, 15, 0, "Sevsay p. 137; Blatter p. 302 Ex. 6.42" },  // F4-G6
+      { "wind.flutes.recorder.tenor",      "tenor",      60, 14,  86, 16, 0, "Sevsay p. 137; Blatter p. 302 Ex. 6.42" },  // C4-D6
+      { "wind.flutes.recorder.bass",       "bass",       53, 13,  79, 15, 1, "Sevsay p. 137; Blatter p. 302 Ex. 6.42" },  // F3-G5
+      { "wind.flutes.recorder.great-bass", "great bass", 48, 14,  74, 16, 1, "Sevsay p. 137; Blatter p. 302 Ex. 6.42" },  // C3-D5
+      { "wind.flutes.recorder.contrabass", "contrabass", 41, 13,  67, 15, 0, "Blatter p. 302 Ex. 6.42" } };                // F2-G4
+constexpr const char* REC_GENERIC_ID = "wind.flutes.recorder";
+// REC-GENERIC: a generic recorder's notes are checked only inside the union of the sizes' bands (F2-G7)
+constexpr int REC_UNION_LO = 41;
+constexpr int REC_UNION_HI = 103;
+// a part's recorder size: an index into REC_RANGES; REC_SIZE_GENERIC = a recorder of no known size; REC_SIZE_NONE = not a
+// recorder (or the garklein, no book). By id first; by name only for the generic id or none, for no id only with a family
+// word (recorder, Blockflöte and its compounds, flûte à bec, flûte douce, flauto dolce, flauto a becco, flauta dulce), and
+// a size word in English, French, German, Italian or Spanish (Blatter p. 301's table); "descant" = soprano, "treble" = alto.
+constexpr int REC_SIZE_NONE = -1;
+constexpr int REC_SIZE_GENERIC = -2;
+int recorderSize(const QString& instrumentId, const QString& name);
 
 }     // namespace Playability
 }     // namespace Ms

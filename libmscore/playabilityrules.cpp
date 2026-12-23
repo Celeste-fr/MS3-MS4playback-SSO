@@ -1035,6 +1035,32 @@ bool pairVoices(const QString& rawName, const QString& id, VoiceWord* upper, Voi
       return true;
       }
 
+int recorderSize(const QString& instrumentId, const QString& name)
+      {
+      for (int i = 0; i < int(sizeof(REC_RANGES) / sizeof(REC_RANGES[0])); ++i)
+            if (instrumentId == REC_RANGES[i].id)
+                  return i;
+      if (!instrumentId.isEmpty() && instrumentId != REC_GENERIC_ID)
+            return REC_SIZE_NONE;
+      const QString low = foldName(name);
+      static const QRegularExpression FAMILY(QString::fromUtf8(
+            "recorder|blockflote|blockfloete|flute\\s+a\\s+bec|flute\\s+douce|flauto\\s+dolce|flauto\\s+a\\s+becco|flauta\\s+dulce"));
+      // the generic recorder id needs no family word ("Alto Rec."; sweep 2026-12-23); no id does (a bare "Alto" is a singer)
+      if (instrumentId != REC_GENERIC_ID && !FAMILY.match(low).hasMatch())
+            return REC_SIZE_NONE;
+      // the size words, the most specific first (a word start, German compounds included: "Altblockflöte")
+      static const std::vector<std::pair<const char*, int>> WORDS = {
+            { "garklein", REC_SIZE_NONE }, { "sopranino", 0 },
+            { "contrabass|kontrabass|contrebasse|contrabbasso|contrabajo", 6 },
+            { "great\\s*bass|grossbass|gro\xc3\x9f" "bass|grand\\s+basse|grand\\s+basso|gran\\s+baja", 5 },
+            { "bass|ba\xc3\x9f|basse|basso|baja", 4 }, { "tenor", 3 }, { "alt|contralto|treble", 2 },
+            { "sopran|descant", 1 } };
+      for (const auto& w : WORDS)
+            if (QRegularExpression(QString("(^|[^a-z])(") + QString::fromUtf8(w.first) + ")").match(low).hasMatch())
+                  return w.second;
+      return REC_SIZE_GENERIC;
+      }
+
 bool isMultiPartName(const QString& rawName)
       {
       static const QRegularExpression SPLIT("[/&+,\\n\\r\\x{2028}]| and | und | et ");

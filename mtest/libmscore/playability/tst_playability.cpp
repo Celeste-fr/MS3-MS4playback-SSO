@@ -33,6 +33,7 @@
 #include "libmscore/playabilityrules.h"
 #include "libmscore/playabilitybrass.h"
 #include "libmscore/playabilitywindtrills.h"
+#include "libmscore/playabilitywinds.h"
 #include "libmscore/playabilitybrassentry.h"
 #include "libmscore/playabilitybrasstrills.h"
 #include "libmscore/score.h"
@@ -78,6 +79,8 @@ class TestPlayability : public QObject, public MTest
       void brassLayouts();
       void windDynRules();
       void windDynamics();
+      void saxAltissimo();
+      void recorders();
       void windTrillRules();
       void windTrills();
       void brassEntryRules();
@@ -1326,12 +1329,19 @@ static const WindDynRule* windRule(const char* id)
 
 void TestPlayability::windDynRules()
       {
-      // the generated table: 11 marks and 6 panel notes, the spec's bands
-      int marks = 0, notes = 0;
-      for (const WindDynRule& r : Ms::windDynRules())
-            (r.kind == WindDynKind::NOTE ? notes : marks)++;
+      // the generated table: 11 W2/B1 marks, 8 SX register rows and 5 panel notes, the spec's bands
+      int marks = 0, notes = 0, reg = 0;
+      for (const WindDynRule& r : Ms::windDynRules()) {
+            if (r.reg)
+                  reg++;
+            else
+                  (r.kind == WindDynKind::NOTE ? notes : marks)++;
+            }
       QCOMPARE(marks, 11);
       QCOMPARE(notes, 5);
+      QCOMPARE(reg, 8);
+      // F1 (plan-sax-recorders-v2, 2026-12-22): the saxophones' soft low notes are dark yellow (Blatter p. 127)
+      QVERIFY(windRule("W2-SAX-LOW-B") && windRule("W2-SAX-LOW-B")->kind == WindDynKind::WARNING);
       const WindDynRule* r = windRule("W2-OB-HIGH");
       QVERIFY(r && r->lo == 89 && r->hi == 93 && r->level == WindLevel::FFF && r->kind == WindDynKind::RED && !r->written);
       r = windRule("B1-TPT-LOW");
@@ -1407,12 +1417,13 @@ void TestPlayability::windDynamics()
             "Oboe | 11520 | 58 | outOfReach", "Oboe | 12000 | 58 | outOfReach", "Oboe | 12480 | 58 | outOfReach",
             "Oboe | 12960 | 58 | impossible", "Oboe | 17280 | 58 | impossible",
             "Bassoon | 480 | 34 | outOfReach", "Bassoon | 960 | 41 | outOfReach",
-            "Alto Saxophone | 480 | 49 | impossible", "Alto Saxophone | 960 | 56 | impossible",
+            // W2-SAX-LOW-B dark yellow since F1 (2026-12-22)
+            "Alto Saxophone | 480 | 49 | outOfReach", "Alto Saxophone | 960 | 56 | outOfReach",
             "Alto Saxophone | 2400 | 49 | outOfReach", "Alto Saxophone | 2880 | 56 | outOfReach",
-            "Tenor Saxophone | 0 | 44 | impossible", "Tenor Saxophone | 480 | 51 | impossible",
+            "Tenor Saxophone | 0 | 44 | outOfReach", "Tenor Saxophone | 480 | 51 | outOfReach",
             "Tenor Saxophone | 1920 | 44 | outOfReach",
-            "Baritone Saxophone | 0 | 44 | impossible", "Baritone Saxophone | 2400 | 37 | outOfReach",
-            "Soprano Saxophone | 0 | 56 | impossible",
+            "Baritone Saxophone | 0 | 44 | outOfReach", "Baritone Saxophone | 2400 | 37 | outOfReach",
+            "Soprano Saxophone | 0 | 56 | outOfReach",
             // G7 (notation): more than 4 ledger lines (flute B6-D#7, oboe A#6)
             "Flute | 1440 | 99 | notation", "Flute | 1920 | 95 | notation", "Flute | 2400 | 98 | notation", "Oboe | 9120 | 94 | notation",
             // C1-CLEF-CHANGE (notation, replaced G7 for the bassoon): G4 Ab4 Eb5 E5 in bass clef, 3+ ledger lines in a row
@@ -1481,6 +1492,185 @@ void TestPlayability::windDynamics()
       for (const QString& x : all)
             QVERIFY2(!x.startsWith("Piccolo") && !x.startsWith("Alto Flute") && !x.startsWith("Clarinet")
                      && !x.startsWith("Eb Clarinet"), qPrintable(x));
+      delete score;
+      }
+
+//---------------------------------------------------------
+//   SX saxophone altissimo and F2 (the written pitch from the part's transposition): research/plan-sax-recorders-v2.md
+//   section 2; saxalt-tests.mscx from tools/playability/gen_saxalt_tests.py (its docstring lists every bar)
+//---------------------------------------------------------
+
+void TestPlayability::saxAltissimo()
+      {
+      MasterScore* score = readScore(DIR + "saxalt-tests.mscx");
+      QVERIFY(score);
+      PlayabilityResult r = Playability::analyse(score);
+      auto row = [](int bar, const char* staff, const char* id, const char* notes) {
+            const WindDynRule* w = windRule(id);
+            return rowText(bar, staff, "risky", QString(w->text) + " (" + w->source + ")", notes);
+            };
+      const char* A = "Alto Saxophone";
+      QStringList want = {
+            row(1, A, "SX1-FSHARP", "A5"), row(1, A, "SX2-ALT-LOW", "Bb5"), row(1, A, "SX2-ALT-LOW", "Eb6"),
+            row(2, A, "SX3-ALT-HIGH", "E6"), row(2, A, "SX3-ALT-HIGH", "G6"), row(2, A, "SX3-ALT-HIGH", "Bb6"),
+            row(2, A, "SX3-ALT-HIGH", "A6"),
+            row(3, A, "SX2-ALT-LOW", "Bb5"),                                   // written G5 under an 8va line
+            row(5, A, "SX3-ALT-HIGH", "E6"),                                   // tied: one row
+            row(6, A, "SX3-ALT-HIGH", "E6"), row(6, A, "SX2-ALT-LOW", "C6"),   // the grace note, then the main note
+            row(7, A, "SX2-ALT-LOW", "Bb5"),                                   // eight G6: one row
+            row(9, A, "SX2-ALT-LOW", "C6"), row(9, A, "SX2-ALT-LOW", "Bb5"),
+            row(10, A, "SX3-ALT-HIGH", "E6"),                                  // pp: no soft-top row (D21)
+            row(1, "Tenor Saxophone", "SX1-FSHARP", "E5"), row(1, "Tenor Saxophone", "SX2-ALT-LOW", "F5"),
+            row(1, "Tenor Saxophone", "SX2-ALT-LOW", "Bb5"), row(1, "Tenor Saxophone", "SX3-ALT-HIGH", "B5"),
+            // the generic id with the alto's transposition (F2): the alto's written pitches; W2 at its written Bb3
+            row(1, "Alto Sax", "SX1-FSHARP", "A5"), row(1, "Alto Sax", "SX2-ALT-LOW", "Bb5"),
+            row(2, "Alto Sax", "W2-SAX-LOW-B", "Db3"),
+            // no transposition (F2): neither SX nor W2 on "Sax"
+            row(1, "Baritone Saxophone", "SX1-FSHARP", "A4"), row(1, "Baritone Saxophone", "SX4-BAR", "Bb4"),
+            row(1, "Baritone Saxophone", "SX4-BAR", "Eb5"), row(1, "Baritone Saxophone", "SX3-ALT-HIGH", "E5"),
+            row(1, "Soprano Saxophone", "SX1-FSHARP", "E6"), row(1, "Soprano Saxophone", "SX4-SOP", "F6"),
+            row(1, "Soprano Saxophone", "SX4-SOP", "A6"), row(1, "Soprano Saxophone", "SX4-SOP", "Bb6"),
+            row(2, "Soprano Saxophone", "SX3-ALT-HIGH", "B6"),
+            row(1, "Sopranino Saxophone", "SX5-SOPRANINO", "G6"), row(1, "Sopranino Saxophone", "SX5-SOPRANINO", "Bb6"),
+            row(1, "Sopranino Saxophone", "SX5-SOPRANINO", "E7"),
+            row(1, "Bass Saxophone", "SX6-BASS", "D4"), row(1, "Bass Saxophone", "SX6-BASS", "Bb4"),
+            row(1, "Contrabass Saxophone", "SX7-CONTRABASS", "A3") };
+      // nothing on the contrabass's pp Bb3 (no W2-SAX-LOW for the new wind data) nor on the melody saxophone
+      want.sort();
+      QStringList got = htkRows(r, { "register", "dynamic" });
+      compare(got, want);
+      // marks: every note of the run, the grace note, written F#7 (sounding A6, above MuseScore's professional top):
+      // dark yellow, never red
+      QStringList m = marks(score, r);
+      for (int t : { 11520, 12000, 12480, 12960, 13440, 13920, 14400, 14880 })
+            QVERIFY2(m.contains(QString("Alto Saxophone | %1 | 82 | outOfReach").arg(t)), qPrintable(QString::number(t)));
+      QVERIFY(m.contains("Alto Saxophone | 9600 | 88 | outOfReach"));
+      QVERIFY(m.contains("Alto Saxophone | 3360 | 93 | outOfReach"));
+      for (const QString& x : m)
+            QVERIFY2(x.endsWith("notation") || (!x.startsWith("Sax |") && !x.startsWith("Melody") && !x.contains("impossible")),
+                     qPrintable(x));
+      // concert pitch on: the same rows
+      score->style().set(Sid::concertPitch, true);
+      PlayabilityResult r2 = Playability::analyse(score);
+      compare(htkRows(r2, { "register", "dynamic" }), want);
+      // the rule table
+      const WindDynRule* w = windRule("SX2-ALT-LOW");
+      QVERIFY(w && w->reg && w->run && w->written && w->lo == 91 && w->hi == 96 && w->kind == WindDynKind::WARNING);
+      w = windRule("SX3-ALT-HIGH");
+      QVERIFY(w && w->reg && !w->run && w->lo == 97 && w->hi == 127);
+      // F3 / F4: the graph's tops from Kennan & Grantham p. 357 n. 1 (sopranino, bass: written Eb6); the contrabass's
+      // range from Sevsay p. 87 (written Bb3-F6); soprano to baritone keep Adler's G6
+      using Playability::windData;
+      QCOMPARE(windData().at("sopranino-saxophone").rangeHi, 90);
+      QCOMPARE(windData().at("bass-saxophone").rangeHi, 61);
+      QCOMPARE(windData().at("alto-saxophone").rangeHi, 82);
+      QVERIFY(windData().at("contrabass-saxophone").rangeLo == 25 && windData().at("contrabass-saxophone").rangeHi == 56);
+      delete score;
+      }
+
+//---------------------------------------------------------
+//   recorders (REC-*): research/plan-sax-recorders-v2.md section 3; recorder-tests.mscx from
+//   tools/playability/gen_recorder_tests.py (its docstring lists every bar)
+//---------------------------------------------------------
+
+void TestPlayability::recorders()
+      {
+      using namespace Playability;
+      MasterScore* score = readScore(DIR + "recorder-tests.mscx");
+      QVERIFY(score);
+      PlayabilityResult r = Playability::analyse(score);
+      const QString D = QString(QChar(0x2013)), E = QString(QChar(0x2026));
+      auto band = [&](const char* lo, const char* hi, bool sevsay = true) {
+            return QString(lo) + D + hi + ", " + (sevsay ? "Sevsay p. 137; " : "") + "Blatter p. 302 Ex. 6.42"; };
+      auto low = [&](const char* size, const QString& b, const char* ms) {
+            return QString("below every source's range for the %1 recorder: the books' (%2) and MuseScore's professional range "
+                           "(from %3); no source names a lower note (solo and section)").arg(size, b, ms); };
+      auto below = [&](const char* size, const QString& b) {
+            return QString("below the books' range for the %1 recorder (%2), inside MuseScore's professional range: some "
+                           "instruments have auxiliary keys (Sevsay p. 137) (solo and section)").arg(size, b); };
+      auto high = [&](const char* size, const QString& b) {
+            return QString("above the books' typical range for the %1 recorder (%2), inside MuseScore's professional range: the "
+                           "sources disagree (solo and section)").arg(size, b); };
+      auto both = [&](const char* size, const QString& b) {
+            return QString("above the books' typical range for the %1 recorder (%2) and MuseScore's professional range "
+                           "(solo and section)").arg(size, b); };
+      auto ms = [&](const char* size, const QString& b) {
+            return QString("inside the books' range for the %1 recorder (%2), outside MuseScore's professional range "
+                           "(solo and section)").arg(size, b); };
+      auto byName = [&](const char* size, const QString& b) {
+            return QString("below the books' range for the %1 recorder (%2); the size is read from the part's name and the part "
+                           "has MuseScore's generic recorder range: choose the size in the Instruments dialog (solo and section)")
+                   .arg(size, b); };
+      auto out = [&](const char* size, const QString& b) {
+            return QString("outside the books' range for the %1 recorder (%2), the octave assumed (the clef does not settle it) "
+                           "(solo and section)").arg(size, b); };
+      const QString sn = band("F5", "G7"), so = band("C5", "D7"), al = band("F4", "G6"), te = band("C4", "D6"),
+                    ba = band("F3", "G5"), gb = band("C3", "D5"), cb = band("F2", "G4", false);
+      auto red = [](int bar, const QString& staff, const QString& why, const char* n) { return rowText(bar, staff, "impossible", why, n); };
+      auto dy = [](int bar, const QString& staff, const QString& why, const char* n) { return rowText(bar, staff, "risky", why, n); };
+      QStringList want = {
+            red(1, "Sopranino Recorder", low("sopranino", sn, "F5"), "E5"), dy(1, "Sopranino Recorder", both("sopranino", sn), "G#7"),
+            red(1, "Soprano Recorder", low("soprano", so, "C5"), "B4"), dy(1, "Soprano Recorder", high("soprano", so), "D#7"),
+            dy(2, "Soprano Recorder", both("soprano", so), "G#7"),
+            red(3, "Soprano Recorder", low("soprano", so, "C5"), "B4"),        // a grace note
+            red(4, "Soprano Recorder", low("soprano", so, "C5"), "B4"),        // tied: one row
+            red(1, "Alto Recorder", low("alto", al, "E4"), "Eb4"), dy(1, "Alto Recorder", below("alto", al), "E4"),
+            dy(2, "Alto Recorder", high("alto", al), "G#6"), dy(2, "Alto Recorder", high("alto", al), "C7"),
+            dy(2, "Alto Recorder", both("alto", al), "C#7"),
+            red(1, "Tenor Recorder", low("tenor", te, "C4"), "B3"), dy(1, "Tenor Recorder", high("tenor", te), "D#6"),
+            dy(2, "Tenor Recorder", high("tenor", te), "G6"), dy(2, "Tenor Recorder", both("tenor", te), "G#6"),
+            red(1, "Bass Recorder", low("bass", ba, "F3"), "E3"), dy(1, "Bass Recorder", ms("bass", ba), "F#5"),
+            dy(1, "Bass Recorder", ms("bass", ba), "G5"), dy(2, "Bass Recorder", both("bass", ba), "G#5"),
+            red(1, "Greatbass Recorder", low("great bass", gb, "C3"), "B2"), dy(1, "Greatbass Recorder", ms("great bass", gb), "C#5"),
+            dy(1, "Greatbass Recorder", ms("great bass", gb), "D5"), dy(2, "Greatbass Recorder", both("great bass", gb), "D#5"),
+            red(1, "Contrabass Recorder", low("contrabass", cb, "F2"), "E2"), dy(1, "Contrabass Recorder", ms("contrabass", cb), "F#4"),
+            dy(1, "Contrabass Recorder", ms("contrabass", cb), "G4"), dy(2, "Contrabass Recorder", both("contrabass", cb), "G#4"),
+            // the octave not settled: a shift, teal on the notes MuseScore colours that fit after it; the rest never red
+            rowText(1, "Soprano Recorder 2", "notation",
+                    "the clef does not give the soprano recorder's octave (Blatter p. 301: it sounds an octave above the written "
+                    "note): MuseScore reads and plays the part an octave low; use the treble 8va clef", "C4 " + E + " B4 (2 notes)"),
+            dy(2, "Soprano Recorder 2", out("soprano", so), "B3"),
+            rowText(1, "Alto Recorder 2", "notation",
+                    "the clef does not give the alto recorder's octave (Blatter p. 301: it sounds as written): MuseScore reads "
+                    "and plays the part an octave high; use a clef without an octave sign", "G7"),
+            // no size: MuseScore's generic range; E2 is outside every size
+            rowText(1, "Recorder", "notation",
+                    "recorder size not set: MuseScore checks this part with its generic (soprano-like) range; choose the size in "
+                    "the Instruments dialog (Sevsay p. 137, Blatter p. 301: each size has its own range)", "F4 " + E + " B4 (2 notes)"),
+            // the size by name on the generic id: the books alone, dark yellow (the part has MuseScore's generic range)
+            dy(1, QString::fromUtf8("Altblockflöte"), byName("alto", al), "Eb4"),
+            dy(1, "Treble Recorder", byName("alto", al), "Eb4"),
+            dy(1, "Descant Recorder", byName("soprano", so), "B4") };
+      // clean: Soprano Recorder 3 and Bass Recorder 2 (shift 0 fits), Soprano Recorder 4 (8va line), "Alto" (no family
+      // word), Flauto (a flute)
+      want.sort();
+      compare(htkRows(r, { "recorderRange", "recorderOctave", "recorderSize" }), want);
+      QStringList m = marks(score, r);
+      QVERIFY(m.contains("Soprano Recorder | 3840 | 71 | impossible"));          // the grace B4 of bar 3
+      QVERIFY(m.contains("Soprano Recorder 2 | 0 | 60 | notation"));
+      QVERIFY(m.contains("Soprano Recorder 2 | 1920 | 59 | outOfReach"));
+      QVERIFY(!m.contains("Soprano Recorder 2 | 960 | 72 | notation"));          // C5 inside MuseScore's amateur range
+      // MuseScore's range colours: the books' band where the octave is settled (or read as stored)
+      auto inside = [&](int tick, int track) { return int(r.rangeInside.value(chordAt(score, tick, track)->notes().front(), 0)); };
+      QCOMPARE(inside(960, 4 * VOICES), int(RANGE_LOW_INSIDE | RANGE_HIGH_INSIDE));    // bass recorder F#5, above MuseScore's 77
+      QCOMPARE(inside(480, 2 * VOICES), int(RANGE_HIGH_INSIDE));                       // alto E4, below the books' F4
+      QCOMPARE(inside(0, 7 * VOICES), 0);                                              // the octave assumed (shift +12)
+      score->doLayout();
+      QVERIFY(hidesStockRange(chordAt(score, 1440, 4 * VOICES)->notes().front()));      // bass recorder G5: no MuseScore red
+      QVERIFY(!hidesStockRange(chordAt(score, 0, 4 * VOICES)->notes().front()));        // E3, below every source: red stays
+      // the size by id and by name
+      QCOMPARE(recorderSize("wind.flutes.recorder.alto", "Flute"), 2);
+      QCOMPARE(recorderSize("wind.flutes.recorder", "Recorder"), REC_SIZE_GENERIC);
+      QCOMPARE(recorderSize("wind.flutes.recorder", QString::fromUtf8("Altblockflöte")), 2);
+      QCOMPARE(recorderSize("wind.flutes.recorder", "Treble Recorder"), 2);
+      QCOMPARE(recorderSize("wind.flutes.recorder", "Alto Rec."), 2);              // the generic id: no family word needed
+      QCOMPARE(recorderSize("wind.flutes.recorder", "Descant Recorder"), 1);
+      QCOMPARE(recorderSize("wind.flutes.recorder", QString::fromUtf8("Großbassblockflöte")), 5);
+      QCOMPARE(recorderSize("wind.flutes.recorder", QString::fromUtf8("flûte à bec ténor")), 3);
+      QCOMPARE(recorderSize("", "Alto"), REC_SIZE_NONE);
+      QCOMPARE(recorderSize("", "Alto Recorder"), 2);
+      QCOMPARE(recorderSize("wind.flutes.flute", "Flauto"), REC_SIZE_NONE);
+      QCOMPARE(recorderSize("wind.flutes.recorder.garklein", "Garklein Recorder"), REC_SIZE_NONE);
       delete score;
       }
 
@@ -2455,7 +2645,7 @@ void TestPlayability::choirShared()
                    .arg(pct).arg(voice, c, lo, hi); };
       const QString ten50 = why(50, "tenor", "B3", "E3", "F#4"), ten25 = why(25, "tenor", "B3", "E3", "F#4");
       const QString sop25 = why(25, "soprano", "Bb4", "Eb4", "F5"), alt25 = why(25, "alto", "G4", "C4", "D5");
-      want = {
+      want = QStringList {
             rowText(1, "Tenors 2", "risky", ten50, "A4"), rowText(2, "Tenors 2", "risky", ten50, "A4"),
             rowText(1, "Tenor I", "risky", ten25, "A4"), rowText(2, "Tenor I", "risky", ten25, "A4"), rowText(3, "Tenor I", "risky", ten25, "A4"),
             rowText(1, "Soprano solo", "risky", sop25, "A5"), rowText(2, "Soprano solo", "risky", sop25, "A5"),
@@ -3331,12 +3521,12 @@ void TestPlayability::museScoreRangeColours()
       setPitch(sax, 82);                                     // Bb5, the T1 top: MuseScore's amateur yellow stays ("Red only")
       score->doLayout();
       QCOMPARE(stockRangeColor(sax, false), yellow);
-      QVERIFY(!markColor(sax, false).isValid());
+      QVERIFY(markColor(sax, false).isValid());              // written G6: the SX2 altissimo row's dark yellow (2026-12-22)
       QVERIFY(!hidesStockRange(sax));
       QCOMPARE(noteColor(sax, false), yellow);
-      setPitch(sax, 83);                                     // B5, above T1, no mark of the checker's: MuseScore's colour stays
+      setPitch(sax, 83);                                     // B5, above T1: the checker's SX2 mark over MuseScore's colour
       score->doLayout();
-      QVERIFY(!markColor(sax, false).isValid());
+      QVERIFY(markColor(sax, false).isValid());
       QCOMPARE(noteColor(sax, false), yellow);
       setPitch(sax, 94);                                     // (written far above the staff: G7's ledger-line mark is drawn)
       score->doLayout();
