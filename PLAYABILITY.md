@@ -1245,8 +1245,11 @@ tenor banjo E5 vs F#5; baritone ukulele E5 vs A#5). `checkPlucked` sets `rangeIn
 (CC0 / public-domain licence field) with organ, mandolin, banjo or ukulele parts. P5 gave no row on 77 detected mandolin
 parts: shipped. P4 for banjo gave 117 rows on notes real banjos play (A#5-C6), for ukulele 6: left off. Two fixes from
 the sweep (both remove marks): cello / bass / baritone banjo excluded (90 red rows on a cello banjo); feet duty with a
-lower note in another voice (6 K1 reds on organ parts). Open: banjo P2 / P3 dark yellow is one row per moment (about
-2,000 rows in 35 files, true by the rule).
+lower note in another voice (6 K1 reds on organ parts). Critic round (same corpus, every row on organ / pedal /
+plucked staves counted, any check): red 7 -> 2 (S1 removed 3 tuba reds on a split pedal part, S2 the last 2 K1 reds);
+the 2 left are a true P1 (six pitches on a ukulele) and a part the MusicXML calls a violin (the bowed rule). A planted
+P5 chord was marked in all 40 probed parts checked as a mandolin. With runs, banjo P2 / P3 fell from 2,004 to 762 rows
+and O5 from 63 to 5.
 
 **The guitar's slash notes (F-b)**: `checkGuitar` leaves slash / rhythm notes out (`HEAD_SLASH` or play off), as the
 plucked checks do: strumming parts written with slashes gave G1 / G2 rows before.
