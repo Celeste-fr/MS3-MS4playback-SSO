@@ -232,6 +232,7 @@ void TestPlayability::rules()
       QCOMPARE(divState("unis."), 0);
       QCOMPARE(divState("dolce"), -1);
       QCOMPARE(plainText("<sym>dynamicMezzo</sym><sym>dynamicForte</sym> div."), QString("mf div."));
+      QCOMPARE(plainText("Sopranos &amp; Altos &lt;I&gt; &quot;a&quot; &apos;b&apos; &amp;lt;"), QString("Sopranos & Altos <I> \"a\" 'b' &lt;"));
       }
 
 //---------------------------------------------------------

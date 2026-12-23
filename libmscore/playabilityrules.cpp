@@ -1099,7 +1099,9 @@ QString plainText(const QString& xmlText)
             at = m.capturedEnd();
             }
       out += xmlText.mid(at);
-      return out.remove(TAG);
+      out.remove(TAG);
+      // the XML entities MuseScore keeps in its text ("Sopranos &amp; Altos"); &amp; last, so "&amp;lt;" stays "&lt;"
+      return out.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&");
       }
 
 //---------------------------------------------------------
