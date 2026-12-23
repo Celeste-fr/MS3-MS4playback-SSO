@@ -3751,7 +3751,10 @@ void TestPlayability::organ()
             "1 | Organ U | organPedalHigh | risky | G#4 (written)",
             // S1: a split pedal part with a tuba id: the organ's O1 only
             "1 | Organ Pedal | organLow | risky | A1 (written)" + dots,
-            "1 | Organ W | organLow | risky | B1 (written)" + dots };
+            "1 | Organ W | organLow | risky | B1 (written)" + dots,
+            // the second round: N3a / N3b a doubled key under the F8vb pedal clef; N2 a held double pedal
+            "1 | Organ Y | span | risky | D3",
+            "2 | Organ Y | span | impossible | C3 + E3 + G3 + F4" };
       want.sort();
       compare(kindRows(r, kinds), want);
       for (const PlayabilityRow& row : r.rows) {
@@ -3773,9 +3776,20 @@ void TestPlayability::organ()
             if (row.staff == "Organ Pedal")
                   QVERIFY2(!row.error() && !row.reason.contains("tuba") && (row.kind == "organLow" || row.kind == "ledger"),
                            qPrintable(row.kind + " " + row.reason));
-            if (row.kind == "span" && row.staff == "Organ X")
+            if (row.kind == "span" && (row.staff == "Organ X" || (row.staff == "Organ Y" && row.bar == 1)))
                   QVERIFY2(row.reason.endsWith("leave out the D3 the pedal doubles"), qPrintable(row.reason));
+            // N7: no bowed row on "Organ 2" (a violin id); N5: no tuba clef rule on the tuba-id "Pédale"
+            if (row.staff == "Organ 2")
+                  QVERIFY2(!row.error() && !row.reason.contains("string"), qPrintable(row.kind + " " + row.reason));
+            if (row.staff == QString::fromUtf8("Pédale"))
+                  QVERIFY2(row.kind != "clef", qPrintable(row.reason));
             }
+      // N5: the technique check stays on organ parts (a second "senza vibrato" without a cancel)
+      bool technique = false;
+      for (const PlayabilityRow& row : r.rows)
+            technique |= row.staff == "Organ Z" && row.kind == "technique" && row.bar == 2;
+      QVERIFY(technique);
+      QVERIFY(organKind("", "Organ 2") == OrganKind::ORGAN);
 
       // MuseScore's range colours (rangeInside): the organ's bands, written keys, with pipe evidence only
       auto staffOf = [&](const QString& name, int i) {
@@ -3814,6 +3828,17 @@ void TestPlayability::organ()
                   owRows << row;
       compare(owRows, { "1 | Organ W | organLow | risky | B1 (written)" });
       QCOMPARE(int(r.rangeInside.value(owAfter, 0)), 0);
+      // N1: Organ Z changed to a rotary organ at bar 2: the pedal staff stays out of the hands (no K1 red)
+      Part* oz = score->staff(staffOf("Organ Z", 0))->part();
+      Note* ozAfter = noteIn(score, staffOf("Organ Z", 1), 2);
+      QVERIFY(ozAfter);
+      Instrument rotary(*oz->instrument());
+      rotary.setInstrumentId("keyboard.organ.rotary");
+      rotary.setLongName("Rotary Organ");
+      oz->setInstrument(rotary, ozAfter->chord()->measure()->tick());
+      r = Playability::analyse(score);
+      for (const PlayabilityRow& row : r.rows)
+            QVERIFY2(!(row.staff == "Organ Z" && row.kind == "span"), qPrintable(row.reason));
       delete score;
       }
 
@@ -4002,6 +4027,17 @@ void TestPlayability::plucked()
       compare(mcRows, { "1 | Mandolin C | pluckedLow | risky | D3" });
       QCOMPARE(int(r.rangeInside.value(mcAfter, 0)), 0);
       delete score;
+
+      // N4: a system string-number text ("③=F#") retunes the mandolin only when it is the score's one fretted part
+      score = readScore(DIR + "plucked-extra2.mscx");
+      QVERIFY(score);
+      r = Playability::analyse(score);
+      compare(kindRows(r, kinds), { "1 | Mandolin | pluckedLow | risky | E3" });
+      delete score;
+      score = readScore(DIR + "plucked-extra3.mscx");
+      QVERIFY(score);
+      r = Playability::analyse(score);
+      compare(kindRows(r, kinds), { "1 | Mandolin | pluckedLow | impossible | E3" });
       }
 
 //---------------------------------------------------------

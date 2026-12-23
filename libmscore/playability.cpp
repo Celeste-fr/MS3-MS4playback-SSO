@@ -293,7 +293,7 @@ class Pass {
             bool shared;                  // a system text or a frame's: not only this part's
             };
       std::map<Part*, std::vector<PluckedText>> _pluckedTexts;
-      bool sharedTuningText(Fretted kind, int strings, const QString& text);
+      bool sharedTuningText(Part* self, Fretted kind, int strings, const QString& text);
       int _mandolinOrchestra { -1 };
       bool mandolinOrchestra();
       PluckedTuning pluckedTuning(Part* part, int tick);
@@ -1184,6 +1184,18 @@ static Family familyOf(Part* part)
       if (brassType(id, name) != Brass::NONE)
             return Family::BRASS;
       return Family::NONE;
+      }
+
+// An organ part for the skip list (critic S1, N7): the organ family, or a part whose name says organ whatever its id (an
+// export that called the instrument "Violin" under the part name "Organ 2"): no check chosen by a wind, brass, bowed,
+// mallet or voice id, and checkClefs reads it as an organ
+static bool organSkip(Part* part)
+      {
+      if (familyOf(part) == Family::ORGAN)
+            return true;
+      QString id, name;
+      partIdName(part, &id, &name);
+      return organKind("", name + " | " + plainText(part->longName()) + " | " + plainText(part->partName())) != OrganKind::NONE;
       }
 
 // The hand a hand text (L.H., R.H., m.s., m.d.) gives the chords of the voice it is written in: from
@@ -2810,7 +2822,7 @@ void Pass::rangeBands(Part* part)
                   }
       std::map<const Instrument*, const WindData*> winds;      // the T1 range of the instrument in force, or none
       auto windOf = [&](int tick) -> const WindData* {
-            if (f == Family::ORGAN)
+            if (organSkip(part))
                   return nullptr;           // a split organ "Pedal" part with a wind id: the organ's bands (checkOrgan)
             const Instrument* in = part->instrument(Fraction::fromTicks(tick));
             auto i = winds.find(in);
@@ -3149,6 +3161,7 @@ static Segment* crSegmentFrom(Score* score, int tick)
 
 void Pass::checkClefs(Part* part, const QString& staffName)
       {
+      const bool organ = organSkip(part);
       static const QRegularExpression TREBLE_ONLY(C1_TREBLE_ONLY_IDS);
       static const QRegularExpression BASS_ONLY(C1_BASS_ONLY_IDS);
       static const QRegularExpression NO_ALTO(C1_NO_ALTO_IDS);
@@ -3172,6 +3185,8 @@ void Pass::checkClefs(Part* part, const QString& staffName)
                   before = fam;
                   QString id, name;
                   idNameAt(part, tick, &id, &name);
+                  if (organ)
+                        id = "keyboard.organ";        // N5: no tuba / brass clef rule on an organ part with such an id
                   QString why;
                   if (part->instrument(tick)->useDrumset()) {
                         if (fam == 'G' || fam == 'F')
@@ -3274,6 +3289,8 @@ void Pass::checkClefs(Part* part, const QString& staffName)
                               continue;
                         QString oid, oname;
                         idNameAt(part, tick, &oid, &oname);
+                        if (organ)
+                              oid = "keyboard.organ";
                         const bool outer = OUTER_CLEF.match(oid).hasMatch();
                         const char fam = clefFamily(ds->clef(tick));
                         for (Note* n : c->notes()) {
@@ -3302,7 +3319,7 @@ void Pass::checkClefs(Part* part, const QString& staffName)
                               _res.rows.back().grace = o.grace;
                               countLast();
                               };
-                        if (isHornAt(part, o.tick) && c->staffMove() == 0) {
+                        if (!organ && isHornAt(part, o.tick) && c->staffMove() == 0) {
                               const ClefTypeList cl = staff->clefType(tick);
                               const ClefType written = cl._transposingClef;
                               if (clefFamily(written) == 'F') {
@@ -5705,12 +5722,38 @@ void Pass::checkOrgan(Part* part, const QString& staffName)
                   ottavas.push_back(sp.second);
       std::set<const Spanner*> ottavaReported;
 
+      // the feet's notes still sounding (N2): [start, end, key] of every feet note so far
+      struct Sounding { int start, end, key; };
+      std::vector<Sounding> sounding;
       for (const PartMoment& m : moments) {
             std::set<const PartNote*> feet;
             std::vector<const PartNote*> candidates;
             const bool organ = organAt(m.tick);
             if (organ)
                   organFeet(part, op, m, &feet, &candidates);
+            else
+                  // the organ rows off (a piano, an electronic organ after a change, N1): the pedal staff is still the
+                  // feet's, by role; no feet duty, no candidates
+                  for (const PartNote& pn : m.notes)
+                        if (pn.attack && op.pedalStaff[std::min(std::max(pn.own, 0), nst - 1)])
+                              feet.insert(&pn);
+            // N2: feet notes struck before and still sounding take a foot; N3b: a manual note whose key a sounding pedal
+            // note plays is no feet candidate (the doubled-note rule below handles it)
+            sounding.erase(std::remove_if(sounding.begin(), sounding.end(), [&](const Sounding& x) { return x.end <= m.tick; }),
+                           sounding.end());
+            int heldFeet = 0;
+            std::set<int> pedalKeys;
+            for (const Sounding& x : sounding)
+                  if (x.start < m.tick) {
+                        ++heldFeet;
+                        pedalKeys.insert(x.key);
+                        }
+            for (const PartNote* pn : feet)
+                  pedalKeys.insert(key(*pn));
+            candidates.erase(std::remove_if(candidates.begin(), candidates.end(),
+                                            [&](const PartNote* pn) { return pedalKeys.count(key(*pn)) > 0; }), candidates.end());
+            for (const PartNote* pn : feet)
+                  sounding.push_back({ m.tick, std::max(pn->end, m.tick + 1), key(*pn) });
             if (op.pipe && organ) {
                   std::map<int, std::map<QString, std::vector<const PartNote*>>> byStaff;      // staff -> kind -> notes
                   std::map<int, std::vector<const PartNote*>> pedalNotes;
@@ -5794,7 +5837,7 @@ void Pass::checkOrgan(Part* part, const QString& staffName)
             for (const PartNote& pn : m.notes)
                   if (pn.attack && !feet.count(&pn))
                         hands.push_back(&pn);
-            const int room = std::max(0, ORGAN_FEET - int(feet.size()));
+            const int room = std::max(0, ORGAN_FEET - int(feet.size()) - heldFeet);
             bool fits = false, any = false;
             HandSplit best;
             for (int k = 0; k <= std::min(room, int(candidates.size())) && !fits; ++k) {
@@ -5815,15 +5858,12 @@ void Pass::checkOrgan(Part* part, const QString& staffName)
                         }
                   }
             if (!fits && any) {
-                  // a manual note the pedal doubles at the same pitch at this moment (the coordinator's decision,
-                  // 2026-12-23): left out, does the span fit? Then dark yellow with that remedy, not red
-                  std::set<int> pedalPitches;
-                  for (const PartNote& pn : m.notes)
-                        if (feet.count(&pn) || op.pedalStaff[std::min(std::max(pn.own, 0), nst - 1)])
-                              pedalPitches.insert(pn.note->ppitch());
+                  // a manual note whose key a sounding pedal note plays (the coordinator's decisions, 2026-12-23; keys,
+                  // N3a: the pipe-organ template's F8vb pedal): left out, does the span fit? Then dark yellow with that
+                  // remedy, not red
                   std::vector<const PartNote*> doubled, rest;
                   for (const PartNote* pn : hands)
-                        (pedalPitches.count(pn->note->ppitch()) ? doubled : rest).push_back(pn);
+                        (pedalKeys.count(key(*pn)) ? doubled : rest).push_back(pn);
                   bool fitsWithout = false;
                   if (!doubled.empty() && !rest.empty()) {
                         std::stable_sort(rest.begin(), rest.end(), [](const PartNote* a, const PartNote* b) {
@@ -5837,7 +5877,7 @@ void Pass::checkOrgan(Part* part, const QString& staffName)
                               if (!dn.contains(tpcName(pn->note->tpc1(), pn->note->ppitch())))
                                     dn << tpcName(pn->note->tpc1(), pn->note->ppitch());
                         momentRow(m, doubled, staffName, "span", false,
-                                  QString("the hands reach this only without %1, which the pedal doubles at the same pitch: "
+                                  QString("the hands reach this only without %1, which the pedal plays on the same key: "
                                           "leave out the %1 the pedal doubles").arg(dn.join(" + ")));
                         }
                   else
@@ -5893,8 +5933,9 @@ int Pass::expectedStrings(Part* part)
       }
 
 // a system or frame tuning text applies to a fretted part when it names the part's instrument, or when the score has
-// no other fretted instrument (guitars included) with that many strings
-bool Pass::sharedTuningText(Fretted kind, int strings, const QString& text)
+// no other fretted instrument (guitars included) with that many strings; a string-number text ("③=G", "3 = G") only
+// when the part is the score's one fretted part (N4: the string count alone does not say whose string ③ is)
+bool Pass::sharedTuningText(Part* self, Fretted kind, int strings, const QString& text)
       {
       static const QRegularExpression MANDOLIN("mandolin", QRegularExpression::CaseInsensitiveOption);
       static const QRegularExpression BANJO("banjo", QRegularExpression::CaseInsensitiveOption);
@@ -5905,10 +5946,14 @@ bool Pass::sharedTuningText(Fretted kind, int strings, const QString& text)
       const QRegularExpression& own = group(kind) == 0 ? MANDOLIN : group(kind) == 1 ? BANJO : UKE;
       if (own.match(text).hasMatch())
             return true;
+      static const QRegularExpression NUMBERED(QString::fromUtf8("[0-9\u2460-\u2468\u2776-\u277E\u278A-\u2792]\\s*="));
+      const bool numbered = NUMBERED.match(text).hasMatch();
       for (Part* p : _score->parts()) {
             if (pairedTab(p))
                   continue;
             const Family f = familyOf(p);
+            if (numbered && p != self && (f == Family::GUITAR || f == Family::FRETTED))
+                  return false;
             int other = -1;                     // another kind's string count, -1 none
             if (f == Family::GUITAR)
                   other = GUITAR_STRINGS;
@@ -6086,7 +6131,7 @@ Pass::PluckedTuning Pass::pluckedTuning(Part* part, int tick)
                   break;
             // a system text or a frame's (S4, the critic's review 2026-12-23: a ukulele's "Tuning: G C E A" subtitle
             // retuned a mandolin): only when it names this instrument or no other fretted kind has this string count
-            if (tx.shared && !sharedTuningText(kind, n, tx.text))
+            if (tx.shared && !sharedTuningText(part, kind, n, tx.text))
                   continue;
             std::vector<std::pair<int, int>> changes;
             ScordaturaText scord;
@@ -6878,8 +6923,8 @@ void Pass::run()
             if (staffName.isEmpty())
                   staffName = QString("staff %1").arg(st + 1);
 
-            if (familyOf(part) == Family::ORGAN)
-                  continue;                           // an organ part (a split "Pedal" with a cello id, S1): no bowed checks
+            if (organSkip(part))
+                  continue;                           // an organ part (a split "Pedal" with a cello id, S1, N7): no bowed checks
             bool anyString = false;
             for (auto i = part->instruments()->begin(); i != part->instruments()->end(); ++i)
                   if (instrumentAt(part, Fraction::fromTicks(i->first)).valid())
@@ -6958,7 +7003,7 @@ void Pass::run()
             rangeBands(part);
             // an organ part (S1, the critic's review 2026-12-23: a split "Pedal" part exported with a tuba id got the
             // tuba's red): none of the checks chosen by a wind, brass, bowed, mallet or voice id
-            const bool organ = familyOf(part) == Family::ORGAN;
+            const bool organ = organSkip(part);
             if (!organ) {
                   checkWindDynamics(part, staffName);
                   checkWindTrills(part, staffName);
@@ -6966,9 +7011,9 @@ void Pass::run()
                   checkChimes(part, staffName);
                   }
             checkLedgerLines(part, staffName);
+            checkTechniqueCancels(part, staffName);       // N5: kept on organ parts (senza vibrato, teal)
             if (!organ) {
                   checkWindDivisi(part, staffName);
-                  checkTechniqueCancels(part, staffName);
                   checkFlutterTies(part, staffName);
                   checkSharedAccidentals(part, staffName);
                   checkStoppedHorn(part, staffName);
@@ -6996,7 +7041,7 @@ void Pass::run()
             if (staffName.isEmpty())
                   staffName = QString("staff %1").arg(st + 1);
             checkEntrance(st, staffName);
-            if (familyOf(part) != Family::ORGAN)
+            if (!organSkip(part))
                   checkBrassEntries(st, staffName);
             }
       for (PlayabilityRow& r : _res.rows)

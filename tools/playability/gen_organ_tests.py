@@ -100,6 +100,20 @@ Organ V (keyboard.organ, 2 staves) + Organ Pedal (brass.tuba, 1 staff: a split p
 Organ W (keyboard.organ.pipe, 2 staves): lower B1 in bars 1 and 2
                                                Y O1 once; the test changes the instrument to a piano at bar 2: then only
                                                bar 1 (S5: O checks only while the organ is in force)
+The second critic round (2026-12-23):
+Organ Z (keyboard.organ, staves G, F, F): bars 1-2 upper C5 E5 G5, lower C3 E3 G3, pedal C2; "senza vibrato" in bars 1
+   and 2 on the upper staff     a technique row in bar 2 (N5: kept on organ parts); no K1, also after the test changes
+                                the instrument to a rotary organ at bar 2 (N1: the pedal staff stays the feet's)
+Organ Y (keyboard.organ.pipe, staves G, F, F8vb)
+   1  upper A4 D5 F#5 A5 D6, lower D3, pedal key D3 (stored D2)
+                                               Y K1 "leave out the D3 the pedal doubles" (N3a: keys under the F8vb clef;
+                                               N3b: one pedal note, D3 is still no feet candidate)
+   2  pedal C2 + G2 held (whole); beat 3: upper C5 E5 G5 C6, lower C3 E3 G3 F4
+                                               R K1 (N2: the held pedal notes take both feet, C3 cannot go to them)
+Organ 2 (strings.violin: an export that named the instrument "Violin"), 1 staff: D3 + F#3
+                                               no row from a bowed check (N7: the name says organ)
+Organ T2 (keyboard.organ, 2 staves) + Pédale (brass.tuba, treble clef): C4 on the pedal
+                                               no clef row (N5: no tuba clef rule on an organ part)
 Run: python3 tools/playability/gen_organ_tests.py
 """
 import os
@@ -246,6 +260,11 @@ parts = [
     part('Organ V', 'keyboard.organ', ['G', 'F']),
     part('Organ Pedal', 'brass.tuba', ['F'], 58),
     part('Organ W', 'keyboard.organ.pipe', ['G', 'F']),
+    part('Organ Z', 'keyboard.organ', ['G', 'F', 'F']),
+    part('Organ Y', 'keyboard.organ.pipe', ['G', 'F', 'F8vb']),
+    part('Organ 2', 'strings.violin', ['F'], 40),
+    part('Organ T2', 'keyboard.organ', ['G', 'F']),
+    part(u'P\u00e9dale', 'brass.tuba', ['G'], 58),
 ]
 staves = [
     staff(pipe1, 'G', True), staff(pipe2, 'F'), staff(pipe3, 'F8vb'),
@@ -284,6 +303,17 @@ staves = [
     staff({1: h('A1') + h('Db1')}, 'F'),
     # Organ W
     staff({}, 'G'), staff({1: w('B1'), 2: w('B1')}, 'F'),
+    # Organ Z
+    staff({1: text('senza vibrato') + w('C5 E5 G5'), 2: text('senza vibrato') + w('C5 E5 G5')}, 'G'),
+    staff({1: w('C3 E3 G3'), 2: w('C3 E3 G3')}, 'F'), staff({1: w('C2'), 2: w('C2')}, 'F'),
+    # Organ Y
+    staff({1: w('A4 D5 F#5 A5 D6'), 2: HALF_REST + h('C5 E5 G5 C6')}, 'G'),
+    staff({1: w('D3'), 2: HALF_REST + h('C3 E3 G3 F4')}, 'F'),
+    staff({1: w('D3', P8), 2: w('C2 G2', P8)}, 'F8vb'),
+    # Organ 2
+    staff({1: w('D3 F#3')}, 'F'),
+    # Organ T2 + Pedale
+    staff({}, 'G'), staff({}, 'F'), staff({1: w('C4')}, 'G'),
 ]
 body = ''.join('<Staff id="%d">%s</Staff>\n' % (i + 1, ''.join(bars)) for i, bars in enumerate(staves))
 with open(os.path.join(DIR, 'organ-tests.mscx'), 'w', encoding='utf-8') as f:

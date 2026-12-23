@@ -69,6 +69,10 @@ plucked-extra.mscx (the critic's review, 2026-12-23): a system text "Tuning: G C
      pitches);  3 four C3 eighths, half rest  Y P3 once
   Mandolin C (pluck.mandolin): 1 D3  Y P3; the test changes the instrument to a baritone ukulele (D3 G3 B3 E4) at
      bar 2: 2 D3 clean (S5: the kind and template of the instrument in force)
+plucked-extra2.mscx (the second critic round, N4): a system text "③=F#" at bar 1; Mandolin + 5-string Banjo (no other
+  4-string part, but the mandolin is not the score's one fretted part)
+  Mandolin  1 E3  Y P3 (the string-number text names no instrument: not stated, dark yellow)
+plucked-extra3.mscx: the same with the mandolin alone (the score's one fretted part): 1 E3  R P3 (stated)
 plucked-import.musicxml: a mandolin and a banjo exported with <transpose><octave-change>-1: the templates' String Data
   with the file's transposition is an octave low; the window puts it back
   Mandolin  1 written B6 (sounding B5) clean (no P4 flood);  2 written F#4 (sounding F#3) Y P3
@@ -234,6 +238,16 @@ write('plucked-extra.mscx',
        staff({1: h('D3 D#3') + h('D3 D#3'), 2: w('D3 D#3'),
               3: ''.join(chord('eighth', 'C3') for _ in range(4)) + '<Rest><durationType>half</durationType></Rest>'}, 'G8vb'),
        staff({1: w('D3'), 2: w('D3')})])
+
+write('plucked-extra2.mscx',
+      [part('Mandolin', 'pluck.mandolin', 25, 'G', MANDOLIN),
+       part('5-string Banjo', 'pluck.banjo', 105, 'G8vb', BANJO)],
+      [staff({1: u'<SystemText><text>\u2462=F#</text></SystemText>' + w('E3')}, 'G', True),
+       staff({1: w(OPEN_G)}, 'G8vb')])
+
+write('plucked-extra3.mscx',
+      [part('Mandolin', 'pluck.mandolin', 25, 'G', MANDOLIN)],
+      [staff({1: u'<SystemText><text>\u2462=F#</text></SystemText>' + w('E3')}, 'G', True)])
 
 write('plucked-single.mscx',
       [part('Mandolin I', 'pluck.mandolin', 25, 'G', MANDOLIN),

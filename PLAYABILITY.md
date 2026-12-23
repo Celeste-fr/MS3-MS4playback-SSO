@@ -1103,11 +1103,19 @@ expected rows).
   moment, the duty chord's lowest note is only a K1 candidate, and the lower staff's lowest notes are candidates too
   (the sweep: exports put "Ped." on the staff's first voice while the pedal line is another voice). "manualiter" holds
   until the next "Ped." / "pedaliter" (critic S3: one at the start used to rule out every later "Ped.").
-- **The organ in force** (critic S5): O1-O6 and the feet only while the part's first instrument, or another organ, is in
-  force; after an instrument change to a piano the part is a plain keyboard (K1 without feet).
-- **A split pedal part with another id** (critic S1: "Pedal" exported with a tuba id got the tuba's red): an organ part
-  gets none of the checks chosen by a wind, brass, bowed, mallet or voice id (`Pass::run`); clefs, ledger lines and the
-  entrance dynamic stay.
+- **The organ in force** (critic S5): O1-O6, feet duty and the feet candidates only while the part's first instrument,
+  or another organ (not electronic, not a harmonium), is in force. After an instrument change to a piano or an electronic organ the pedal staff
+  still leaves the hands, by role (critic N1: a 3-staff organ changed to a rotary organ gave red with the pedal's C2 in
+  the left hand).
+- **A split pedal part with another id** (critic S1: "Pedal" exported with a tuba id got the tuba's red; N7: a part
+  whose name says organ, "Organ 2", exported as a violin): an organ-family part, or any part whose name says organ /
+  Orgel / orgue / organo whatever its id (`organSkip`), gets none of the checks chosen by a wind, brass, bowed, mallet
+  or voice id: the bowed pass, W2/B1 dynamics, wind and brass trills, chimes, wind divisi, flutter ties, shared
+  accidentals, stopped horn, left-hand pizzicato, timpani glissando, double-reed flutter, mallet chords, clarinet key,
+  string glissando, vocal notation and tessitura, choir range, C3 slurs, brass entries, the T1 range colour. Kept:
+  clefs (read as an organ: no tuba / brass clef rule, no horn-in-bass rule), ledger lines, techniques without a cancel
+  (N5: "senza vibrato" twice), the entrance dynamic. **Known limit** (N6): on a split pedal part with a brass id,
+  MuseScore's own template range colours (the tuba's) can still show.
 - **The key**: the written note, `pitch()` less an octave clef's sign (the pipe-organ template's F8vb pedal reads as
   written), ottava lines left out. The books' ranges are written ranges; 16' / 8' / 4' change the sound, not the key
   (Blatter p. 269; K&G p. 354). Rows name the key, "(written)" (K1 names the notes as stored, as every K1 row).
@@ -1140,10 +1148,12 @@ expected rows).
   manual staff stays in (a 4-staff layout's 3rd staff was silently skipped before; a pedal written on a 4th staff
   joined the hands before and could give red). On **every organ part** (not a harmonium or electronic organ, no
   "manualiter" in force) the lowest one or two struck notes of the lowest manual staff whose key is <= G4 may go to the
-  feet, as many as the feet have room for (two, less the pedal's notes at that moment), and the best division wins (D2
+  feet, as many as the feet have room for (two, less the feet's notes struck at that moment and those still sounding
+  from before, critic N2), and the best division wins (D2
   under A3 D4 + F4 A4 D5 was red, it is clean now; critic S2: a 3-staff part with the pedal resting and A1 + E3 in the
-  left hand was red). A manual note the pedal doubles at the same pitch at that moment is left out of the span when
-  nothing else fits: dark yellow, "leave out the D3 the pedal doubles" (it was red). Rows and limits as K1.
+  left hand was red). A manual note whose key a sounding pedal note plays is no feet candidate (critic N3b); it is
+  left out of the span when nothing else fits: dark yellow, "leave out the D3 the pedal doubles" (it was red). Keys
+  compared, so the pipe-organ template's F8vb pedal counts (N3a). Rows and limits as K1.
 - **Limitation**: a **3-staff piano** still leaves its third staff out of K1 (the plan keeps pianos unchanged).
 
 **Not checked (no source in the four books):** pedal speed, heel / toe, alternate feet, the interval two feet can
@@ -1194,7 +1204,8 @@ on one course or more than four pitches stays red (2026-12-23). Code: `Pass::che
   "Tuning: G C E A" names four; a scordatura naming as many strings, `scordaturaText`), or a TAB partner gave it.
   A system text or a frame's text counts only when it names the instrument (mandolin, banjo, ukulele / uke) or the
   score has no other fretted instrument with that string count (critic S4: a ukulele's "Tuning: G C E A" subtitle
-  retuned a mandolin). After an instrument change the kind and template are the new instrument's (critic S5).
+  retuned a mandolin); a string-number text ("③=G", "3 = G") only when it names the instrument or the part is the
+  score's one fretted part (critic N4: the string count does not say whose string ③ is). After an instrument change the kind and template are the new instrument's (critic S5).
   A TAB part with the same name or right after (as the guitar's) gives its String Data.
 - **What is read**: the guitar's moments (struck vs held, hidden notes out). Harmonic heads (diamond, circle) and slash
   / rhythm notes (`HEAD_SLASH`, or play off: MuseScore's slash commands) are left out of every P check.
