@@ -288,7 +288,7 @@ class RealCheck(unittest.TestCase):
         v = realcheck.settings_value("recommended", "slurs/fixedTransitions=1")
         d = dict(i.split("=") for i in v.split(";"))
         self.assertEqual(d["slurs/fixedTransitions"], "1")
-        self.assertEqual(d["levels/calibrated"], "2")
+        self.assertEqual(d["levels/calibrated"], "1")   # Recommended calibrated 1 since 2026-12-18 (D offsets off)
 
     def test_features_and_report(self):
         t = tempfile.mkdtemp()
