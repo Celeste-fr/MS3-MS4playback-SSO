@@ -30,7 +30,8 @@ Bari (wind.reed.saxophone, -21: the generic id sized by its transposition)   1 F
 Alto Saxophone 3 (alto id, part transposition -21: an octave slip, read with the alto's -9)   1 F#6: SX1
 Alto Saxophones 1-2 (plural)   1 F#6: SX1
 Alto Saxophone 4            1 written B6 with a trill: W5-SAX-HIGH and SX2  2 a change to flute, then G6 (flute): no SX
-Trumpet in Bb 2 (part transposition -14: the octave-slip rule is for saxophones)   1 written C6 pp: B1-TPT-HIGH
+Trumpet in Bb 2 (part transposition -14, not the wind data's -2)   1 "written" C6 pp: no written-pitch rule, no row
+English Horn 2 (part transposition -19, not the wind data's -7)     1 "written" A#3 trilled: no W5 row
 Run: python3 tools/playability/gen_saxalt_tests.py
 """
 import os
@@ -51,7 +52,7 @@ TIE_END = '<Spanner type="Tie"><prev><location><fractions>-1/2</fractions></loca
 KEYS = {
     'alto': (3, 9, -5, -9), 'tenor': (2, 14, -8, -14), 'bari': (3, 21, -12, -21), 'soprano': (2, 2, -1, -2),
     'sopranino': (3, -3, 2, 3), 'bass': (2, 26, -15, -26), 'contrabass': (3, 33, -19, -33), 'melody': (0, 12, -7, -12),
-    'none': (0, 0, 0, 0), 'alto-oct': (3, 9, -12, -21), 'tpt-oct': (2, 14, -8, -14),
+    'none': (0, 0, 0, 0), 'alto-oct': (3, 9, -12, -21), 'tpt-oct': (2, 14, -8, -14), 'eh-oct': (1, 19, -11, -19),
 }
 
 
@@ -143,9 +144,11 @@ FLUTE_CHANGE = ('<InstrumentChange><Instrument id="flute"><longName>Flute</longN
 add('Alto Saxophone 4', 'wind.reed.saxophone.alto', 'alto', 65,
     [chord('B6', 'alto', pre='<Articulation><subtype>ornamentTrill</subtype></Articulation>') + QREST * 3,
      FLUTE_CHANGE + chord('G6', 'none') + QREST * 3])
-# a trumpet whose part transposition is an octave from the wind data's: read with the part's own (the octave-slip rule is
-# for saxophones only), so written C6 at pp is B1-TPT-HIGH
+# other winds whose part transposition differs from the wind data's: what the player reads is unknown, so no
+# written-pitch rule (not B1-TPT-HIGH on "written C6", not W5-OB-LOW on a trilled "written A#3")
 add('Trumpet in Bb 2', 'brass.trumpet', 'tpt-oct', 56, [quarters(['C6'], 'tpt-oct', 'pp')])
+add('English Horn 2', 'wind.reed.english-horn', 'eh-oct', 69,
+    [chord('A#3', 'eh-oct', pre='<Articulation><subtype>ornamentTrill</subtype></Articulation>') + QREST * 3])
 
 body = ''.join('<Staff id="%d">%s</Staff>\n' % (i + 1, ''.join('<Measure><voice>%s</voice></Measure>' % b for b in bars))
                for i, bars in enumerate(staves))

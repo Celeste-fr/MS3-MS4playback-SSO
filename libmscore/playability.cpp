@@ -580,7 +580,8 @@ static double levelAt(const StateList& dyn, const std::vector<HairpinSpan>& hair
 // F2 (research/plan-sax-recorders-v2.md): the transposition giving a wind part's WRITTEN pitch (written = sounding -
 // this) for the written-pitch rules (W2/B1 saxophones and trumpets, W5, B8, SX): the part's own transposition at the tick
 // when it has one, so a generic saxophone id named "Alto Sax" with -9 is read at the alto's written pitch; for saxophones
-// a part transposition an octave (or octaves) from the wind data's is an import's octave slip, read with the data's. A part without
+// a part transposition an octave (or octaves) from the wind data's is an import's octave slip, read with the data's.
+// Other winds: a part transposition that differs from the wind data's gives NO_WRITTEN (critic 2026-12-23: only marks go). A part without
 // a transposition whose wind data transposes (a MusicXML import without <transpose>) gives NO_WRITTEN: what the player
 // reads is unknown, so the written-pitch rules are skipped there. The horn keeps the wind data's (read as in F, B1/B8).
 constexpr int NO_WRITTEN = -1000;
@@ -590,11 +591,16 @@ static int writtenTranspose(const Part* part, int tick, const QString& id, int w
       if (id == "horn")
             return windTr;
       const int pt = part->instrument(Fraction::fromTicks(tick))->transpose().chromatic;
-      if (pt != 0 && windTr != 0 && (pt - windTr) % 12 == 0 && id.contains("saxophone"))
-            return windTr;              // only the octave differs (an import's octave slip): the instrument's own reading
-      if (pt != 0)
-            return pt;
-      return windTr == 0 ? 0 : NO_WRITTEN;
+      if (id.contains("saxophone")) {
+            if (pt != 0 && windTr != 0 && (pt - windTr) % 12 == 0)
+                  return windTr;        // only the octave differs (an import's octave slip): the instrument's own reading
+            if (pt != 0)
+                  return pt;            // the generic id sized by its transposition (windAt)
+            return windTr == 0 ? 0 : NO_WRITTEN;
+            }
+      // other winds: a part transposition other than the wind data's (a piccolo or bass trumpet on the trumpet's id, an
+      // English horn on the oboe's, an octave slip) leaves what the player reads unknown: no written-pitch rules
+      return pt == windTr ? pt : NO_WRITTEN;
       }
 
 // a wind rule's instrument, band (both ends) and level; tr: writtenTranspose

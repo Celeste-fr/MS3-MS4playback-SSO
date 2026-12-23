@@ -990,7 +990,9 @@ rule (D21 stands: no printed band).
   transposition at the tick, so a generic saxophone id named "Alto Sax" with -9 is read at the alto's written pitch; a
   part with no transposition whose wind data transposes (an import without `<transpose>`) skips them (what the player
   reads is unknown). For saxophones, a part transposition an octave (or octaves) from the wind data's is an import's octave slip: the
-  wind data's is used. The horn keeps the wind data's (read as in F). The generic saxophone id is sized by the part's
+  wind data's is used. Other winds: a part transposition that differs from the wind data's (a piccolo or bass trumpet on
+  the trumpet's id, an English horn on the oboe's, an octave slip) skips the written-pitch rules, which only removes
+  marks (what the player reads is unknown). The horn keeps the wind data's (read as in F). The generic saxophone id is sized by the part's
   transposition (+3 sopranino, -2 soprano, -9 alto, -14 tenor, -21 baritone, -26 bass, -33 contrabass; `windAt`), for
   the rows and the range coverage.
 - F3: the W1 graph's top for the sopranino and bass saxophones is written Eb6 (Kennan & Grantham p. 357 n. 1); soprano to

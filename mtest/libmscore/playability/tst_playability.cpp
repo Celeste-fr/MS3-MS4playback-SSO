@@ -1542,9 +1542,9 @@ void TestPlayability::saxAltissimo()
             row(2, "Tenor Saxophone", "SX2-ALT-LOW", "F5"), row(2, "Tenor Saxophone", "SX2-ALT-LOW", "F5"),
             row(1, "Bari", "SX1-FSHARP", "A4"), row(1, "Bari", "SX4-BAR", "Bb4"),
             row(1, "Alto Saxophone 3", "SX1-FSHARP", "A5"), row(1, "Alto Saxophones 1-2", "SX1-FSHARP", "A5"),
-            row(1, "Alto Saxophone 4", "SX2-ALT-LOW", "D6"),
-            // follow-up: the octave-slip rule is for saxophones; a trumpet reads its part's own -14
-            rowText(1, "Trumpet in Bb 2", "impossible", QString(windRule("B1-TPT-HIGH")->text) + " (" + windRule("B1-TPT-HIGH")->source + ")", "Bb4") };
+            row(1, "Alto Saxophone 4", "SX2-ALT-LOW", "D6") };
+      // nothing on "Trumpet in Bb 2" (-14) and "English Horn 2" (-19): a part transposition other than the wind data's
+      // skips the written-pitch rules outside the saxophones
       // nothing on the contrabass's pp Bb3 (no W2-SAX-LOW for the new wind data) nor on the melody saxophone
       want.sort();
       QStringList got = htkRows(r, { "register", "dynamic" });
@@ -1557,12 +1557,16 @@ void TestPlayability::saxAltissimo()
       QVERIFY(m.contains("Alto Saxophone | 9600 | 88 | outOfReach"));
       QVERIFY(m.contains("Alto Saxophone | 3360 | 93 | outOfReach"));
       for (const QString& x : m)
-            QVERIFY2(x.endsWith("notation") || x.startsWith("Trumpet") || (!x.startsWith("Sax |") && !x.startsWith("Melody") && !x.contains("impossible")),
+            QVERIFY2(x.endsWith("notation") || (!x.startsWith("Sax |") && !x.startsWith("Melody") && !x.contains("impossible")),
                      qPrintable(x));
       bool trill = false;
       for (const PlayabilityRow& pr : r.rows)
             trill |= pr.kind == "trill" && pr.staff == "Alto Saxophone 4" && pr.reason.contains("above written A6");
       QVERIFY(trill);
+      for (const PlayabilityRow& pr : r.rows)
+            QVERIFY2((pr.staff != "Trumpet in Bb 2" && pr.staff != "English Horn 2")
+                     || (pr.kind != "dynamic" && pr.kind != "register" && pr.kind != "trill"),
+                     qPrintable(pr.staff + " | " + pr.kind + " | " + pr.reason));
       // concert pitch on: the same rows
       score->style().set(Sid::concertPitch, true);
       PlayabilityResult r2 = Playability::analyse(score);
