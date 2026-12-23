@@ -787,6 +787,9 @@ void Pass::handle(Chord* chord, int grace, const QString& staffName, const Strin
             HarmonicResult h = classifyHarmonic(in, hl, sp);
             if (h.harmonic) {
                   _res.harmonics++;
+                  if (h.verdict == HarmonicVerdict::OK)       // MuseScore's range colours: S7/S8 judge it, both ends
+                        for (const Item& i : list)
+                              inRange(i.note, true, true);
                   if (h.verdict != HarmonicVerdict::OK) {
                         bool bad = h.verdict == HarmonicVerdict::IMPOSSIBLE;
                         for (const Item& i : list)
@@ -2490,6 +2493,9 @@ void Pass::rangeBands(Part* part)
             for (const ChoirRange& c : R6_RANGES)
                   if (id == c.id)
                         choir = &c;
+      // choir, timpani and harp come from the part's first instrument (partIdName, familyOf), as their checks: only
+      // while that instrument is in force (a harp part changed to celesta has no harp limits)
+      const Instrument* first = part->instrument();
       const Family f = familyOf(part);
       int timpLo = std::numeric_limits<int>::max(), timpHi = std::numeric_limits<int>::min();
       if (f == Family::TIMPANI)
@@ -2506,10 +2512,12 @@ void Pass::rangeBands(Part* part)
             auto wd = windData().find(windAt(part, tick));
             return winds[in] = (wd != windData().end() && wd->second.hasRange) ? &wd->second : nullptr;
             };
-      auto judge = [&](const Note* n, const WindData* wd) {
+      auto judge = [&](const Note* n, const WindData* wd, bool firstInstrument) {
             const int p = n->ppitch();
             if (wd)
                   inRange(n, p >= wd->rangeLo, p <= wd->rangeHi);
+            if (!firstInstrument)
+                  return;
             if (choir)
                   inRange(n, p >= choir->lo, p <= choir->hi);
             if (timpHi >= timpLo)
@@ -2525,11 +2533,12 @@ void Pass::rangeBands(Part* part)
                   if (!e || !e->isChord())
                         continue;
                   const WindData* wd = windOf(s->tick().ticks());
+                  const bool firstInstrument = part->instrument(s->tick()) == first;
                   for (const Chord* g : toChord(e)->graceNotes())
                         for (const Note* n : g->notes())
-                              judge(n, wd);
+                              judge(n, wd, firstInstrument);
                   for (const Note* n : toChord(e)->notes())
-                        judge(n, wd);
+                        judge(n, wd, firstInstrument);
                   }
       }
 
@@ -4110,15 +4119,17 @@ void Pass::checkAccordion(Part* part, const QString& staffName)
             };
       for (const PartMoment& m : moments) {
             const bool freeBass = freeBassAt(bass, m.tick);
+            // MuseScore's range colours: only while the part's first instrument (the accordion familyOf found) is in force
+            const bool accordionHere = part->instrument(Fraction::fromTicks(m.tick)) == part->instrument();
             std::vector<const PartNote*> rh, lh, rhRed, rhWarn, lhWarn;
             for (const PartNote& pn : m.notes) {
                   // MuseScore's range colours: A1's concert piano accordion F3-A6 on the key (right hand), A6's free-bass
                   // register on the sound (left hand); a standard bass has no range of the checker's
-                  if (pn.hand == 0) {
+                  if (accordionHere && pn.hand == 0) {
                         const int key = pn.note->pitch() - writtenShift(pn);
                         inRange(pn.note, key >= ACCORDION_RH_CONCERT_LO, key <= ACCORDION_RH_CONCERT_HI);
                         }
-                  else if (freeBass)
+                  else if (accordionHere && freeBass)
                         inRange(pn.note, pn.note->ppitch() >= ACCORDION_FREE_LO, pn.note->ppitch() <= ACCORDION_FREE_HI);
                   if (!pn.attack)
                         continue;
@@ -4602,8 +4613,11 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
             const int top = *std::max_element(in.strings.begin(), in.strings.end()) + GUITAR_FRETS;
             // MuseScore's range colours: G3's lowest string and G4's top as tuned are the checker's limits (a
             // harmonic, judged by G7 instead, gets both below, once the harmonics are known)
+            // (only while the part's first instrument, the guitar familyOf found, is in force)
+            const bool guitarHere = part->instrument(Fraction::fromTicks(m.tick)) == part->instrument();
             for (const PartNote& pn : m.notes)
-                  inRange(pn.note, pn.note->ppitch() >= lowest, pn.note->ppitch() <= top);
+                  if (guitarHere)
+                        inRange(pn.note, pn.note->ppitch() >= lowest, pn.note->ppitch() <= top);
             if (struck.empty())
                   continue;
             // a section staff (Guitars, I/II): players may divide a chord one player cannot play (as the bowed sections)
@@ -4646,7 +4660,8 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
                   for (const PartNote* pn : struck)
                         if (pn->chord == c && std::find(subNotes.begin(), subNotes.end(), pn->note) != subNotes.end()) {
                               harmonic.insert(pn->note);
-                              inRange(pn->note, true, true);
+                              if (guitarHere)
+                                    inRange(pn->note, true, true);
                               on.push_back(pn);
                               }
                   if (h.verdict == HarmonicVerdict::OK)
@@ -5855,17 +5870,29 @@ QColor stockRangeColor(const Note* note, bool selected, bool* low)
       return QColor();
       }
 
-bool hidesStockRange(const Note* note)
+// whether MuseScore's amateur-range dark yellow is hidden too, or only its professional-range red (the owner's
+// call, pending 2026-12-22: option (b) is false)
+constexpr bool HIDE_STOCK_AMATEUR = true;
+
+// stock: the colour stockRangeColor gave (red = professional), low: its side
+static bool hides(const Note* note, const QColor& stock, bool low)
       {
-      if (!enabled)
+      if (!enabled || !stock.isValid())
             return false;
       const PlayabilityResult* r = note->score()->playability();
       if (!r)
             return false;
-      bool low = false;
-      if (!stockRangeColor(note, false, &low).isValid())
+      const bool professional = stock == QColor(Qt::red) || stock == QColor(Qt::darkRed);
+      if (!professional && !HIDE_STOCK_AMATEUR)
             return false;
       return r->rangeInside.value(note, 0) & (low ? RANGE_LOW_INSIDE : RANGE_HIGH_INSIDE);
+      }
+
+bool hidesStockRange(const Note* note)
+      {
+      bool low = false;
+      const QColor stock = stockRangeColor(note, false, &low);
+      return hides(note, stock, low);
       }
 
 QColor noteColor(const Note* note, bool selected)
@@ -5873,8 +5900,9 @@ QColor noteColor(const Note* note, bool selected)
       const Chord* chord = note->chord();
       if (!chord || !chord->segment() || !note->staff() || note->score()->printing())
             return QColor();
-      QColor c = stockRangeColor(note, selected);
-      if (c.isValid() && hidesStockRange(note))
+      bool low = false;
+      QColor c = stockRangeColor(note, selected, &low);
+      if (hides(note, c, low))
             c = QColor();
       // the checker's marks, drawn over the range colours as the plugin drew them
       const QColor pc = markColor(note, selected);

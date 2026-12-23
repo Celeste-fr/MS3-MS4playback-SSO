@@ -3076,13 +3076,36 @@ void TestPlayability::guitar()
 //   gets MuseScore's from instruments.xml here
 //---------------------------------------------------------
 
-static void setStockRange(Part* part, int minA, int maxA, int minP, int maxP)
+static void setStockRange(Instrument* in, int minA, int maxA, int minP, int maxP)
       {
-      Instrument* in = part->instrument();
       in->setMinPitchA(minA);
       in->setMaxPitchA(maxA);
       in->setMinPitchP(minP);
       in->setMaxPitchP(maxP);
+      }
+
+static void setStockRange(Part* part, int minA, int maxA, int minP, int maxP)
+      {
+      setStockRange(part->instrument(), minA, maxA, minP, maxP);
+      }
+
+// the highest diamond-headed note with no mark of the checker's on the staves accepted, after a layout: a harmonic
+// the checker approves (S7/S8, G7)
+static Note* approvedHarmonic(Score* score, std::function<bool(const Part*)> accept)
+      {
+      Note* best = nullptr;
+      for (Segment* s = score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
+            for (int track = 0; track < score->ntracks(); ++track) {
+                  Element* e = s->element(track);
+                  if (!e || !e->isChord() || !accept(toChord(e)->part()))
+                        continue;
+                  for (Note* n : toChord(e)->notes())
+                        if (n->headGroup() == NoteHead::Group::HEAD_DIAMOND
+                            && score->playability()->marks.value(n, PlayMark::NONE) == PlayMark::NONE
+                            && (!best || n->ppitch() > best->ppitch()))
+                              best = n;
+                  }
+      return best;
       }
 
 // the first note of the first chord in bar `bar` (1-based) of staff `staffIdx`, voice 1; with `single`, the
@@ -3111,6 +3134,8 @@ void TestPlayability::museScoreRangeColours()
       {
       using namespace Playability;
       const QColor red(Qt::red), yellow(Qt::darkYellow);
+      // the switches back on whatever check fails
+      struct Restore { ~Restore() { Playability::enabled = true; MScore::warnPitchRange = true; } } restore;
 
       // R6 choir: the Sopranos' range is Bb3-A5 (K&G p. 393, Blatter Ex. 7.17); MuseScore's soprano template is
       // amateur C4-G5, professional C4-C6. The solo Soprano has no range of the checker's. Bars 1, 3, 4 go to Bb4 on
@@ -3210,6 +3235,63 @@ void TestPlayability::museScoreRangeColours()
       setPitch(vn, 54);                                      // below the G string: the checker marks no single note
       score->doLayout();
       QCOMPARE(noteColor(vn, false), red);
+      delete score;
+
+      // a bowed natural harmonic S7/S8 approves: both ends (MuseScore's range ends below it here)
+      score = readScore(DIR + "harm-tests.mscx");
+      QVERIFY(score);
+      score->doLayout();
+      Note* harm = approvedHarmonic(score, [](const Part*) { return true; });
+      QVERIFY(harm);
+      setStockRange(harm->part()->instrument(harm->chord()->tick()), 0, harm->ppitch() - 1, 0, harm->ppitch() - 1);
+      score->doLayout();
+      QCOMPARE(stockRangeColor(harm, false), red);
+      QVERIFY(hidesStockRange(harm));
+      delete score;
+
+      // a guitar harmonic G7 approves: both ends
+      score = readScore(DIR + "guitar-tests.mscx");
+      QVERIFY(score);
+      score->doLayout();
+      Note* gh = approvedHarmonic(score, [](const Part* p) { return p->instrumentId().startsWith("pluck.guitar"); });
+      QVERIFY(gh);
+      setStockRange(gh->part()->instrument(gh->chord()->tick()), 0, gh->ppitch() - 1, 0, gh->ppitch() - 1);
+      score->doLayout();
+      QCOMPARE(stockRangeColor(gh, false), red);
+      QVERIFY(hidesStockRange(gh));
+      delete score;
+
+      // an instrument change: a harp part changed to celesta has no harp limits after the change (MuseScore's
+      // template ranges set here: harp from D3, celesta from C4)
+      score = readScore(DIR + "harp-tests.mscx");
+      QVERIFY(score);
+      Part* harp = score->staff(0)->part();
+      Note* harpNote = nullptr;               // the part's first chord and its last, in a later bar
+      Note* celNote = nullptr;
+      for (Segment* s = score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
+            for (int track = harp->startTrack(); track < harp->endTrack(); ++track) {
+                  Element* e = s->element(track);
+                  if (e && e->isChord()) {
+                        (harpNote ? celNote : harpNote) = toChord(e)->notes().front();
+                        if (celNote && celNote->chord()->measure() == harpNote->chord()->measure())
+                              celNote = nullptr;
+                        }
+                  }
+      QVERIFY(harpNote && celNote);
+      const Fraction change = celNote->chord()->measure()->tick();
+      Instrument celesta(*harp->instrument());
+      celesta.setInstrumentId("keyboard.celesta");
+      harp->setInstrument(celesta, change);
+      QVERIFY(harp->instrument(change) != harp->instrument());
+      setStockRange(harp->instrument(), 50, 127, 50, 127);
+      setStockRange(harp->instrument(change), 60, 127, 60, 127);
+      setPitch(harpNote, 47);                                // B2: a harp string, below this harp template
+      setPitch(celNote, 47);
+      score->doLayout();
+      QCOMPARE(stockRangeColor(harpNote, false), red);
+      QVERIFY(hidesStockRange(harpNote));
+      QCOMPARE(stockRangeColor(celNote, false), red);
+      QVERIFY(!hidesStockRange(celNote));                    // the celesta keeps MuseScore's red
       delete score;
       }
 
