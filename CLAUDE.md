@@ -175,7 +175,9 @@ script queries the notes of a score and adds marks, `findall(strings, 1 <= measu
 Microtonal Tuner plugin is frozen: update or drop `tst_tuning::pluginParity` when needed.
 
 **Playability** (PLAYABILITY.md): `libmscore/playabilityrules.*`, `playability.*`, `playabilitydiagram.*`,
-`mscore/playabilitypanel.*`.
+`mscore/playabilitypanel.*`. With the checker on, `Note::draw` takes its colour from `Playability::noteColor`: MuseScore's
+own range colour is left out where the checker has its own range for the note and the note lies inside it
+(PLAYABILITY.md › MuseScore's range colours).
 
 **Sound libraries** (`libmscore/soundlibrary.h`; map format `share/soundlibraries/README.md`)
 - `SoundLib`: loads maps, matches instruments by `Instrument::getId()`, builds the `Want` from MS4 articulations and
@@ -611,7 +613,7 @@ the Lua standalone check.
   tunings.txt. `tst_liveintegration` 72 (2026-11-12, with scorePlaybackMode; pictures with `MS_LEADING_PNG`, `MS_LANE_PNG`, `MS_SOUND_LIBRARY_PNG`,
   `MS_CLIPBANDS_PNG`, `MS_CLIP_TEMPO_PNG`).
 - `tst_keysig` 8, `tst_tuning` 18, `tst_phrasemark` 19, `tst_marcatolevel` 14, `tst_performancetechnique` 26, `tst_tempochange`
-  4, `tst_timesig` 14, `tst_playability` 63 passed, 2 skipped (`speed` needs `PLAYABILITY_BIG`, `dump` `PLAYABILITY_DUMP`; run 2026-11-26, with `guitar`, G1-G8 and the sweep fixes),
+  4, `tst_timesig` 14, `tst_playability` 64 passed, 2 skipped (`speed` needs `PLAYABILITY_BIG`, `dump` `PLAYABILITY_DUMP`; run 2026-12-22, with `museScoreRangeColours`),
   `tst_midi` 97 (its 3.x tests render with MuseScore 3.6's method, `ms3State`, against 3.6's references, changed only where the
   fork differs on purpose; `eventsMs4` against the fork's own `-ms4-ref.txt`: regenerate only for an intended change of the note
   model).

@@ -865,3 +865,40 @@ harmonics written as words ("harm. 12", GAPS's habit: read as ordinary notes).
 Soundslice exports, pfsynth, one MuseScore 2 TAB) plus 380 more GAPS files. No red on playable music in a valid file;
 222 of 231 dark-yellow rows were false, from four causes now fixed (TAB pairs, run-together tuning letters, G4 at 19
 frets, held open strings in G5); guitarHeld became notation, detection gained "Violão" and "Steel Guitar".
+
+## MuseScore's range colours (2026-12-22)
+
+The owner: "you are working with the source code. just remove MS's own range colors where it conflicts with ours".
+MuseScore paints a notehead red outside the instrument template's professional range and dark yellow outside its
+amateur range (Preferences › Score › *Color notes outside of usable pitch range*). Before, the checker's marks were only
+drawn over that, so a note the books call playable but MuseScore's template does not kept MuseScore's colour (choir
+sopranos on Bb3-B3, the oboe's E6-A6, the alto saxophone's A5-Bb5 sounding).
+
+**Rule** (`Playability::noteColor`, which `Note::draw` uses; `stockRangeColor` is the stock code moved unchanged): a note
+lying beyond MuseScore's range on one side (low or high) loses MuseScore's colour when the checker has its own limit for
+that side of the note's instrument and the note lies inside that limit (`hidesStockRange`). The checker's own mark, if
+any, is drawn as before. A note outside the checker's limit keeps whatever it had: the checker's mark where the checker
+marks it (R6, A1, A6, G3, G4, P1, H1), else MuseScore's colour (a wind above its T1 range, a single bowed note below the
+lowest string: the checker marks neither). With the checker off (`Playability::enabled` false) and in printing, nothing
+changes: MuseScore as stock. View only: the pass keeps the result beside the score (`PlayabilityResult::rangeInside`, per
+note the ends it lies inside), nothing is written to the file.
+
+**Covered** (the limits the checker uses; the limit is read at the chord's tick, so an instrument change counts):
+
+| Family | Low end | High end | Limit |
+|---|---|---|---|
+| Bowed strings (violin, viola, cello, double bass; solo and section) | yes | **no** (MuseScore's) | the lowest string as tuned: String Data, then a scordatura text in force (S1, "below the lowest string") |
+| Guitar (G1-G8 family) | yes | yes | G3 the lowest string, G4 the highest string + 20 frets, as tuned (String Data, "6=D" texts, scordatura); a harmonic G7 recognises is inside on both ends |
+| Woodwinds and brass with a T1 range in `playabilitywinds.h` (piccolo, flute, alto flute, oboe, English horn, clarinets in Bb / A / Eb, bass clarinet, bassoon, contrabassoon, sopranino to bass saxophones, horn, trumpets in Bb / C, cornet, flugelhorn, Eb bass trumpet, trombones (tenor, bass, alto), tubas, euphonium) | yes | yes | T1, rangeLo-rangeHi, sounding |
+| Choir parts (R6: a choir name, one voice word, voice.soprano / mezzo-soprano / alto / tenor / baritone / bass) | yes | yes | `R6_RANGES` (e.g. sopranos Bb3-A5) |
+| Accordion, right hand | yes | yes | A1's concert piano accordion F3-A6, on the key (written pitch without ottava / octave-clef shift) |
+| Accordion, left hand under free bass | yes | yes | A6, E1-C#6, on the sound |
+| Timpani | yes | yes | P1, the lowest drum's bottom to the highest drum's top: D2-A3, D2-C4 when the part names a fifth drum |
+| Harp | yes | yes | H1, a string for the note: C1-G7 by its spelling (Cb1-G#7) |
+
+**Not covered** (MuseScore's colour stays as stock): solo voices (R5 is a tessitura, not a range), staves for several
+voices ("Sopranos/Altos"), woodwinds and brass without a T1 range (bass flute, oboe d'amore, heckelphone, clarinets in C /
+D, alto clarinet, basset horn, contra-alto and contrabass clarinets, C and Bb bass trumpets, Wagner tubas, alto horns,
+mellophone), every recorder and other early wind, the accordion's standard (Stradella) bass, keyboards (K1 is a span
+check), mallets and chimes, the top of the bowed strings, and any instrument the checker does not know. Brass fingering
+rows (B4-B6: no slide position or fingering) are marks, not a range: they show as before but give no limit.
