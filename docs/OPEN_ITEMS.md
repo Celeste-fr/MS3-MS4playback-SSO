@@ -296,7 +296,7 @@ Exact commands: HANDOFF.md › Queued VM work. The closed items 1 and 8 are at t
   changes what MuseScore plays (the accent as Kontakt plays it after a gap: louder).
 
 ### 11a. SSO's Hall trigger: an extra release at a CC1 step while a Performance note is held (2026-10-21): CLOSED 2026-12-24
-- **Closed**: `[levels] hallGuard` stays 0 in both presets. The owner on the A/B page (2026-12-23): "the differences are all
+- **Closed**: `[levels] hallGuard` stays 0 in both presets. The owner on the A/B page (2026-12-19): "the differences are all
   too small to reliably tell apart"; the measurements favour neither setting. The setting stays for use by hand.
 - **W**: a CC1 step down of 10+ while a key is held plays a diminuendo release on every held key (read from the patch's
   script; VM kthost: a layer 14 dB (Violas) / 25 dB (Celli) under the note for ~1 s). MuseScore makes it at a subito
