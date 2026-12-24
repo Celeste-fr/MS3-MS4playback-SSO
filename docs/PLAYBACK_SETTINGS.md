@@ -111,7 +111,7 @@ attack, at real players' level, heard 2026-10-21 on Whence bars 7-9: "fine"; bel
 
 `slurs/plainTiming` is 0 in both presets (2026-10-21: plain notes early each by its own model instead of the patch's one shift; the owner heard each section alone with a click the same day: 0 better for Violins 1, Celli, Basses, no difference for Violins 2, Violas undecided: stays 0; below, Plain timing): set by hand to 1 it shows "(Custom)".
 
-`notes/transportReset` and `levels/hallGuard` are 0 in both presets (2026-10-21, from reading SSO's scripts, measured on the VM; proposed 1 in Recommended, the owner decides; below, Transport reset and Hall guard): set by hand to 1 they show "(Custom)".
+`notes/transportReset` and `levels/hallGuard` are 0 in both presets (2026-10-21, from reading SSO's scripts, measured on the VM; `hallGuard` stays 0, the owner 2026-12-24; below, Transport reset and Hall guard): set by hand to 1 they show "(Custom)".
 
 `slurs/microtoneBends` is 3 in Recommended and by default, 0 in Library default (2026-10-22: the owner, Whence's Violas
 alone with a click: "B is so much better it actually sounds right now" (1), then Celli and Violins 1 alone: "both B" (3);

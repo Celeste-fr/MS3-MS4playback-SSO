@@ -25,7 +25,7 @@ sections, not the number, is the rank. Renumber nothing; a new item takes the ne
 |---|---|---|---|
 | 1 | Re-test early starts of held notes (`[heldNotes] early` 100 in Recommended lost the 2026-11 blind test 4 / 4; no follow-up ran): a blind A/B by the project's rules | Linux, VM, the owner | HANDOFF.md |
 | 2 | `staff-players` (d270883e95): merge once the owner approves the screenshots | the owner | HANDOFF.md › Current state |
-| 3 | Read the Hall Guard A/B answers (db collection `answers`); apply what he decides | the owner | 11a |
+| 3 | Closed 2026-12-24: Hall Guard stays off (the owner: the differences are too small to tell apart) | - | 11a |
 | 4 | "sul tasto" on Violins 2 / Violas / Celli / Basses plays Super Sul Tasto (no plain one exists): keep, or ordinario | the owner | 43 |
 | 5 | Mic compensation moved section balance up to 4.3 dB in the clarity renders: find why | Linux, VM | 42 |
 
@@ -295,12 +295,14 @@ Exact commands: HANDOFF.md › Queued VM work. The closed items 1 and 8 are at t
   Performance path. **Fix**: give that note-off a real gap in MuseScore (then Live and MuseScore agree); **Own**: the gap
   changes what MuseScore plays (the accent as Kontakt plays it after a gap: louder).
 
-### 11a. SSO's Hall trigger: an extra release at a CC1 step while a Performance note is held (2026-10-21)
+### 11a. SSO's Hall trigger: an extra release at a CC1 step while a Performance note is held (2026-10-21): CLOSED 2026-12-24
+- **Closed**: `[levels] hallGuard` stays 0 in both presets. The owner on the A/B page (2026-12-23): "the differences are all
+  too small to reliably tell apart"; the measurements favour neither setting. The setting stays for use by hand.
 - **W**: a CC1 step down of 10+ while a key is held plays a diminuendo release on every held key (read from the patch's
   script; VM kthost: a layer 14 dB (Violas) / 25 dB (Celli) under the note for ~1 s). MuseScore makes it at a subito
   dynamic inside a slur, at fp, at a dynamic on a slurred note after a diminuendo (`hall.musicxml`: 3); Whence, the
   passages, Mixed techniques, Strings: none.
-- **Fix**: `[levels] hallGuard` (0 everywhere): steps of 9, 1 ms apart (measured: no release). Proposed 1 in Recommended.
+- **Fix**: `[levels] hallGuard` (0 everywhere): steps of 9, 1 ms apart (measured: no release).
 - **Tool**: the audit's HALL. **Own**: hear `hall.musicxml` bars 1 / 4 with 0 and 1.
 - **Unknown**: which other patches have an "Rls diminuendo" group (only the five string Performance patches read).
 - **2026-12-14**: blind page **Hall Guard A/B** (https://claude.ai/artifact/Fr2fjX2otCEQNPP3Uim7E6; answers in its db
@@ -772,8 +774,8 @@ last (the AGM trial has ended; they wait for the bought guitars).
 
 **2026-12-14**: decided: Players per part, Playback adjustments global only (`staff-players`, waiting for his approval of
 the screenshots); re-attacked short bows = the composer's "détaché" (merged); sul tasto −2 dB approved, then dropped
-2026-12-18 with the other thin-evidence items (4, 40, 41); the Full / Chamber comparison dropped. Open: Hall Guard A/B
-(https://claude.ai/artifact/Fr2fjX2otCEQNPP3Uim7E6, item 11a); whether
+2026-12-18 with the other thin-evidence items (4, 40, 41); the Full / Chamber comparison dropped; Hall Guard
+stays off (2026-12-24, item 11a). Open: whether
 the score-level `soundLibraryOnsetEarly` / `soundLibraryLanes` metaTags go the way of `playbackSettings` (`staff-players`);
 sul tasto on the sections without a Sul Tasto patch (43). The rest below is from 2026-10-29.
 

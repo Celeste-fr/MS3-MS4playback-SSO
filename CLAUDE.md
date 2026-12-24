@@ -234,8 +234,8 @@ changes one tick after their chord; the technique comes from the notation.
     part's largest R by one render (`ContextLevel::realRangeTops`) goes on the gain stage. `evenKeys` 1 (plays only with realRange: a wind /
     brass Long's key more than 1.5 dB off its neighbours' trend plays the excess back: `<Articulation keyLevels>`, `even_keys.py`).
   - `transitionLevels` 2 (a fix: a bowed note-on's CC1 / CC11 step held to the leave and ramped to the arrival,
-    `libraryTransitionTails`); `attackLevels` 2 (`attackSwitch`, `libAttackOnset`); `hallGuard` 0 in both presets until the
-    owner decides (`libraryHallGuard`, the audit's HALL); `divisi` 1 (see Chords); `micCompensation`, `lowCut`, `evenLevels`:
+    `libraryTransitionTails`); `attackLevels` 2 (`attackSwitch`, `libAttackOnset`); `hallGuard` 0 in both presets (the
+    owner: too small to tell apart; `libraryHallGuard`, the audit's HALL); `divisi` 1 (see Chords); `micCompensation`, `lowCut`, `evenLevels`:
     below.
 - **Slurs and Performance patches** (the five string sections' Performance legato; detail › Plain Performance etc.):
   - `[slurs] quick` 2 (only under staff text "non performance"): short slurred notes on Long (Rachm.), early by its own onset,

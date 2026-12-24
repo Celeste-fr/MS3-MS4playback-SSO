@@ -26,8 +26,8 @@ roughly newest first, kept for its detail; `git log` has each step's measurement
   bows are the composer's choice (→ "détaché", merged); **sul tasto at real players' level approved** (RWC, −2 dB
   against ordinario; the stats audit keeps −2, uncertainty about −6 … +2, violas maybe −4): not built after all: dropped
   2026-12-18 with the other thin-evidence open items (OPEN_ITEMS 4); flautando "not sure" (no measured real-player level for
-  flautando exists anywhere: stays as SSO plays it); the Full vs Chamber comparison dropped. Open: the Hall Guard A/B page, now with
-  real-hall references (https://claude.ai/artifact/Fr2fjX2otCEQNPP3Uim7E6; answers in its db collection `answers`).
+  flautando exists anywhere: stays as SSO plays it); the Full vs Chamber comparison dropped. Hall Guard: closed
+  2026-12-24, stays off (OPEN_ITEMS 11a).
 - **Research today** (OPEN_ITEMS 4, 11a, 40-42; numbers and file list in the private repo's
   `private/2026-12-14-session.md`): K. 550 bars 14-19 balance (the render's misses are mostly the target's definition and
   short notes measured against 3 s sweep notes; a real rms-vs-loudest-50-ms double count on the horns, ~3 dB at keys
@@ -998,7 +998,7 @@ SSO, copies of MuseScore's setups; private `~/MuseScore/ms3fork/private/sso-scri
 - **`[notes] transportReset`** (0 everywhere, proposed 1 in Recommended): "Reset on transport" on in the state of the six
   map patches that save it off. Three passes 0.5 s apart: -3 .. -6 dB as shipped or with fixedTransitions alone; with both
   -95 .. -100 dB (pass 1 differs in its first 3 s only: the previous pass's tail). Passes 2.5 s apart reset by themselves.
-- **`[levels] hallGuard`** (0 everywhere, proposed 1): the Hall trigger measured (a one-step CC1 drop of 14 on a held
+- **`[levels] hallGuard`** (0 everywhere, closed 2026-12-24: stays off): the Hall trigger measured (a one-step CC1 drop of 14 on a held
   note adds a release 14-25 dB under it; split 1 ms apart: none; two values at one sample: as one step). The audit's HALL
   finds 3 in `hall.musicxml`, none in Whence, the passages, Mixed techniques, Strings.
 - **avoidCC** on the two Total Performance brass patches (CC112 / CC113 never sent; only a `cc112` lane could); the
