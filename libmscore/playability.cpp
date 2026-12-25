@@ -246,7 +246,7 @@ class Pass {
       std::vector<HarpPlan> checkHarp(Part* part, const QString& staffName);
       TimpaniPlan checkTimpani(Part* part, const QString& staffName, std::vector<PartMoment>* moments, bool* fifth);
       void checkKeyboard(Part* part, const QString& staffName);
-      void keyboardRows(const PartMoment& m, const std::vector<HandSpan>& over, const QString& staffName);
+      void keyboardRows(const PartMoment& m, const std::vector<HandSpan>& over, const QString& staffName, bool organ = false);
       // accordion, A1-A7 (PLAYABILITY.md "Accordion")
       std::map<int, bool> accordionBass(Part* part) const;
       void checkAccordion(Part* part, const QString& staffName);
@@ -4659,12 +4659,12 @@ static bool bestHands(const PartMoment& m, const std::vector<const PartNote*>& s
       return found;
       }
 
-// K1's rows: over a 10th red, over a 9th dark yellow
-void Pass::keyboardRows(const PartMoment& m, const std::vector<HandSpan>& over, const QString& staffName)
+// K1's rows: over a 10th red (KEYBOARD_OVER_TENTH_RED, ORGAN_OVER_TENTH_RED), over a 9th dark yellow
+void Pass::keyboardRows(const PartMoment& m, const std::vector<HandSpan>& over, const QString& staffName, bool organ)
       {
       for (const HandSpan& h : over) {
             if (h.span > KEYBOARD_TENTH)
-                  momentRow(m, h.notes, staffName, "span", true,
+                  momentRow(m, h.notes, staffName, "span", organ ? ORGAN_OVER_TENTH_RED : KEYBOARD_OVER_TENTH_RED,
                             QString("the %1 spans %2 semitones, more than a 10th").arg(handName(h.hand)).arg(h.span));
             else
                   momentRow(m, h.notes, staffName, "span", false,
@@ -6083,7 +6083,7 @@ void Pass::checkOrgan(Part* part, const QString& staffName)
                                           "leave out the %1 the pedal doubles").arg(dn.join(" + ")));
                         }
                   else
-                        keyboardRows(m, best.over, staffName);
+                        keyboardRows(m, best.over, staffName, true);
                   }
             }
       for (auto& r : runs)

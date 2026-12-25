@@ -209,7 +209,7 @@ DisplayList layoutKeyboard(const ChordInfo& g, double w, double h)
       auto xCentre = [&](int p) { return isBlackKey(p) ? x0 + whiteIndex(p) * kw : x0 + (whiteIndex(p) + 0.5) * kw; };
 
       int span = hi - lo;
-      QColor verdict = g.hand.arpeggio || span <= KEYBOARD_NINTH ? HTK::CHANGE : span > KEYBOARD_TENTH ? IMPOSSIBLE_COLOR : OUT_OF_REACH_COLOR;
+      QColor verdict = g.hand.arpeggio || span <= KEYBOARD_NINTH ? HTK::CHANGE : span > KEYBOARD_TENTH && KEYBOARD_OVER_TENTH_RED ? IMPOSSIBLE_COLOR : OUT_OF_REACH_COLOR;
       items.push_back(rect(x0, top, kw * whites.size(), kh, HTK::WHITE));
       // the span, shaded from the lowest note to the highest
       double sa = xCentre(lo) - kw / 2, sb = xCentre(hi) + kw / 2;

@@ -438,6 +438,9 @@ TimpaniPlan planTimpani(const std::vector<TimpaniMoment>& moments, bool fifth);
 constexpr int KEYBOARD_NINTH = 14;
 constexpr int KEYBOARD_TENTH = 16;
 constexpr int KEYBOARD_OCTAVE = 12;
+// over a 10th: red (the owner's K1; false: dark yellow). The organ's manuals have their own switch
+constexpr bool KEYBOARD_OVER_TENTH_RED = true;
+constexpr bool ORGAN_OVER_TENTH_RED = true;
 // a keyboard with a grand staff: piano, harpsichord, celesta, clavichord, organ, harmonium,
 // virginal (not accordions); harp, timpani by their MusicXML id, else the name
 bool isKeyboard(const QString& instrumentId, const QString& name);
