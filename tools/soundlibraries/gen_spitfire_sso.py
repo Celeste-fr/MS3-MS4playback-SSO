@@ -67,7 +67,8 @@ T={
  'PDLT':('long legato short','pdlt'),
  'Multi Tongued':('tremolo','multitongue'),
 }
-A2=r'\ba\s*2\b|\b1\s*[.&+-]?\s*2\b|\bI\s*[.&+-]?\s*II\b'
+# ("Clarinet in A 2" is the second player, not a 2)
+A2=r'(?<!\bin )\ba\s*2\b|\b1\s*[.&+-]?\s*2\b|\bI\s*[.&+-]?\s*II\b'
 A6=r'\ba\s*[3-8]\b|\btutti\b|\bsection\b'
 TWO=r'\b(2|II)\b|\bsecond\b|\b2nd\b'
 TRP='trumpet bb-trumpet c-trumpet a-trumpet d-trumpet eb-trumpet e-trumpet f-trumpet'
