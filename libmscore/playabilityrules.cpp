@@ -1551,21 +1551,35 @@ HarpNote harpResolve(const HarpNote& n)
 
 bool harpRespell(const std::vector<HarpNote>& notes, std::vector<HarpNote>* out)
       {
+      std::vector<HarpSounding> all;
+      for (const HarpNote& n : notes)
+            all.push_back({ n, 0, 0, false });
+      return harpRespellOver(all, out) == HarpRespelling::FOUND;
+      }
+
+HarpRespelling harpRespellOver(const std::vector<HarpSounding>& notes, std::vector<HarpNote>* out)
+      {
+      static const int UNSET = 99;
+      static const int STEPS = 200000;          // a guard on the time only: a search cut short says so
       std::vector<std::vector<HarpNote>> ways;
-      for (const HarpNote& n : notes) {
-            // the note as written first, so that the first solution with the fewest changes keeps what it can
-            std::vector<HarpNote> w { n };
-            for (const HarpNote& s : harpSpellings(harpPitch(n)))
-                  if (s.letter != n.letter)
-                        w.push_back(s);
+      int last = 0;
+      for (const HarpSounding& s : notes) {
+            // the note as it is first, so that the first solution with the fewest changes keeps what it can
+            std::vector<HarpNote> w { s.note };
+            if (!s.keep)
+                  for (const HarpNote& o : harpSpellings(harpPitch(s.note)))
+                        if (o.letter != s.note.letter)
+                              w.push_back(o);
             ways.push_back(w);
+            last = std::max(last, s.to);
             }
-      int setting[9];
-      std::fill(setting, setting + 9, 99);
+      std::vector<std::array<int, 9>> setting(last + 1);          // per moment: each pedal, the C1 and D1 strings
+      for (auto& s : setting)
+            s.fill(UNSET);
       std::vector<HarpNote> now(notes.size());
-      int best = -1;
+      int best = -1, steps = 0;
       std::function<void(size_t, int)> place = [&](size_t i, int changed) {      // changed: the cost so far
-            if (best >= 0 && changed >= best)
+            if ((best >= 0 && changed >= best) || ++steps > STEPS)
                   return;
             if (i == notes.size()) {
                   best = changed;
@@ -1574,18 +1588,25 @@ bool harpRespell(const std::vector<HarpNote>& notes, std::vector<HarpNote>* out)
                   }
             for (const HarpNote& w : ways[i]) {
                   const int g = harpHandTuned(w) ? 7 + w.letter : w.letter;
-                  const int had = setting[g];
-                  if (had != 99 && had != w.alter)
+                  bool fits = true;
+                  for (int k = notes[i].from; k <= notes[i].to && fits; ++k)
+                        fits = setting[k][g] == UNSET || setting[k][g] == w.alter;
+                  if (!fits)
                         continue;
-                  setting[g] = w.alter;
+                  std::vector<int> had;
+                  for (int k = notes[i].from; k <= notes[i].to; ++k) {
+                        had.push_back(setting[k][g]);
+                        setting[k][g] = w.alter;
+                        }
                   now[i] = w;
                   // a respelled note counts most, then the accidentals of the respelled ones (Cb4 as B3, not C5 as B#4)
-                  place(i + 1, changed + (w.letter != notes[i].letter ? 100 + std::abs(w.alter) : 0));
-                  setting[g] = had;
+                  place(i + 1, changed + (w.letter != notes[i].note.letter ? 100 + std::abs(w.alter) : 0));
+                  for (int k = notes[i].from; k <= notes[i].to; ++k)
+                        setting[k][g] = had[k - notes[i].from];
                   }
             };
       place(0, 0);
-      return best >= 0;
+      return best >= 0 ? HarpRespelling::FOUND : steps > STEPS ? HarpRespelling::UNDECIDED : HarpRespelling::NONE;
       }
 
 //---------------------------------------------------------

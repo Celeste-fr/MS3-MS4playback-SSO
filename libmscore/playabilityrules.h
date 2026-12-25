@@ -368,6 +368,11 @@ HarpNote harpResolve(const HarpNote& n);
 // H1d: a spelling of notes sounding together that gives every letter one setting (the hand-tuned C1 and D1 strings their
 // own); the fewest notes respelled. False: none exists (G + Ab + A)
 bool harpRespell(const std::vector<HarpNote>& notes, std::vector<HarpNote>* out);
+// the same over several moments: a note sounds from moment `from` to moment `to`, and at each moment every pedal has one
+// setting; keep: the note's spelling stays. UNDECIDED: the search was cut short
+struct HarpSounding { HarpNote note; int from; int to; bool keep; };
+enum class HarpRespelling : char { FOUND, NONE, UNDECIDED };
+HarpRespelling harpRespellOver(const std::vector<HarpSounding>& notes, std::vector<HarpNote>* out);
 // H2: more notes in one hand at once is red (Blatter p. 256, K&G p. 282); a chord wider than a
 // 10th in one hand a warning: ten strings, both ends counted (Blatter p. 256, K&G p. 282)
 constexpr int HARP_HAND_NOTES = 4;
