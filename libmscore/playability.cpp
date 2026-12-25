@@ -6954,9 +6954,9 @@ static QString chartNoteName(const BrassPart& bp, const Note* n)
 //    B6: a note with no position or fingering the instrument has is red: outside every list, in
 //    a gap of the chart (the tenor's B1-E♭2 without an F attachment, Adler p. 342), or needing a
 //    valve it lacks; dark yellow where a book has instruments or players that reach it (brassCaution).
-//    B5 (trombones): a glissando whose notes share no partial is red (Blatter p. 471); dark yellow when
-//    they share one with an F attachment the part does not name, when it is wider than a tritone (not
-//    by the slide alone, Adler p. 347) and on the pedal partial (Blatter p. 471). B4 (no true legato) is information: the panel shows it.
+//    B5 (trombones): a glissando whose notes share no partial (Blatter p. 471) or wider than a tritone
+//    (Adler p. 347) is red, the owner's decision of 2026-10-08 (GLISSANDO_WIDE and the two after it: one
+//    number each to change); on the pedal partial dark yellow (Blatter p. 471). B4 (no true legato) is information: the panel shows it.
 //---------------------------------------------------------
 
 void Pass::checkBrass(Part* part, const QString& staffName)
@@ -6967,10 +6967,15 @@ void Pass::checkBrass(Part* part, const QString& staffName)
       const bool slide = isTrombone(bp.type);
       const QString kind = slide ? "slide" : "valves";
       for (const PartMoment& m : partMoments(part)) {
+            // MuseScore's range colours: a low note the positions or fingerings have (T1's band ends higher, e.g. the E♭
+            // tuba's B0-A0), while the part's first instrument (the one brassPart read) is in force
+            const bool first = part->instrument(Fraction::fromTicks(m.tick)) == part->instrument();
             for (const PartNote& pn : m.notes) {
+                  std::vector<BrassEntry> es = noteEntries(bp, pn.note);
+                  if (first && standardEntry(es) >= 0)
+                        inRange(pn.note, true, false);
                   if (!pn.attack)
                         continue;
-                  std::vector<BrassEntry> es = noteEntries(bp, pn.note);
                   QString nm = chartNoteName(bp, pn.note);
                   const int tc = part->instrument(pn.note->tick())->transpose().chromatic;
                   const QString caution = brassCaution(bp.type, bp.piccolo, bp.valvesStated, brassChartPitch(bp.type, pn.note->ppitch(), tc), es);

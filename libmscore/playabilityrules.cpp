@@ -2305,7 +2305,8 @@ static ValveColumn valveColumn(Brass b, int* fund)
 // partials 2-16, not the 7th (Blatter p. 459, BR8); ordered as the chart's row an octave away when
 // there is one (the neighbouring notes' pattern), then fewest valves, the 3-valve set first, the
 // smallest step
-// partialLo 1 adds the fundamentals (the tubas: Kennan & Grantham p. 154, Blatter p. 182; the horn below its chart)
+// partialLo 1 adds the fundamentals (the tubas: Kennan & Grantham p. 154, Blatter p. 182; the euphonium's
+// fourth valve below its chart; the horn's B♭ side below its chart: Sevsay p. 97, Kennan & Grantham p. 128)
 static std::vector<BrassEntry> deriveValves(int rel, int valves, int thumb, int fundShift, const std::vector<int>& pattern,
                                             int partialLo = BRASS_PARTIAL_LO)
       {
@@ -2367,7 +2368,8 @@ std::vector<BrassEntry> valveEntries(Brass b, int valves, int pitch)
                         std::vector<int> pattern;
                         if (ref >= lo && ref <= hi)
                               pattern = side ? rows[ref - lo].bb : rows[ref - lo].f;
-                        for (BrassEntry e : deriveValves(pitch - fund, 3, thumb, 0, pattern, pitch < lo ? 1 : BRASS_PARTIAL_LO))
+                        for (BrassEntry e : deriveValves(pitch - fund, 3, thumb, 0, pattern,
+                                                      side && pitch < lo ? 1 : BRASS_PARTIAL_LO))      // no pedal tones on the F side (Sevsay p. 97)
                               finish(e);
                         }
                   }
@@ -2396,7 +2398,8 @@ std::vector<BrassEntry> valveEntries(Brass b, int valves, int pitch)
             for (const ValveCell& c : rows[ref - lo].fingerings)
                   pattern.push_back(c.mask);
       const bool tuba = b == Brass::F_TUBA || b == Brass::EB_TUBA || b == Brass::CC_TUBA || b == Brass::BBB_TUBA;
-      for (BrassEntry e : deriveValves(rel, valves, 0, 0, pattern, tuba ? 1 : BRASS_PARTIAL_LO))
+      const bool small = (b == Brass::EUPHONIUM || b == Brass::BARITONE) && rel < lo;
+      for (BrassEntry e : deriveValves(rel, valves, 0, 0, pattern, tuba || small ? 1 : BRASS_PARTIAL_LO))
             finish(e);
       return out;
       }
@@ -2418,6 +2421,8 @@ static int brassFundamental(Brass b)
       return fund;
       }
 
+static const int BLATTER_TUBA_LOWEST = 22;            // Bb0, the lowest note Blatter p. 182 prints for the tubas
+
 QString brassCaution(Brass b, bool piccolo, bool valvesStated, int pitch, const std::vector<BrassEntry>& entries)
       {
       if (b == Brass::NONE)
@@ -2429,12 +2434,20 @@ QString brassCaution(Brass b, bool piccolo, bool valvesStated, int pitch, const 
       if (std0) {
             if (piccolo && (std0->mask & 8))
                   return "needs the 4th valve most piccolo trumpets have; poor in quality and hard to tune (Kennan & Grantham p. 350)";
+            // the first four pedal tones, Bb1-G1, are everyone's, chart or no chart
+            if (b == Brass::BASS_TROMBONE && std0->partial == 1 && pitch < slideFundamental(SlideChart::TENOR, 0) - 3)
+                  return "a low pedal tone: only very good players (Sevsay p. 106)";
             if (!std0->derived || std0->partial != 1)
                   return QString();
-            if (b == Brass::BASS_TROMBONE)
-                  return "a low pedal tone: only very good players (Sevsay p. 106)";
             if (b == Brass::HORN)
-                  return "a pedal tone below Blatter's chart (p. 461, down to written C2); very low pedal tones are seldom used (Kennan & Grantham p. 128)";
+                  return "a pedal tone of the B-flat side below Blatter's chart (p. 461, down to written C2); such low ones are seldom used (Kennan & "
+                         "Grantham p. 128)";
+            if (b == Brass::EUPHONIUM || b == Brass::BARITONE)
+                  return "a pedal tone with the 4th valve, below Blatter's chart (down to E1); no book read lists it for this instrument (the 4th valve: "
+                         "Sevsay p. 110)";
+            if (pitch < BLATTER_TUBA_LOWEST && pitch - brassFundamental(b) < valveRows().front().rel)
+                  return "a pedal tone no book read lists for this tuba; the fundamental can be played on every tuba, but only for brief sustained "
+                         "notes (Kennan & Grantham p. 154)";
             if (pitch - brassFundamental(b) < valveRows().front().rel)
                   return "a very low pedal tone: not every tuba player has it (Blatter p. 182), and only for brief sustained notes (Kennan & "
                          "Grantham p. 154)";
@@ -2452,6 +2465,10 @@ QString brassCaution(Brass b, bool piccolo, bool valvesStated, int pitch, const 
       if (b == Brass::CONTRABASS_TROMBONE && pitch > slideFundamental(SlideChart::CONTRABASS, 0)
           && pitch < slideFundamental(SlideChart::CONTRABASS, 0) + 12 - 6)
             return "not on a B-flat contrabass trombone without valves; today's standard one is in F with two attachments (Sevsay p. 106)";
+      if (!TENOR_TROMBONE_GAP_RED && b == Brass::TENOR_TROMBONE && pitch > slideFundamental(SlideChart::TENOR, 0)
+          && pitch < slideFundamental(SlideChart::TENOR, 0) + 12 - 6)
+            return pitch == slideFundamental(SlideChart::TENOR, 0) + 1 ? "needs an E attachment beside the F attachment (Sevsay p. 105)"
+                                                                       : "needs an F attachment, which the part does not name (Sevsay p. 105)";
       if (b == Brass::BARITONE && !valvesStated)
             for (const BrassEntry& e : entries)
                   if ((e.mask & 8) && !(e.mask & 0x10))
@@ -2463,9 +2480,8 @@ int slideGlissando(Brass b, int attachments, int from, int to, QString* reason)
       {
       int w = std::abs(to - from);
       if (w > GLISSANDO_MAX) {
-            *reason = QString("a glissando of %1 semitones: wider than a tritone, the most one slide movement gives; it needs the lips too, a "
-                              "lip glissando or slide and lip combined (Adler p. 347)").arg(w);
-            return 1;
+            *reason = QString("a slide glissando of %1 semitones, wider than a tritone").arg(w);
+            return GLISSANDO_WIDE;
             }
       std::vector<BrassEntry> a = slideEntries(b, attachments, from), z = slideEntries(b, attachments, to);
       bool pedalOnly = false, withF = false;
@@ -2486,10 +2502,10 @@ int slideGlissando(Brass b, int attachments, int from, int to, QString* reason)
             }
       if (withF) {
             *reason = "a slide glissando only with an F attachment (Blatter p. 471)";
-            return 1;
+            return GLISSANDO_F_ONLY;
             }
       *reason = "no partial holds both notes of the slide glissando";
-      return 2;
+      return GLISSANDO_NO_PARTIAL;
       }
 
 

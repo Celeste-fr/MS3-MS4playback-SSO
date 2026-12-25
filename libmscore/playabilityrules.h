@@ -842,9 +842,16 @@ QString brassCaution(Brass b, bool piccolo, bool valvesStated, int pitch, const 
 constexpr int BASS_TROMBONE_LOWEST = 22;            // B♭0 (Sevsay p. 106: the lowest pedal, F and G♭ attachments, position V)
 // a piccolo trumpet, by its id or name (within Brass::TRUMPET)
 bool isPiccoloTrumpet(const QString& instrumentId, const QString& name);
-// B5: a glissando between two sounding pitches: 0 fine, 1 a warning (wider than a tritone: not by the slide alone; only
-// with an F attachment the part does not name; on the pedal partial), 2 red; why in *reason
+// B5: a glissando between two sounding pitches: 0 fine, 1 a warning (on the pedal partial), 2 red, or what the three
+// constants below say; why in *reason
 int slideGlissando(Brass b, int attachments, int from, int to, QString* reason);
+// what it returns for one wider than a tritone, one whose notes share no partial, and one that shares a partial only with an
+// F attachment the part does not name: 2 red (the owner, 2026-10-08), 1 dark yellow
+constexpr int GLISSANDO_WIDE = 2;
+constexpr int GLISSANDO_NO_PARTIAL = 2;
+constexpr int GLISSANDO_F_ONLY = 2;
+// the tenor trombone's B1-E♭2 with no F attachment named: red (the owner's D4); false: dark yellow
+constexpr bool TENOR_TROMBONE_GAP_RED = true;
 constexpr int GLISSANDO_MAX = 6;                    // a tritone (Adler p. 347, TB17)
 
 // G7 ledger lines (SPEC-g7g8, owner-approved 2026-10-11), counted from the note's displayed staff line on
