@@ -115,6 +115,7 @@ class TestPlayability : public QObject, public MTest
       void falseAlarms2();
       void noDynamic();
       void accordion();
+      void redRules();
       void guitar();
       void museScoreRangeColours();
       void organ();
@@ -289,12 +290,15 @@ void TestPlayability::harmonics()
       const QString dash = QChar(0x2014), arrow = QChar(0x2192);
       QString staff = score->staff(0)->part()->longName();
       QStringList want = {
-            rowText(1, staff, "impossible", "no node on any string", "Bb4 (" + dash + ")"),
+            // S5 (2026-12-24): a node of a partial the books give no player of this instrument is not red
+            rowText(1, staff, "risky", "a node of partial 8, above the 6 Adler (pp. 42-44) gives for "
+                    "this instrument: delicate, for very slow music (Kennan & Grantham p. 69)",
+                    "Bb4 (III) partial 8 " + arrow + " sounds D7"),
             rowText(1, staff, "risky", "2/5 node " + dash + " solo and chamber only", "E4 (IV) partial 5 " + arrow + " sounds B5"),
             rowText(2, staff, "risky", "touch 5th " + dash + " seldom used, risky", "stop C5 + touch G5 " + arrow + " sounds G6"),
             rowText(2, staff, "risky", "stopped above C6 " + dash + " insecure, may not speak", "stop D6 + touch G6 " + arrow + " sounds D8"),
-            rowText(2, staff, "impossible", "touch 8 st is not a harmonic", "stop C5 + touch Ab5"),
-            rowText(3, staff, "impossible", "no natural harmonic sounds this pitch", "F6 (" + dash + ")"),
+            // S7: C5 stopped on the A string + Ab5, a node of the E string (partial 5): two strings, no row (red before)
+            // S6: a circle over F6 is an artificial harmonic (stop F4, touch Bb4): a notation row, left out here (red before)
             };
       want.sort();
       compare(playRows(r), want);         // + C2's no-tempo row (notation)
@@ -951,8 +955,34 @@ void TestPlayability::htkRules()
       p = planTimpani({ { 0, { 38, 45 }, { 1, 1 } }, { 2, { 50, 57 }, { 3, 3 } }, { 4, { 40 }, { 5 } } }, false);
       QVERIFY(p.moments[2][0].problem == TimpaniNotePlan::Problem::RETUNE);
       QCOMPARE(p.moments[2][0].from, 38);
-      // C4 needs the fifth drum
-      QVERIFY(planTimpani({ { 0, { 60 }, { 1 } } }, false).moments[0][0].problem == TimpaniNotePlan::Problem::RANGE);
+      // C4 needs the fifth drum; C2 is printed for the 32", B1 and C#4 for no drum (Adler p. 445)
+      typedef TimpaniNotePlan::Problem TP;
+      auto alone = [](int pitch, bool fifth) { return planTimpani({ { 0, { pitch }, { 1 } } }, fifth).moments[0][0].problem; };
+      QVERIFY(alone(60, false) == TP::PICCOLO && alone(58, false) == TP::PICCOLO && alone(57, false) == TP::NONE);
+      QVERIFY(alone(36, false) == TP::LOW && alone(37, true) == TP::LOW && alone(38, false) == TP::NONE);
+      QVERIFY(alone(35, false) == TP::RANGE && alone(61, false) == TP::RANGE && alone(61, true) == TP::RANGE);
+      // P1c: F2 alone goes to the 32"; 30 s later D2 + F2 play on the 32" and the 29" (every assignment tried)
+      p = planTimpani({ { 0, { 41 }, { 1 } }, { 30, { 38, 41 }, { 31, 31 } } }, false);
+      QCOMPARE(p.moments[1][0].drum, 0);
+      QCOMPARE(p.moments[1][1].drum, 1);
+      QVERIFY(p.moments[1][0].problem == TP::NONE && p.moments[1][1].problem == TP::NONE);
+      QCOMPARE(p.moments[1][0].from, 41);
+      // D2 while E2's written note lasts: a retune with no time, not "no drum"; D2 + E2 together: one of them has no drum
+      p = planTimpani({ { 0, { 40 }, { 4 } }, { 2, { 38 }, { 4 } } }, false);
+      QVERIFY(p.moments[1][0].problem == TP::RETUNE && p.moments[1][0].seconds == 0.0);
+      p = planTimpani({ { 0, { 38, 40 }, { 1, 1 } } }, false);
+      QVERIFY((p.moments[0][0].problem == TP::NO_DRUM) != (p.moments[0][1].problem == TP::NO_DRUM));
+
+      // the harp: a pitch on the string that has it; a clash respelled when any spelling works
+      auto played = [](int tpc, int pitch) { return harpNoteName(harpResolve(harpNote(tpc, pitch))); };
+      QCOMPARE(played(27, 67), QString("G4"));              // F##4
+      QCOMPARE(played(19, 23), QString("Cb1"));             // B0
+      QCOMPARE(played(15, 67), QString("G4"));
+      QVERIFY(!harpHasString(harpResolve(harpNote(17, 21))));                                   // A0: no string
+      std::vector<HarpNote> to;
+      QVERIFY(harpRespell({ harpNote(7, 59), harpNote(14, 72) }, &to));                         // Cb4 + C5
+      QCOMPARE(harpNoteName(to[0]) + " " + harpNoteName(to[1]), QString("B3 C5"));
+      QVERIFY(!harpRespell({ harpNote(15, 67), harpNote(10, 68), harpNote(17, 69) }, &to));      // G4 + Ab4 + A4
       QCOMPARE(planTimpani({ { 0, { 60 }, { 1 } } }, true).moments[0][0].drum, 4);
       }
 
@@ -980,22 +1010,25 @@ void TestPlayability::harp()
       MasterScore* score = readScore(DIR + "harp-tests.mscx");
       QVERIFY(score);
       PlayabilityResult r = Playability::analyse(score);
-      QStringList got = htkRows(r, { "pedals", "harp hand" });
+      QStringList got = htkRows(r, { "pedals", "harp hand", "harpSpelling" });
       QStringList m = markList(r);
-      QVERIFY(m.contains("5 | 62 | impossible"));            // Ebb4
+      QVERIFY(m.contains("5 | 62 | notation"));              // Ebb4
       QVERIFY(m.contains("2 | 61 | outOfReach"));            // C#4
       for (const QString& x : m)                            // the clean bars have no playability mark (bar 1: C2's no tempo)
-            QVERIFY2(!QRegularExpression("^(1|3|9|11|14) \\|").match(x).hasMatch() || x.endsWith("notation"), qPrintable(x));
+            QVERIFY2(!QRegularExpression("^(1|3|8|9|11|14) \\|").match(x).hasMatch() || x.endsWith("notation"), qPrintable(x));
       QStringList want = {
             QString::fromUtf8("10 | Harp | risky | the right hand spans 11 strings, more than a 10th | E4 + A5"),
             QString::fromUtf8("12 | Harp | risky | right hand in the lowest octave | E1"),
             QString::fromUtf8("13 | Harp | risky | right hand in the lowest octave | F#1"),
             QString::fromUtf8("2 | Harp | risky | 2 pedal changes at once on the left foot (D#, C#) | C#4 + D#4"),
-            QString::fromUtf8("4 | Harp | impossible | Cb and C together: one pedal for every C (respell Cb as B or C as B#) | Cb4 + C5"),
-            QString::fromUtf8("5 | Harp | impossible | double flat: no pedal setting for Ebb4 | Ebb4"),
-            QString::fromUtf8("6 | Harp | impossible | no string for B0 (strings C1–G7) | B0"),
-            QString::fromUtf8("7 | Harp | risky | retune D1 by hand (no pedal): Db1 | Db1"),
-            QString::fromUtf8("8 | Harp | impossible | 5 notes in the right hand: more than 4 need both hands or a roll | E4 + F#4 + G4 + A4 + Bb4") };
+            // 2026-12-24: playable respelled (bars 4-6) or shared between the hands (bar 8, clean), red before
+            QString::fromUtf8("4 | Harp | notation | Cb and C together: one pedal for every C; playable respelled, Cb4 as B3, if the "
+                              "pedals can be changed in time (Blatter p. 256) | Cb4 + C5"),
+            QString::fromUtf8("4 | Harp | risky | 2 pedal changes at once on the left foot (C, B) | Cb4 + C5"),    // from C# and Bb
+            QString::fromUtf8("5 | Harp | notation | double flat: no pedal setting for Ebb4, write D4 (three settings, Adler p. 90) | Ebb4"),
+            QString::fromUtf8("6 | Harp | notation | B0 has no string of its own; the C1 string gives it, write Cb1 (Adler p. 90) | B0"),
+            QString::fromUtf8("6 | Harp | risky | retune C1 by hand (no pedal): Cb1 | B0"),
+            QString::fromUtf8("7 | Harp | risky | retune D1 by hand (no pedal): Db1 | Db1") };
       compare(got, want);
       delete score;
       }
@@ -1007,8 +1040,9 @@ void TestPlayability::timpani()
       PlayabilityResult r = Playability::analyse(score);
       QStringList got = htkRows(r, { "timpani" });
       QStringList want = {
-            QString::fromUtf8("10 | Timpani | impossible | C2 is outside every drum (D2–A3) | C2"),
-            QString::fromUtf8("14 | Timpani | impossible | no free drum for E2 | E2"),
+            QString::fromUtf8("10 | Timpani | risky | C2 is below D2, the 32″ drum's usual lowest note; Adler p. 445 gives the 32″ C2 in brackets | C2"),
+            QString::fromUtf8("14 | Timpani | risky | no drum left for D2: the notes struck with it need the same one of the 4 drums; needs "
+                              "another drum of that size or a second player, to be marked in the part (Kennan & Grantham p. 229) | D2"),
             QString::fromUtf8("3 | Timpani | risky | the 32″ retunes from D2 to E2 in 7 s (15 s needed) | E2"),
             QString::fromUtf8("9 | Timpani | impossible | 5 pitches at once, 4 drums | D2 + F2 + A2 + D3 + A3") };
       compare(got, want);
@@ -1224,8 +1258,22 @@ void TestPlayability::brassRules()
       // B5
       QString why;
       QCOMPARE(slideGlissando(Brass::TENOR_TROMBONE, 0, 53, 58, &why), 0);
-      QCOMPARE(slideGlissando(Brass::TENOR_TROMBONE, 0, 53, 60, &why), 2);
-      QCOMPARE(slideGlissando(Brass::TENOR_TROMBONE, 0, 46, 48, &why), 2);
+      QCOMPARE(slideGlissando(Brass::TENOR_TROMBONE, 0, 53, 60, &why), 1);              // wider than a tritone: with the lips
+      QCOMPARE(slideGlissando(Brass::TENOR_TROMBONE, 0, 46, 48, &why), 1);              // Bb2-C3: with an F attachment
+      QCOMPARE(slideGlissando(Brass::TENOR_TROMBONE, ATTACH_F, 46, 48, &why), 0);
+      QCOMPARE(slideGlissando(Brass::TENOR_TROMBONE, 0, 46, 52, &why), 2);              // Bb2-E3: no partial, with or without F
+      // the pedals below the charts: the E flat and F tubas' own fundamentals, the horn's, the bass trombone's F side
+      e = valveEntries(Brass::EB_TUBA, 4, 27);               // Eb1
+      QVERIFY(!e.empty() && e[0].mask == 0 && e[0].partial == 1 && e[0].labels.contains("pedal, difficult"));
+      QVERIFY(brassCaution(Brass::EB_TUBA, false, false, 27, e).isEmpty());
+      e = valveEntries(Brass::F_TUBA, 4, 22);                // Bb0
+      QVERIFY(!e.empty() && !brassCaution(Brass::F_TUBA, false, false, 22, e).isEmpty());
+      QVERIFY(valveEntries(Brass::F_TUBA, 3, 22).empty());   // not with three valves
+      QVERIFY(!valveEntries(Brass::HORN, 0, 35).empty() && valveEntries(Brass::HORN, 0, 29).empty());
+      QVERIFY(slideEntries(Brass::BASS_TROMBONE, 0, 24)[0].partial == 1);                // C1, F VII
+      for (const BrassEntry& x : slideEntries(Brass::TENOR_TROMBONE, ATTACH_F, 24))
+            QVERIFY(x.partial != 1);                         // not on a tenor's F side (Sevsay p. 106)
+      QVERIFY(isPiccoloTrumpet("brass.trumpet.piccolo", "Piccolo Trumpet") && !isPiccoloTrumpet("brass.trumpet.c", "Trumpet in C"));
       QCOMPARE(slideGlissando(Brass::TENOR_TROMBONE, 0, 34, 28, &why), 1);
       }
 
@@ -1237,14 +1285,17 @@ void TestPlayability::brass()
       QStringList got = htkRows(r, { "slide", "valves", "glissando" });
       QStringList want = {
             QString::fromUtf8("1 | Alto Trombone | impossible | no slide position for F2 on the alto trombone | F2"),
-            QString::fromUtf8("2 | Bass Trombone | impossible | no slide position for B1 on the bass trombone | B1"),
+            QString::fromUtf8("2 | Bass Trombone | risky | B1: needs a second valve (G-flat or E) beside the F attachment; most new bass "
+                              "trombones have one (Adler p. 344; Kennan & Grantham p. 151) | B1"),
             QString::fromUtf8("2 | Tenor Trombone | impossible | no slide position for C2 without an F attachment | C2"),
             QString::fromUtf8("2 | Trumpet in Bb | impossible | B2 (written C#3) needs a 4th valve (the trumpet has 3) | B2"),
             QString::fromUtf8("2 | Tuba | impossible | B0 needs a 4th valve (the BB♭ tuba has 3) | B0"),
             QString::fromUtf8("3 | Tenor Trombone | impossible | no slide position for B1 on the tenor trombone | B1"),
-            QString::fromUtf8("4 | Trumpet in Bb | impossible | no fingering for C7 (written D7) on the trumpet | C7"),
-            QString::fromUtf8("5 | Tenor Trombone | impossible | no partial holds both notes of the slide glissando (Bb2–C3) | Bb2"),
-            QString::fromUtf8("6 | Tenor Trombone | impossible | a slide glissando of 7 semitones, wider than a tritone (F3–C4) | F3"),
+            QString::fromUtf8("4 | Trumpet in Bb | risky | C7 (written D7): above the 16th partial; Blatter p. 458 has horn and tuba players "
+                              "and high-note trumpeters reach it and go above, and names no top | C7"),
+            QString::fromUtf8("5 | Tenor Trombone | risky | a slide glissando only with an F attachment (Blatter p. 471) (Bb2–C3) | Bb2"),
+            QString::fromUtf8("6 | Tenor Trombone | risky | a glissando of 7 semitones: wider than a tritone, the most one slide movement "
+                              "gives; it needs the lips too, a lip glissando or slide and lip combined (Adler p. 347) (F3–C4) | F3"),
             QString::fromUtf8("7 | Tenor Trombone | risky | a slide glissando on the pedal partial (Bb1–E1) | Bb1") };
       compare(got, want);
       // the clean bars (Tenor 1, 4, 8; Bass 1; Trombone with F 1; Alto 2; Trumpet 1, 3; Horn; Tuba 1;
@@ -1252,7 +1303,7 @@ void TestPlayability::brass()
       QStringList m = markList(r).filter(QRegularExpression("^(?!.*notation$)"));      // C2's no-tempo mark is notation
       QCOMPARE(m.size(), 10);
       for (const QString& x : m)
-            QVERIFY2(x.endsWith("impossible") || x.startsWith("7 |"), qPrintable(x));
+            QVERIFY2(x.endsWith("impossible") || QRegularExpression("^([4-7] \\||2 \\| 35)").match(x).hasMatch(), qPrintable(x));
       // B4: C3 to D3 slurred, VI to IV: the slide moves in with the rising pitch
       ChordInfo ci = Playability::inspect(chordAt(score, 7 * 1920 + 960));
       QVERIFY(ci.kind == ChordInfo::Kind::SLIDE);
@@ -2789,6 +2840,76 @@ static QStringList kindRows(const PlayabilityResult& r, const QStringList& kinds
       return out;
       }
 
+//---------------------------------------------------------
+//   redRules: the reds the audit of 2026-12-24 found unsupported (tools/playability/gen_redrules_tests.py lists the
+//   bars), each next to a case nobody can play, still red
+//---------------------------------------------------------
+
+void TestPlayability::redRules()
+      {
+      MasterScore* score = readScore(DIR + "redrules-tests.mscx");
+      QVERIFY(score);
+      PlayabilityResult r = Playability::analyse(score);
+      const QStringList kinds = { "harmonic", "harmonicNotation", "stop", "pedals", "harp hand", "harpSpelling", "timpani", "accordionRange",
+                                  "guitarStrings", "slide", "valves", "glissando" };
+      QStringList want = {
+            QString::fromUtf8("3 | Solo Violin | harmonicNotation | notation | C7 (—)"),
+            QString::fromUtf8("5 | Solo Violin | harmonic | risky | Bb4 (III) partial 8 → sounds D7"),
+            QString::fromUtf8("6 | Solo Violin | harmonic | risky | stop C5 + touch C6 → sounds C6"),
+            QString::fromUtf8("7 | Solo Violin | stop | outOfReach | G3 (IV) + B3 (—) + D4 (III) + G4 (—)"),
+            QString::fromUtf8("8 | Solo Violin | stop | impossible | G3 (IV) + B3 (—) + D4 (III) + G4 (—)"),
+            QString::fromUtf8("9 | Solo Violin | harmonic | impossible | F3 (—)"),
+            QString::fromUtf8("10 | Solo Violin | harmonic | impossible | B3 (—)"),
+            QString::fromUtf8("4 | Contrabasses | stop | outOfReach | D1 (IV) + A1 (III)"),
+            QString::fromUtf8("5 | Contrabasses | stop | impossible | B0 (—) + A1 (IV)"),
+            QString::fromUtf8("1 | Harp | harpSpelling | notation | F##4"),
+            QString::fromUtf8("2 | Harp | harpSpelling | notation | B0"),
+            QString::fromUtf8("2 | Harp | pedals | risky | B0"),
+            QString::fromUtf8("3 | Harp | harpSpelling | notation | Cb4 + C5"),
+            QString::fromUtf8("4 | Harp | pedals | impossible | Ab4 + A4"),
+            QString::fromUtf8("6 | Harp | harp hand | impossible | C3 + E3 + G3 + B3 + C4 + E4 + G4 + B4 + D5"),
+            QString::fromUtf8("7 | Harp | pedals | impossible | A0"),
+            QString::fromUtf8("7 | Timpani | timpani | risky | C2"),
+            QString::fromUtf8("8 | Timpani | timpani | risky | C4"),
+            QString::fromUtf8("9 | Timpani | timpani | impossible | C#4"),
+            QString::fromUtf8("10 | Timpani | timpani | impossible | B1"),
+            QString::fromUtf8("11 | Timpani | timpani | risky | D2"),
+            QString::fromUtf8("1 | Timpani 2 | timpani | risky | D2"),
+            QString::fromUtf8("1 | Accordion | accordionRange | risky | F7"),
+            QString::fromUtf8("2 | Accordion | accordionRange | risky | G7"),
+            QString::fromUtf8("3 | Accordion | accordionRange | impossible | G#7"),
+            QString::fromUtf8("4 | Accordion | accordionRange | impossible | Eb2"),
+            QString::fromUtf8("1 | Guitar | guitarStrings | risky | E2 + G2"),
+            QString::fromUtf8("2 | Guitar | guitarStrings | impossible | D2 + E2"),
+            QString::fromUtf8("3 | Guitar | guitarStrings | risky | D2 + E2"),
+            QString::fromUtf8("1 | Bass Trombone | slide | risky | B1"),
+            QString::fromUtf8("2 | Bass Trombone | slide | risky | D1"),
+            QString::fromUtf8("3 | Bass Trombone | slide | risky | C1"),
+            QString::fromUtf8("4 | Bass Trombone | slide | risky | Bb0"),
+            QString::fromUtf8("5 | Bass Trombone | slide | impossible | A0"),
+            QString::fromUtf8("1 | Contrabass Trombone | slide | risky | C1"),
+            QString::fromUtf8("2 | Contrabass Trombone | slide | impossible | D#0"),
+            QString::fromUtf8("1 | Tenor Trombone | glissando | risky | Bb2"),
+            QString::fromUtf8("2 | Tenor Trombone | glissando | risky | F3"),
+            QString::fromUtf8("3 | Tenor Trombone | glissando | impossible | Bb2"),
+            QString::fromUtf8("4 | Tenor Trombone | slide | impossible | D1"),
+            QString::fromUtf8("5 | Tenor Trombone | slide | risky | B5"),
+            QString::fromUtf8("2 | Tuba in Eb | valves | impossible | C#0"),
+            QString::fromUtf8("1 | Tuba in F | valves | risky | Bb0"),
+            QString::fromUtf8("2 | Tuba in F | valves | impossible | F0"),
+            QString::fromUtf8("1 | Baritone Horn | valves | risky | C2"),
+            QString::fromUtf8("1 | Baritone Horn (3 valves) | valves | impossible | C2"),
+            QString::fromUtf8("1 | Trumpet in C | valves | risky | D7"),
+            QString::fromUtf8("2 | Trumpet in C | valves | impossible | E3"),
+            QString::fromUtf8("1 | Piccolo Trumpet | valves | risky | E3"),
+            QString::fromUtf8("1 | Horn in F | valves | risky | E1"),
+            QString::fromUtf8("2 | Horn in F | valves | impossible | Bb0")
+            };
+      want.sort();
+      compare(kindRows(r, kinds), want);
+      delete score;
+      }
+
 void TestPlayability::falseAlarms()
       {
       // strings: B1 tempo (bars 1-2), R2 phrase slur (3-6), R3 tremolo slur (7-8), C3 (R10, R11, B4), N1 (R9), B6, R12
@@ -2884,8 +3005,8 @@ void TestPlayability::falseAlarms2()
             // F2: unmeasured, too wide for one hand: dark yellow, never red; across two strings as before
             "5 | Violoncello | tremolo | outOfReach | D2" + T + "D3",
             "6 | Violoncello | tremolo | outOfReach | F2" + T + "C3",
-            // F4 control: no natural harmonic sounds B4 on the viola
-            "2 | Viola | harmonic | impossible | B4 (" + QString(QChar(0x2014)) + ")" };
+            // F4 control: no natural harmonic sounds B4 on the viola; artificial ones do (E3 touched at B3), so not red (S6)
+            "2 | Viola | harmonic | risky | B4 (" + QString(QChar(0x2014)) + ")" };
       want.sort();
       compare(kindRows(r, { "stop", "tremolo", "harmonic" }), want);
       for (const PlayabilityRow& row : r.rows)
@@ -3034,9 +3155,9 @@ void TestPlayability::accordion()
             // beyond them red; bar 35's G6 under 8va clean; bar 39's grace note; bar 40's tied F7 once
             "2 | Accordion | accordionRange | risky | E3", "2 | Accordion | accordionRange | risky | Bb6",
             "3 | Accordion | accordionRange | risky | E2", "3 | Accordion | accordionRange | risky | E7",
-            "4 | Accordion | accordionRange | impossible | Eb2", "4 | Accordion | accordionRange | impossible | F7",
+            "4 | Accordion | accordionRange | impossible | Eb2", "4 | Accordion | accordionRange | risky | F7",
             "39 | Accordion | accordionRange | impossible | Eb2",
-            "40 | Accordion | accordionRange | impossible | F7",
+            "40 | Accordion | accordionRange | risky | F7",
             // bar 44 under a G8va clef: the clef's octave is taken off like an ottava line (key F6 clean, key C7 dark
             // yellow; the row names the sound)
             "44 | Accordion | accordionRange | risky | C8",
@@ -3097,8 +3218,9 @@ void TestPlayability::accordion()
       compare(kindRows(r, KINDS), want);
       for (const PlayabilityRow& row : r.rows) {
             if (row.kind == "accordionRange" && row.bar == 4)
-                  QCOMPARE(row.reason, QString("outside every accordion's right-hand range, E2-E7 (piano accordion F3-A6 and E3-C7, "
-                                               "button accordion A3-E7 and E2-C#7, Sevsay p. 136)"));
+                  QCOMPARE(row.reason, row.error() ? QString("outside every accordion's right-hand range, E2-G7 (piano accordion F3-A6 and "
+                                                             "E3-C7, button accordion A3-E7 and E2-C#7, Sevsay p. 136; 64-note bayans E2-G7)")
+                                                   : QString("above E7, the highest key of the models in Sevsay p. 136: needs a 64-note bayan, E2-G7"));
             if (row.kind == "accordionNotation" && row.bar == 50) {
                   QVERIFY2(row.reason.endsWith("(Blatter p. 297, Ex. 6.36-6.37) (6 times in 3 bars from bar 50)"),
                            qPrintable(row.reason));
@@ -3295,7 +3417,7 @@ void TestPlayability::guitar()
             "3 | Guitars | guitarNotes | impossible | " + seven,
             // G2, red from struck notes only: the planted same-string chord, drop D's D2 + E2; the controls clean; with
             // an unclear String Data octave dark yellow
-            "4 | Guitar | guitarStrings | impossible | E2 + F2",
+            "4 | Guitar | guitarStrings | risky | E2 + F2",       // no tuning stated (2026-12-24; red before)
             "3 | Guitar 2 | guitarStrings | impossible | D2 + E2",
             "1 | Guitar Y | guitarStrings | risky | E2 + F2",
             // a held note that cannot keep its string: a notation row on the held notes let go, only those (bar 51:
@@ -3347,8 +3469,8 @@ void TestPlayability::guitar()
                   QVERIFY2(row.reason.startsWith("below E2, the lowest string of E A D G B E (the score states no tuning)"),
                            qPrintable(row.reason));
             if (row.kind == "guitarStrings" && row.bar == 4)
-                  QVERIFY2(row.reason.endsWith("six strings (Blatter pp. 278, 445; Sevsay p. 224; Adler p. 102), one note per "
-                                               "string (derived)"), qPrintable(row.reason));
+                  QVERIFY2(row.reason.endsWith("(derived); the score states no tuning, and the strings can be tuned higher or lower "
+                                               "(Sevsay p. 225): dark yellow"), qPrintable(row.reason));
             if (row.kind == "guitarSpan")
                   QVERIFY2(row.reason.startsWith("stopped notes 5 frets apart at best (frets 1-6): from fret 1 the hand covers 4,"),
                            qPrintable(row.reason));
@@ -3407,12 +3529,13 @@ void TestPlayability::guitar()
       delete score;
 
       // MusicXML import of a treble-clef guitar: the template's String Data with the file's transposition is an octave
-      // low; the octave check puts it back (else C5 + E5 would be red: both only on string I), so E2 + F2 can be red
+      // low; the octave check puts it back (else C5 + E5 would be red: both only on string I), so only E2 + F2 has a
+      // row (dark yellow: the tuning is not stated)
       score = readScore(DIR + "guitar-import.musicxml");
       QVERIFY(score);
       r = Playability::analyse(score);
       QStringList imported = kindRows(r, kinds);
-      QVERIFY2(imported == QStringList({ "2 | Guitar | guitarLow | risky | D2", "3 | Guitar | guitarStrings | impossible | E2 + F2" }),
+      QVERIFY2(imported == QStringList({ "2 | Guitar | guitarLow | risky | D2", "3 | Guitar | guitarStrings | risky | E2 + F2" }),
                qPrintable(imported.join("\n")));
       delete score;
       }

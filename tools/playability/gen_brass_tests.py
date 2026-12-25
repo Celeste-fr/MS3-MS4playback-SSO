@@ -9,13 +9,13 @@ Tenor Trombone (brass.trombone.tenor)
   2  C2                     only an F-attachment position: red without an F attachment
   3  B1                     no position at all (E attachment only, not named): red
   4  F3 -gliss- Bb3 (halves) both on partial 4 (VI, I): clean
-  5  Bb2 -gliss- C3         no shared partial (I p2, VI p3): red
-  6  F3 -gliss- C4          7 semitones, wider than a tritone: red
+  5  Bb2 -gliss- C3         no shared partial (I p2, VI p3) but one with an F attachment: warning
+  6  F3 -gliss- C4          7 semitones, wider than a tritone: warning
   7  Bb1 -gliss- E1         both pedal tones (I, VII): warning
   8  C3 -slur- D3 (halves)  VI to IV with the pitch rising: no true legato (information, no row)
 Bass Trombone (brass.trombone.bass)
   1  C2                     F attachment assumed (F VII): clean
-  2  B1                     E attachment not assumed: red
+  2  B1                     needs a second valve, not named: warning
 Trombone (brass.trombone), staff text "with F attachment"
   1  C2                     the named attachment: clean
 Alto Trombone (brass.trombone.alto)
@@ -25,7 +25,7 @@ Trumpet in Bb (brass.trumpet.bflat), written
   1  C5 [Bb4]               clean
   2  C#3 [B2]               only a 4th-valve fingering: red on a 3-valve trumpet
   3  D6 [C6]                derived, partial 9 (specialists): clean
-  4  D7 [C7]                beyond partial 16: red
+  4  D7 [C7]                beyond partial 16: warning
 Horn in F (brass.french-horn), written
   1  C5 [F4]                clean; both sides shown
 Tuba (brass.tuba): BBb, staff text "3 valves"

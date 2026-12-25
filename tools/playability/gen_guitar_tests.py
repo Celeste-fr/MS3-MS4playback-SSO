@@ -10,7 +10,7 @@ guitar-tests.mscx
      1  E2 A2 D3 G3 B3 E4 (whole)            clean (six open strings)
      2  E2 A2 D3 G3 B3 E4 G4                 R G1 (7 notes struck)
      3  F2 C3 F3 A3 C4 F4                    clean (F major barre: 1 3 3 2 1 1)
-     4  E2 + F2                              R G2 (both only on string VI: the planted fault)
+     4  E2 + F2                              Y G2 (both only on string VI: the planted fault; no tuning stated)
      5  E2 + A#2 | F2 + A#2 (halves)         clean (VI open + V 1; VI 1 + V 1: the controls)
      6  voice 1 E2 whole; voice 2 quarter rest, F2, half rest
                                              N guitarHeld (notation) on the held E2 at beat 2 (F2 alone is playable)
@@ -106,7 +106,7 @@ guitar-frame.mscx: a title frame "Drop D"; Guitar: 1 D2 clean, 2 C#2 R G3
 guitar-system.mscx: Flute on top with a system text "⑥ = Ré"; Guitar below: 1 D2 clean
 guitar-import.musicxml: a treble-clef guitar as MuseScore exports it (instrument-sound pluck.guitar.nylon-string,
   octave-change -1), imported with the first nylon-string template's String Data (E2-E4) and the file's transposition:
-  1 C5 + E5 clean (the octave check), 2 D2 Y G3, 3 E2 + F2 R G2 (red needs the octave settled)
+  1 C5 + E5 clean (the octave check), 2 D2 Y G3, 3 E2 + F2 Y G2 (no tuning stated)
 Run: python3 tools/playability/gen_guitar_tests.py
 """
 import os

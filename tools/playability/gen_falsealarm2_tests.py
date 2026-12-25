@@ -16,7 +16,7 @@ falsealarm2-strings.mscx (Violoncello, Viola: single players, no orchestra)
               5  D2 ↔ D3, three strokes (unmeasured) W dark yellow, too wide (never red)
               6  F2 ↔ C3, three strokes W dark yellow, across strings C-G
   Viola       1  A4 with a harmonic circle (the open A string's pitch, F4): clean, an open-string mark
-              2  B4 with a harmonic circle W red (no natural harmonic sounds B4; the control)
+              2  B4 with a harmonic circle W dark yellow (only an artificial harmonic sounds B4; the control)
 falsealarm2-winds.mscx (F5)
   Bassoon III / Contrabassoon (wind.reed.contrabassoon) and Double Bass (strings.contrabass; a section here, the score has winds), each
   two slurred wholes at mf (8 s): the contrabassoon is not read as a double bass (clean); the bass W (over Forsyth's

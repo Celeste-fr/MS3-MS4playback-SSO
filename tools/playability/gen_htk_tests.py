@@ -6,11 +6,11 @@ harp-tests.mscx   Harp (pluck.harp), key of C; upper staff right hand, lower sta
   1  RH C4 E4 G4, LH C3          clean, the preset (all natural from the key signature)
   2  RH C#4 + D#4                two changes at once on the left foot: warning
   3  RH F#4, LH Bb2              one change on each foot: clean
-  4  RH Cb4 + C5                 two spellings of C: red
-  5  RH Ebb4                     double flat: red
-  6  LH B0                       no string: red
+  4  RH Cb4 + C5                 two spellings of C: notation (Cb4 as B3); C and B change on one foot: warning
+  5  RH Ebb4                     double flat: notation (D4)
+  6  LH B0                       the C1 string: notation (Cb1), retuned by hand: warning
   7  LH Db1                      the D1 string retuned by hand: warning
-  8  RH E4 F#4 G4 A4 Bb4         five notes in one hand: red
+  8  RH E4 F#4 G4 A4 Bb4         five notes on one staff, shared by the hands: clean
   9  the same, arpeggiated       clean
   10 RH E4 + A5                  eleven strings: warning
   11 RH E4 + G5                  ten strings, a 10th: clean
@@ -20,7 +20,7 @@ harp-tests.mscx   Harp (pluck.harp), key of C; upper staff right hand, lower sta
 timp-tests.mscx   three timpani parts, quarter = 60 (a bar is 4 s)
   Timpani       1 D2 A2 D3 A3 (quarters: 32, 29, 26, 23 inch)   3 E2: the 32 retunes after 7 s
                 8 F2: the 32 retunes after 19 s (clean)   9 five pitches at once: red
-                10 C2 outside every drum: red   14 D2 + E2: no free drum for E2: red
+                10 C2, printed for the 32 inch: warning   14 D2 + E2: both need the 32 inch: warning
   Timpani (5 drums)   1 C4 on the 20 inch: clean
   Timpani 3     a staff text "piccolo timpano", 1 C4: clean
 keys-tests.mscx   Piano (keyboard.piano)

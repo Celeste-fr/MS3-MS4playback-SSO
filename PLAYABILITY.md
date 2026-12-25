@@ -123,16 +123,16 @@ headless test scores and their checked results are the parity tests.
   taken: it would need a source on complex tones, e.g. Moore's textbook).
 - **Harp, timpani, keyboard (2026-10-07, the owner's spec `diagrams-spec-htk.md`; not in the plugin):**
   per part by family (`familyOf`: `pluck.harp`, `drum.timpani`, `keyboard.*` with two or more staves,
-  else by name). Harp (H1): no string or a double accidental red, two spellings of a letter sounding
-  together red (respelling suggested, never for D, G, A), pedals preset from the key signature before
+  else by name). Harp (H1; colours changed 2026-12-24, "Red rules" below): no string for the pitch red, two settings of a
+  letter sounding together red when no respelling resolves them, else teal; double accidentals teal; pedals preset from the key signature before
   a letter's first note, then two changes at once on one foot (D C B | E F G A) a warning, a new
   setting of the pedal-less C1 / D1 strings a warning (retune by hand). Hands (H2, upper staff right,
-  lower left, cross-staff followed): more than 4 notes red unless arpeggiated, wider than a 10th
+  lower left, cross-staff followed): more than 4 notes in a hand (not on a staff) red unless arpeggiated, wider than a 10th
   (10 strings) a warning, the right hand in C1–B1 a warning. Timpani (P1, `planTimpani`): 32″ 29″
   26″ 23″, the 20″ only when the part's names or a staff text name a fifth drum; each pitch on a
   free drum (one already tuned to it, else one that leaves 15 s, else one that leaves the pitches of the next 15 s a
   drum each with no retune, else the nearest middle); too many
-  pitches, no drum, no free drum red; a retune under 15 s (tempo marks) a warning. Keyboard (K1):
+  pitches or a pitch no book gives a drum red (no free drum: dark yellow since 2026-12-24); a retune under 15 s (tempo marks) a warning. Keyboard (K1):
   a hand's span over a 9th a warning, over a 10th red, an arpeggio exempts; organ pedals left out (by role since 2026-12-22: Organ). Only notes
   struck count (tied continuations do not). Since 2026-11-11 the staves do not decide the hands: every division of
   the moment's struck notes by pitch into a lower (left) and an upper (right) hand is tried, one hand may take them
@@ -160,9 +160,9 @@ headless test scores and their checked results are the parity tests.
   no attachment always; F on the bass trombone or when named (the tenor shows F as extras, D4); E
   only when named; F positions named I II III IV VI VII (D3). Attachments and valve counts come from
   the part's names or a staff text ("F attachment", "with F", "4 valves"). Red (B6): no position or
-  fingering the instrument has (a chart gap, the tenor's B1–E♭2 without F, a valve it lacks, above
-  partial 16). B5: a slide glissando wider than a tritone or with no shared partial red, on the
-  pedal partial a warning. B4: slurred notes whose slide moves with the pitch are "no true legato"
+  fingering the instrument has (a chart gap, the tenor's B1–E♭2 without F, a valve it lacks), unless a book has it
+  played (`brassCaution`, dark yellow: "Red rules" below). B5: a slide glissando with no shared partial red; wider than a
+  tritone, on the pedal partial, or possible only with an F attachment a warning. B4: slurred notes whose slide moves with the pitch are "no true legato"
   in the panel (information). The horn is read as in F whatever its key; trumpets at written pitch.
   Rows of kind `slide`, `valves`, `glissando`. The panel shows the slide strip (standard filled,
   alternatives outlined, extras faint, the travel from the previous note) or the valve buttons
@@ -607,12 +607,77 @@ below is one the code already had, with its source). Test `falseAlarms2` (falsea
   passage's pitch set; nothing else changes (drum ranges, the 15 s, the other preferences). Bartók's F♯2 + B2 then D3
   + A2 now plays on four drums (B2 on the 26″), not a 2.2 s retune of the 29″.
 
+## Red rules (2026-12-24)
+
+An audit of every red against its source found reds on music that a book prints or that a remedy makes playable. The owner's
+rule: red only where nobody can play it; dark yellow where it is hard or needs a remedy; teal where it is playable but
+written so that it misleads. Test `redRules` (`redrules-tests.mscx`, `tools/playability/gen_redrules_tests.py`): each
+softened rule with a case beside it that stays red. Left as they were: everything the owner chose (the bassoon trills of
+W5-D10 / D11, mandolin, recorder, W1-W6, T1), K1 (keyboard span) and the tenor trombone's B1-E♭2.
+
+| Rule | Before: red | Now | Still red |
+|---|---|---|---|
+| S5 diamond | no node of partials 2-6 | clean at the nodes a book gives the instrument, else dark yellow | below the lowest string |
+| S6 circle | sounds no partial 2-6 | clean as S5; teal when it is an artificial harmonic; else dark yellow | below the lowest string's octave |
+| S7 note + diamond | any touch but m3, M3, P4, 5th | clean as a double stop with a natural harmonic on the next string; else dark yellow | either note below the lowest string |
+| S2r rolled chord | two notes on one string | dark yellow | not rolled |
+| S3b double bass | below E1 in a chord | C1-E♭1: clean under div., else dark yellow (extension or fifth string) | below C1 |
+| H1a harp | double sharp or flat | teal, with the note to write | - |
+| H1c | B♮0, A♭7 by spelling | teal (C♭1, G♯7) | no string for the pitch |
+| H1d | one letter in two settings | teal with the respelling | no respelling (G + A♭ + A) |
+| H2 | 5+ notes on a staff | the hands share them | more than 4 a hand, not rolled |
+| P1a timpani | outside D2-A3 | C2-C♯2 and B♭3-C4 dark yellow | below C2, above C4 |
+| P1c | no free drum | every assignment tried; what is left dark yellow | more pitches than drums |
+| V2 tuba | the E♭ tuba's E♭1 and lower, F tuba's B♭0 and lower | the fundamentals count; below the chart's pedals dark yellow | what four valves do not reach |
+| V1p, V3 | piccolo trumpet, baritone: 4th valve | dark yellow | a part that says "3 valves"; other trumpets |
+| V4 | above partial 16 | dark yellow | - |
+| V5 horn | below written C2 | to written F♯1 dark yellow | below |
+| X2, X3 bass trombone | B1; D1 and lower | dark yellow to B♭0 | below B♭0; a tenor's D1 |
+| X4 contrabass trombone | B0-E♭1 | dark yellow | below its chart |
+| X6 glissando | wider than a tritone | dark yellow | - |
+| X7 | no shared partial | dark yellow when an F attachment gives one | otherwise |
+| A1 accordion | above E7 | to G7 dark yellow | above G7, below E2 |
+| G2u guitar | no string each, tuning not stated or rolled | dark yellow | stated tuning, not rolled |
+
+- **Harmonics** (`harmonicTables`): the string touched at k/n of its length (lowest terms) sounds partial n; the point lies
+  -12 log2(1 - k/n) semitones above the open string and is written as the nearest semitone; partial n sounds 12 log2 n
+  semitones above it. The table of Adler pp. 42-44 comes first (partials 2-6), then the node nearest its semitone. Partial 6
+  at 5/6: -12 log2(1/6) = 31.02, so B7 on the violin's E string (Sevsay p. 51 names the point). Partial 9 at 4/9: 10.18, so
+  F3 on the bass's G string. Clean up to partial 6 on the violin, 8 on the viola and cello (Adler p. 42), 10 on the bass
+  (Adler p. 44; Sevsay p. 55 gives the bass a 9th partial). Above that, up to 10, dark yellow: Kennan & Grantham p. 69 has
+  viola and cello to the 10th partial and violin to the 8th, delicate above the 6th, in a very slow tempo.
+- **Circle as an artificial harmonic** (kind `harmonicNotation`): Adler p. 46 lists a circle over the sounding note as a
+  way to write an artificial harmonic and advises against it, as the method is left to the player. The row gives the stop
+  (two octaves lower) and the touch (a 4th above the stop). A stop above Adler's highest (p. 47) and any on the bass: dark yellow. The
+  lowest harmonic of any string is partial 2, so a circle below the lowest string's octave stays red.
+- **Note + diamond**: the two strings must be neighbours (Adler p. 11); a stopped note and the node within `reachAt`, an open
+  string free. An octave touch above the stop: only in very high positions (Sevsay p. 55), dark yellow.
+- **Rolled chord**: our reading, no page: the notes follow one another, so two of them can use one string.
+- **Bass below E1**: Kennan & Grantham pp. 24-25: a fifth string or an extension down to C. Basses with a low B are not in
+  the books read, so B0 stays red. A single low note alone still has no mark.
+- **Harp** (`harpResolve`, `harpRespell`; kind `harpSpelling`): Adler p. 90 Ex 4-1's lowest note is C♭1, the pitch B0.
+  Blatter p. 256: a skilled harpist rewrites an unplayable spelling when the pedals can be changed in time; Adler p. 90
+  respells C♭ as B. The respelling with the fewest changed notes is given, and the pedals are planned on it. Hands: upper
+  staff right hand is only the usual reading (Blatter p. 256); struck strings are counted once, tied notes not.
+- **Timpani**: Adler p. 445 Ex 12-24 prints C2 (32″) and C4 (21″) in brackets; Kennan & Grantham p. 228 calls the 20″
+  increasingly common, and p. 229 has parts for two players, to be marked. A drum whose written note still lasts may be
+  retuned: a retune with 0 s (dark yellow), not "no drum".
+- **Brass** (`brassCaution`): Kennan & Grantham p. 154: the fundamental can be played on every tuba, for brief sustained
+  notes; Blatter p. 182 prints D♭1-B♭0 for professional tubas, not for every player, and gives the F and CC tubas the same
+  pitches. The E♭ tuba's E♭1-A0 are unmarked, as the same pedals of the other tubas are (Blatter's chart). Horn: Blatter's
+  chart ends at written C2; Kennan & Grantham p. 128: very low pedals, seldom used. Above partial 16: Blatter p. 458 names
+  horn, tuba and high trumpet players, no trombone or euphonium; no book names a top. Bass trombone: six F-side pedals to
+  C1 (Sevsay p. 105), the lower ones for very good players, B♭0 with F and G♭ attachments (p. 106); B1: Adler p. 344,
+  Kennan & Grantham p. 151. A tenor's F side has no pedals (Sevsay p. 106). Contrabass trombone: today in F with two
+  attachments (Sevsay p. 106); Blatter's chart is the B♭ one. Glissando: Adler p. 347 (tritone for the slide; lip and
+  combined ones exist), Blatter p. 471 and Sevsay p. 107 (F attachment).
+
 ## Accordion, A1-A7 (2026-11-13)
 
 The owner approved the checks and their colours (2026-11-13), on one condition: red only for what no accordion can
 play; anything a player could manage some way is dark yellow at most. A critic review the same day
 (`~/MuseScore/orchestration-checker/research/accordion-critic.md`) found red and warnings on playable music; the fixes
-are below, and **the only accordion red left is A1 outside E2-E7**. Sources: Blatter 1997 pp. 295-298 (and p. 244 for
+are below, and **the only accordion red left is A1 outside E2-G7** (E7 until 2026-12-24). Sources: Blatter 1997 pp. 295-298 (and p. 244 for
 the piano's span), Sevsay, The Cambridge Guide to Orchestration p. 136; the other books in the studies folder have no
 accordion material (`~/MuseScore/orchestration-checker/research/accordion-sources.md`). Every number below was checked
 against the printed page, or is marked *derived* with its derivation. Sevsay writes pitches in Helmholtz names (c' = C4;
@@ -622,7 +687,7 @@ against the printed page, or is marked *derived* with its derivation. Sevsay wri
 
 | Check | Red | Dark yellow | Notation (teal) |
 |---|---|---|---|
-| A1 right-hand range (key) | outside E2-E7 | outside F3-A6 | — |
+| A1 right-hand range (key) | outside E2-G7 | outside F3-A6 | — |
 | A2 right-hand span | — | over a 10th (17+ semitones) | — |
 | A3 Stradella chord no button | — | 3+ pitch classes, no symbol | — |
 | A4 Stradella bass notation | — | — | chord notes without a symbol; a bass note in two octaves (one row per run) |
@@ -662,9 +727,10 @@ against the printed page, or is marked *derived* with its derivation. Sevsay wri
   off: `pitch() - 12 x octave change` of the clef in force on the staff the note is shown on). Register shifts
   (Blatter pp. 295-296) change the octave sounding, not the key pressed, so a G6 under an 8va line is key G6 with the
   octave-higher reeds, and is clean; an octave clef is the same device (a sweep of 30 real scores found a written F6
-  under a G8va clef read as a red F7). Red outside E2-E7, the union
-  of every model Sevsay p. 136 gives (piano accordion f-a''' and e-c'''', button accordion a-e'''' and E-c#''''): no
-  accordion in the sources has such a key. Dark yellow outside F3-A6: the concert piano accordion's 41 keys (Sevsay's
+  under a G8va clef read as a red F7). Red outside E2-G7: E2-E7 is the union
+  of every model Sevsay p. 136 gives (piano accordion f-a''' and e-c'''', button accordion a-e'''' and E-c#''''), and
+  F7-G7 are dark yellow, since concert bayans with 64 right-hand notes are sold as E2-G7 (dealers' lists, not a book).
+  Dark yellow outside F3-A6: the concert piano accordion's 41 keys (Sevsay's
   f-a'''; Blatter p. 295: 41 keys, and F3-A6 is exactly 41), since larger piano and button accordions reach further.
   Grace notes too. The row names the notes as they sound (as every row does).
 - **A2 right-hand span** (`accordionSpan`): the right hand alone, no division with the left (the left hand plays
@@ -839,7 +905,9 @@ is marked *derived*). Code: `Pass::checkGuitar`, `Pass::guitarTuning`; limits an
 - **G2** (`fitGuitar`): *derived* from one note per string: every assignment of distinct strings (at most 6! = 720) is
   tried for the struck notes, open strings included, a note on a string from fret 0 to fret 24 (Blatter p. 283, footnote:
   some guitars have 24 frets, not all; the usual 19 frets, pp. 278 and 445, would give red on music a 24-fret guitar
-  plays). A note above every string's fret 24 is G4's business and may take any string under it. Red when none fits.
+  plays). A note above every string's fret 24 is G4's business and may take any string under it. When none fits: red in a
+  stated tuning (as G3), dark yellow when the score states none (Sevsay p. 225: strings are tuned higher or lower) or the
+  chord is rolled (as G1).
   Unlike the bowed strings' `analyseStop`, strings need not be adjacent (the fingers pluck any strings; no bow).
 - **G3**: below the lowest open string of the tuning in force. Red only when the tuning is stated (then no string has the
   note); otherwise dark yellow: the note needs a retuned string (Sevsay p. 225), and the reason says to write "6=D" or set

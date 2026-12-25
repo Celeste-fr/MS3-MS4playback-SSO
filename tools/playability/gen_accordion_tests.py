@@ -7,8 +7,8 @@ accordion-tests.mscx
   Accordion (keyboard.accordion, standard bass), upper staff = right hand, lower = left hand
      1  RH F3 | A6 (halves)                  clean (the concert model's 41 keys, both ends)
      2  RH E3 | Bb6                          W Y A1 each (outside F3-A6, inside E2-E7)
-     3  RH E2 | E7                           W Y A1 each (the red limits themselves: dark yellow only)
-     4  RH Eb2 | F7                          W R A1 each
+     3  RH E2 | E7                           W Y A1 each (dark yellow only)
+     4  RH Eb2 | F7                          W R A1 | W Y A1 (a 64-note bayan)
      5  RH C4 + E5 (whole)                   clean (a major 10th, 16 semitones: playable, Blatter p. 296)
      6  RH C4 + F5                           W Y A2 (17 semitones; never red)
      7  RH C4 + Eb5 | C4 + C6                clean | W Y A2 (two notes are no cluster)
@@ -44,7 +44,7 @@ accordion-tests.mscx
     37  RH C4-F5 chromatic cluster           clean (a cluster: no A2 / A7)
     38  RH C4-C6 white-key cluster           clean
     39  RH grace Eb2 before C4               W R A1 (grace notes too)
-    40  RH F7 tied into 41; LH Eb3 | D#3     W R A1 once (the tied continuation not again); N A4 on Eb3 only
+    40  RH F7 tied into 41; LH Eb3 | D#3     W Y A1 once (the tied continuation not again); N A4 on Eb3 only
                                              (the third space), the D#3 on the line is a bass note
     42  RH C4 E4 G4 shown on the lower staff (staffMove) with LH C2
                                              clean (the right hand's chord stays the right hand's)
