@@ -355,6 +355,15 @@ QString letterName(int letter, int alter);           // "Cb", "F#", "D"
 // the same pitch on a neighbouring letter, a single accidental at most (Cb = B, F = E#, F# = Gb);
 // empty for D, G and A, which have none (Kennan & Grantham p. 279), and for double accidentals
 QString harpEnharmonic(int letter, int alter);
+// "Cb4", "G4"
+QString harpNoteName(const HarpNote& n);
+// H1a / H1c: the note as a harp plays it. Unchanged when its spelling has a pedal setting (one sharp or flat at most) and a
+// string; else the same pitch on another letter's string (F##4 = G4, B0 = Cb1: Adler p. 90 Ex 4-1), the plainest first;
+// unchanged when no string has the pitch
+HarpNote harpResolve(const HarpNote& n);
+// H1d: a spelling of notes sounding together that gives every letter one setting (the hand-tuned C1 and D1 strings their
+// own); the fewest notes respelled. False: none exists (G + Ab + A)
+bool harpRespell(const std::vector<HarpNote>& notes, std::vector<HarpNote>* out);
 // H2: more notes in one hand at once is red (Blatter p. 256, K&G p. 282); a chord wider than a
 // 10th in one hand a warning: ten strings, both ends counted (Blatter p. 256, K&G p. 282)
 constexpr int HARP_HAND_NOTES = 4;

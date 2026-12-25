@@ -1370,6 +1370,84 @@ QString harpEnharmonic(int letter, int alter)
       return QString();
       }
 
+QString harpNoteName(const HarpNote& n)
+      {
+      return letterName(n.letter, n.alter) + QString::number(n.octave);
+      }
+
+// every way a harp plays a pitch: a letter, one of its three settings, a string
+static std::vector<HarpNote> harpSpellings(int pitch)
+      {
+      std::vector<HarpNote> out;
+      for (int alter : { 0, -1, 1 })
+            for (int l = 0; l < 7; ++l) {
+                  if (pc(LETTER_PC[l] + alter) != pc(pitch))
+                        continue;
+                  HarpNote n;
+                  n.letter = l;
+                  n.alter = alter;
+                  n.octave = floorDiv(pitch - alter, 12) - 1;
+                  if (harpHasString(n))
+                        out.push_back(n);
+                  }
+      return out;
+      }
+
+static int harpPitch(const HarpNote& n)
+      {
+      return (n.octave + 1) * 12 + LETTER_PC[n.letter] + n.alter;
+      }
+
+HarpNote harpResolve(const HarpNote& n)
+      {
+      if (std::abs(n.alter) <= 1 && harpHasString(n))
+            return n;
+      const std::vector<HarpNote> s = harpSpellings(harpPitch(n));
+      for (const HarpNote& x : s)               // a natural, else a sharp for a sharp, a flat for a flat
+            if (x.alter * n.alter >= 0)
+                  return x;
+      return s.empty() ? n : s.front();
+      }
+
+bool harpRespell(const std::vector<HarpNote>& notes, std::vector<HarpNote>* out)
+      {
+      std::vector<std::vector<HarpNote>> ways;
+      for (const HarpNote& n : notes) {
+            // the note as written first, so that the first solution with the fewest changes keeps what it can
+            std::vector<HarpNote> w { n };
+            for (const HarpNote& s : harpSpellings(harpPitch(n)))
+                  if (s.letter != n.letter)
+                        w.push_back(s);
+            ways.push_back(w);
+            }
+      int setting[9];
+      std::fill(setting, setting + 9, 99);
+      std::vector<HarpNote> now(notes.size());
+      int best = -1;
+      std::function<void(size_t, int)> place = [&](size_t i, int changed) {      // changed: the cost so far
+            if (best >= 0 && changed >= best)
+                  return;
+            if (i == notes.size()) {
+                  best = changed;
+                  *out = now;
+                  return;
+                  }
+            for (const HarpNote& w : ways[i]) {
+                  const int g = harpHandTuned(w) ? 7 + w.letter : w.letter;
+                  const int had = setting[g];
+                  if (had != 99 && had != w.alter)
+                        continue;
+                  setting[g] = w.alter;
+                  now[i] = w;
+                  // a respelled note counts most, then the accidentals of the respelled ones (Cb4 as B3, not C5 as B#4)
+                  place(i + 1, changed + (w.letter != notes[i].letter ? 100 + std::abs(w.alter) : 0));
+                  setting[g] = had;
+                  }
+            };
+      place(0, 0);
+      return best >= 0;
+      }
+
 //---------------------------------------------------------
 //   P1 timpani
 //---------------------------------------------------------

@@ -2828,7 +2828,7 @@ void Pass::checkChoirRange(Part* part, const QString& staffName)
 //   ends of the checker's own range it lies inside, for the families whose range is read here: woodwinds
 //   and brass with a T1 range (windData's rangeLo-rangeHi, the instrument in force at the chord), timpani
 //   (P1: the lowest drum's bottom to the highest drum's top, the piccolo drum when the part names one), harp
-//   (H1: a string for the note, C1-G7 by its spelling).
+//   (H1: a string for the pitch, C1-G7).
 //   The bowed strings (lowest string), guitar (G3 / G4), accordion (A1 / A6), choir parts (R6 with G-CH1's
 //   voice per note) and recorders (REC_RANGES, settled octave) are read in their own passes.
 //---------------------------------------------------------
@@ -2866,7 +2866,7 @@ void Pass::rangeBands(Part* part)
             if (timpHi >= timpLo)
                   inRange(n, p >= timpLo, p <= timpHi);
             if (f == Family::HARP) {
-                  const int i = harpStringIndex(harpNote(n->tpc1(), p));
+                  const int i = harpStringIndex(harpResolve(harpNote(n->tpc1(), p)));      // the string that has the pitch
                   inRange(n, i >= 0, i <= 46);                  // harpHasString: C1 (0) to G7 (46)
                   }
             };
@@ -4139,14 +4139,15 @@ static QString handName(int hand)
 //   checkHarp
 //    H1: one pedal per letter, every octave (Adler p. 90); its setting before the letter's first
 //    note is the key signature's there (K&G p. 278); a note needing another setting is a pedal
-//    change just before it (Adler p. 92), any time is enough (K&G p. 277). Red: double sharps
-//    and flats, notes without a string, two spellings of a letter sounding together (Adler
-//    p. 90). Warning: two changes at once on one foot (Adler p. 91, Blatter p. 256), and a new
-//    setting for C1 or D1, which are retuned by hand (Adler p. 90). Changes for the part's first
-//    notes are the harpist's preset: no "between two notes" there.
-//    H2 (main chords): upper staff right hand, lower left (Blatter p. 256): more than four notes
-//    in a hand red unless arpeggiated, more than a 10th a warning, the right hand in the lowest
-//    octave a warning.
+//    change just before it (Adler p. 92), any time is enough (K&G p. 277). Red: a pitch without a
+//    string, and two settings of a letter sounding together that no respelling resolves. Teal, with
+//    the spelling to write: double sharps and flats, a pitch whose string is the next letter's
+//    (B0 = Cb1, Adler p. 90 Ex 4-1), a clash a respelling resolves (Blatter p. 256). Warning: two
+//    changes at once on one foot (Adler p. 91, Blatter p. 256), and a new setting for C1 or D1,
+//    which are retuned by hand (Adler p. 90). Changes for the part's first notes are the harpist's preset: no "between two notes" there.
+//    H2 (main chords): upper staff right hand, lower left (Blatter p. 256: usually); a staff with
+//    more than four notes is shared by the hands; more than four in a hand red unless arpeggiated,
+//    more than a 10th a warning, the right hand in the lowest octave a warning.
 //---------------------------------------------------------
 
 std::vector<HarpPlan> Pass::checkHarp(Part* part, const QString& staffName)
@@ -4159,6 +4160,9 @@ std::vector<HarpPlan> Pass::checkHarp(Part* part, const QString& staffName)
             };
       auto fifthsAt = [&](int tick) { return int(part->staff(0)->key(Fraction::fromTicks(tick))); };
 
+      // the note as the harpist plays it: respelled when its own spelling has no pedal setting or no string (H1a, H1c)
+      auto playedNote = [](const PartNote& pn) { return harpResolve(harpNote(pn.note->tpc1(), pn.note->ppitch())); };
+
       // the presets: each pedal (and hand-tuned string) as the key signature at its first note
       int state[9];
       bool seen[9] = {};
@@ -4166,8 +4170,8 @@ std::vector<HarpPlan> Pass::checkHarp(Part* part, const QString& staffName)
             state[g] = keyAlter(fifthsAt(0), g >= 7 ? g - 7 : g);
       for (const PartMoment& m : moments)
             for (const PartNote& pn : m.notes) {
-                  HarpNote h = harpNote(pn.note->tpc1(), pn.note->ppitch());
-                  if (!pn.attack || std::abs(h.alter) > 1 || !harpHasString(h))
+                  HarpNote h = playedNote(pn);
+                  if (!pn.attack || !harpHasString(h))
                         continue;
                   int g = group(h);
                   if (!seen[g]) {
@@ -4187,25 +4191,96 @@ std::vector<HarpPlan> Pass::checkHarp(Part* part, const QString& staffName)
             held.erase(std::remove_if(held.begin(), held.end(), [&](const Held& x) { return x.end <= m.tick; }), held.end());
             std::vector<const PartNote*> byGroup[9];
             std::vector<int> alters[9];
+            std::map<const PartNote*, HarpNote> played;
             for (const Held& x : held)
                   alters[group(x.h)].push_back(x.h.alter);
             for (const PartNote& pn : m.notes) {
                   if (!pn.attack)
                         continue;
-                  HarpNote h = harpNote(pn.note->tpc1(), pn.note->ppitch());
+                  const HarpNote written = harpNote(pn.note->tpc1(), pn.note->ppitch());
+                  const HarpNote h = playedNote(pn);
                   QString nm = tpcName(pn.note->tpc1(), pn.note->ppitch());
-                  if (std::abs(h.alter) > 1) {
-                        momentRow(m, { &pn }, staffName, "pedals", true,
-                                  QString(h.alter > 0 ? "double sharp" : "double flat") + ": no pedal setting for " + nm);
-                        continue;
-                        }
                   if (!harpHasString(h)) {
                         momentRow(m, { &pn }, staffName, "pedals", true, "no string for " + nm + " (strings C1" + QChar(0x2013) + "G7)");
                         continue;
                         }
+                  if (std::abs(written.alter) > 1)
+                        momentRow(m, { &pn }, staffName, "harpSpelling", false,
+                                  QString(written.alter > 0 ? "double sharp" : "double flat") + ": no pedal setting for " + nm + ", write "
+                                  + harpNoteName(h) + " (three settings, Adler p. 90)");
+                  else if (h.letter != written.letter)
+                        momentRow(m, { &pn }, staffName, "harpSpelling", false,
+                                  nm + " has no string of its own; the " + harpNoteName({ h.letter, 0, h.octave }) + " string gives it, write "
+                                  + harpNoteName(h) + " (Adler p. 90)");
+                  played[&pn] = h;
                   int g = group(h);
                   byGroup[g].push_back(&pn);
                   alters[g].push_back(h.alter);
+                  }
+            // H1d: one letter in two settings at once. The harpist respells the chord when some spelling gives every pitch a
+            // string with one setting a letter (Blatter p. 256; Adler p. 90): then teal, with the respelling; red when none does
+            bool clash[9] = {};
+            bool anyClash = false;
+            for (int g = 0; g < 9; ++g) {
+                  std::set<int> s(alters[g].begin(), alters[g].end());
+                  clash[g] = !byGroup[g].empty() && s.size() > 1;
+                  anyClash |= clash[g];
+                  }
+            bool respelled = false;
+            QStringList respellings;
+            if (anyClash) {
+                  std::vector<HarpNote> now;
+                  std::vector<const PartNote*> from;
+                  for (const PartNote& pn : m.notes)
+                        if (played.count(&pn)) {
+                              now.push_back(played[&pn]);
+                              from.push_back(&pn);
+                              }
+                  for (const Held& x : held) {
+                        now.push_back(x.h);
+                        from.push_back(nullptr);
+                        }
+                  std::vector<HarpNote> to;
+                  respelled = harpRespell(now, &to);
+                  if (respelled) {
+                        for (size_t k = 0; k < now.size(); ++k)
+                              if (to[k].letter != now[k].letter) {
+                                    const QString t = harpNoteName(now[k]) + " as " + harpNoteName(to[k]);
+                                    if (!respellings.contains(t))
+                                          respellings << t;
+                                    }
+                        }
+                  for (int g = 0; g < 9; ++g) {
+                        if (!clash[g])
+                              continue;
+                        const std::set<int> settings(alters[g].begin(), alters[g].end());
+                        QStringList spell;
+                        for (int x : settings)
+                              spell << groupName(g, x);
+                        QString r = spell.join(" and ") + " together: one " + (g >= 7 ? "string" : "pedal") + " for every "
+                                    + groupName(g, 0);
+                        if (respelled)
+                              r += "; playable respelled, " + respellings.join(", ") + ", if the pedals can be changed in time (Blatter p. 256)";
+                        else
+                              r += ", and no respelling gives every note a string";
+                        momentRow(m, byGroup[g], staffName, respelled ? "harpSpelling" : "pedals", !respelled, r);
+                        }
+                  if (respelled) {                    // the pedals below as the harpist sets them
+                        for (int g = 0; g < 9; ++g) {
+                              byGroup[g].clear();
+                              alters[g].clear();
+                              }
+                        for (size_t k = 0; k < now.size(); ++k) {
+                              const int g = group(to[k]);
+                              alters[g].push_back(to[k].alter);
+                              if (from[k]) {
+                                    played[from[k]] = to[k];
+                                    byGroup[g].push_back(from[k]);
+                                    }
+                              else
+                                    held[k - (now.size() - held.size())].h = to[k];      // the held notes come last in now
+                              }
+                        }
                   }
             QStringList leftChanges, rightChanges;
             std::vector<const PartNote*> leftNotes, rightNotes;
@@ -4221,21 +4296,7 @@ std::vector<HarpPlan> Pass::checkHarp(Part* part, const QString& staffName)
                         if (pn->note->ppitch() < low->note->ppitch())
                               low = pn;
                   int want = std::find(a.begin(), a.end(), state[g]) != a.end() ? state[g]
-                             : harpNote(low->note->tpc1(), low->note->ppitch()).alter;
-                  if (a.size() > 1) {
-                        QStringList spell, respell;
-                        for (int x : a) {
-                              spell << groupName(g, x);
-                              QString e = harpEnharmonic(g >= 7 ? g - 7 : g, x);
-                              if (!e.isEmpty())
-                                    respell << groupName(g, x) + " as " + e;
-                              }
-                        QString r = spell.join(" and ") + " together: one " + (g >= 7 ? "string" : "pedal") + " for every "
-                                    + groupName(g, 0);
-                        if (!respell.isEmpty() && g < 7)
-                              r += " (respell " + respell.join(" or ") + ")";
-                        momentRow(m, byGroup[g], staffName, "pedals", true, r);
-                        }
+                             : played[low].alter;
                   if (want == state[g])
                         continue;
                   state[g] = want;
@@ -4273,11 +4334,59 @@ std::vector<HarpPlan> Pass::checkHarp(Part* part, const QString& staffName)
             plans.push_back(plan);
             for (int g = 0; g < 9; ++g)
                   for (const PartNote* pn : byGroup[g])
-                        held.push_back({ harpNote(pn->note->tpc1(), pn->note->ppitch()), pn->end });
+                        held.push_back({ played[pn], pn->end });
 
             // H2: the hands, main chords
             if (m.sub != 0 || oneStaff || !m.attack())
                   continue;
+            // more than four notes on a staff need both hands (Blatter p. 256): the strings struck now, counted once each, split
+            // by pitch into two hands of at most four. Red only when that cannot be done and the chord is not rolled. The staff's
+            // own hand is kept when neither staff has more than four
+            std::map<int, std::vector<const PartNote*>> struck;         // string -> its notes
+            std::set<int> onStaff[2];
+            std::set<int> given[2];             // the strings a hand text gives each hand
+            for (const PartNote& pn : m.notes) {
+                  if (!played.count(&pn) || pn.hand > 1)
+                        continue;
+                  if (pn.pinned && !arpeggioOver(m, pn.hand))
+                        given[pn.hand].insert(harpStringIndex(played[&pn]));
+                  onStaff[pn.hand].insert(harpStringIndex(played[&pn]));
+                  if (!arpeggioOver(m, pn.hand))
+                        struck[harpStringIndex(played[&pn])].push_back(&pn);
+                  }
+            bool crowded = false;
+            for (int hand = 0; hand < 2; ++hand)
+                  crowded |= int(onStaff[hand].size()) > HARP_HAND_NOTES && !arpeggioOver(m, hand);
+            if (crowded) {
+                  std::vector<int> str;
+                  std::vector<const PartNote*> all;
+                  for (const auto& s : struck) {
+                        str.push_back(s.first);
+                        all.insert(all.end(), s.second.begin(), s.second.end());
+                        }
+                  const int n = int(str.size());
+                  const bool pinned = int(std::max(given[0].size(), given[1].size())) > HARP_HAND_NOTES;
+                  if (n > 2 * HARP_HAND_NOTES || pinned) {
+                        momentRow(m, all, staffName, "harp hand", true,
+                                  pinned ? QString("more than %1 notes given to one hand: a hand has four fingers for them, unless rolled "
+                                                   "(Kennan & Grantham p. 282)").arg(HARP_HAND_NOTES)
+                                         : QString("%1 notes at once: two hands take %2 each, more need a roll (Kennan & Grantham p. 282)")
+                                           .arg(n).arg(HARP_HAND_NOTES));
+                        continue;
+                        }
+                  int best = -1, width = 0;           // the notes of the left hand; the wider hand's strings
+                  for (int k = std::max(0, n - HARP_HAND_NOTES); k <= std::min(n, HARP_HAND_NOTES); ++k) {
+                        const int w = std::max(k ? str[k - 1] - str[0] + 1 : 0, k < n ? str[n - 1] - str[k] + 1 : 0);
+                        if (best < 0 || w < width) {
+                              best = k;
+                              width = w;
+                              }
+                        }
+                  if (width > HARP_HAND_STRINGS)
+                        momentRow(m, all, staffName, "harp hand", false,
+                                  QString("shared between the hands, one hand still spans %1 strings, more than a 10th").arg(width));
+                  continue;
+                  }
             for (int hand = 0; hand < 2; ++hand) {
                   std::vector<const PartNote*> notes, low;
                   int lo = 1000, hi = -1000;
@@ -4285,8 +4394,8 @@ std::vector<HarpPlan> Pass::checkHarp(Part* part, const QString& staffName)
                         if (pn.hand != hand)
                               continue;
                         notes.push_back(&pn);
-                        HarpNote h = harpNote(pn.note->tpc1(), pn.note->ppitch());
-                        if (std::abs(h.alter) > 1 || !harpHasString(h))
+                        HarpNote h = playedNote(pn);
+                        if (!harpHasString(h))
                               continue;
                         lo = std::min(lo, harpStringIndex(h));
                         hi = std::max(hi, harpStringIndex(h));
@@ -4295,9 +4404,6 @@ std::vector<HarpPlan> Pass::checkHarp(Part* part, const QString& staffName)
                         }
                   if (notes.empty())
                         continue;
-                  if (int(notes.size()) > HARP_HAND_NOTES && !arpeggioOver(m, hand))
-                        momentRow(m, notes, staffName, "harp hand", true,
-                                  QString("%1 notes in the %2: more than %3 need both hands or a roll").arg(notes.size()).arg(handName(hand)).arg(HARP_HAND_NOTES));
                   if (hi - lo + 1 > HARP_HAND_STRINGS)
                         momentRow(m, notes, staffName, "harp hand", false,
                                   QString("the %1 spans %2 strings, more than a 10th").arg(handName(hand)).arg(hi - lo + 1));
