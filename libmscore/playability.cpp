@@ -4831,7 +4831,7 @@ void Pass::checkAccordion(Part* part, const QString& staffName)
             const bool freeBass = freeBassAt(bass, m.tick);
             // MuseScore's range colours: only while the part's first instrument (the accordion familyOf found) is in force
             const bool accordionHere = part->instrument(Fraction::fromTicks(m.tick)) == part->instrument();
-            std::vector<const PartNote*> rh, lh, rhRed, rhWarn, lhWarn;
+            std::vector<const PartNote*> rh, lh, rhRed, rhBayan, rhWarn, lhWarn;
             for (const PartNote& pn : m.notes) {
                   // MuseScore's range colours: A1's concert piano accordion F3-A6 on the key (right hand), A6's free-bass
                   // register on the sound (left hand); a standard bass has no range of the checker's
@@ -4847,8 +4847,10 @@ void Pass::checkAccordion(Part* part, const QString& staffName)
                         // A1 (grace notes too) on the key: pitch() leaves ottava lines out (the accordion does not transpose),
                         // and an octave clef's sign is taken off like an ottava line (both change the sound, not the key)
                         const int key = pn.note->pitch() - writtenShift(pn);
-                        if (key < ACCORDION_RH_LO || key > ACCORDION_RH_HI)
+                        if (key < ACCORDION_RH_LO || key > ACCORDION_RH_BAYAN_HI)
                               rhRed.push_back(&pn);
+                        else if (key > ACCORDION_RH_HI)
+                              rhBayan.push_back(&pn);
                         else if (key < ACCORDION_RH_CONCERT_LO || key > ACCORDION_RH_CONCERT_HI)
                               rhWarn.push_back(&pn);
                         if (m.sub == 0)
@@ -4863,8 +4865,10 @@ void Pass::checkAccordion(Part* part, const QString& staffName)
                         }
                   }
             momentRow(m, rhRed, staffName, "accordionRange", true,
-                      "outside every accordion's right-hand range, E2-E7 (piano accordion F3-A6 and E3-C7, button accordion "
-                      "A3-E7 and E2-C#7, Sevsay p. 136)");
+                      "outside every accordion's right-hand range, E2-G7 (piano accordion F3-A6 and E3-C7, button accordion "
+                      "A3-E7 and E2-C#7, Sevsay p. 136; 64-note bayans E2-G7)");
+            momentRow(m, rhBayan, staffName, "accordionRange", false,
+                      "above E7, the highest key of the models in Sevsay p. 136: needs a 64-note bayan, E2-G7");
             momentRow(m, rhWarn, staffName, "accordionRange", false,
                       "outside the concert piano accordion's 41 keys, F3-A6 (Sevsay p. 136; Blatter p. 295); larger piano and "
                       "button accordions reach E2-E7 (Sevsay p. 136)");

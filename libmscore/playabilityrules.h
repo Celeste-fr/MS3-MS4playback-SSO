@@ -448,6 +448,9 @@ bool isTimpani(const QString& instrumentId, const QString& name);
 // exactly 41 keys)
 constexpr int ACCORDION_RH_LO = 40;                 // E2
 constexpr int ACCORDION_RH_HI = 100;                // E7
+// ... and above E7 up to G7 dark yellow: concert bayans with 64 right-hand notes are sold as E2-G7 (dealers' lists of the
+// Jupiter bayan, read 2026-12-24; no book in the studies folder gives them). Red above it
+constexpr int ACCORDION_RH_BAYAN_HI = 103;          // G7
 constexpr int ACCORDION_RH_CONCERT_LO = 53;         // F3
 constexpr int ACCORDION_RH_CONCERT_HI = 93;         // A6
 // A2 right-hand span: dark yellow over a 10th, never red. Blatter p. 296: the accordion's keys are a little smaller
