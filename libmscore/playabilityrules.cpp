@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <array>
 #include <functional>
 #include <set>
 #include <tuple>
@@ -478,17 +479,68 @@ StopResult analyseStop(const StringInstrument& in, const std::vector<double>& pi
       return orphanAssign(in, pitches);
       }
 
-StringInstrument withBassExtension(const StringInstrument& in, const std::vector<double>& pitches, bool* extended)
+struct BassSetup { StringInstrument in; QString needs; };
+
+static std::vector<BassSetup> bassSetups(const StringInstrument& in)
       {
-      *extended = false;
-      if (in.name != "Double bass" || in.strings.empty() || in.strings.back() <= BASS_EXTENSION_LO)
-            return in;
-      for (double p : pitches)
-            *extended |= p >= BASS_EXTENSION_LO && p < in.strings.back();
-      StringInstrument out = in;
-      if (*extended)
-            out.strings.back() = BASS_EXTENSION_LO;
+      std::vector<BassSetup> out;
+      if (in.name != "Double bass" || in.strings.empty())
+            return out;
+      const bool four = in.strings.size() == 4;
+      auto lowered = [&](int pitch, const QString& needs) {
+            StringInstrument b = in;
+            b.strings.back() = pitch;
+            if (!b.stringNames.isEmpty())
+                  b.stringNames.last() = plainName(pitch).remove(QRegularExpression("-?\\d"));
+            out.push_back({ b, needs });
+            };
+      auto fifth = [&](int pitch, const QString& needs) {
+            StringInstrument b = in;
+            b.strings.push_back(pitch);
+            if (!b.stringNames.isEmpty())
+                  b.stringNames << plainName(pitch).remove(QRegularExpression("-?\\d"));
+            out.push_back({ b, needs });
+            };
+      const int low = in.strings.back();
+      if (low > BASS_EXTENSION_C) {
+            lowered(BASS_EXTENSION_C, "a bass with an extension down to C (Kennan & Grantham pp. 24-25)");
+            if (four)
+                  fifth(BASS_EXTENSION_C, "a bass with a fifth string (Kennan & Grantham pp. 24-25)");
+            }
+      if (low > BASS_FIFTH_STRING_B) {
+            if (four)
+                  fifth(BASS_FIFTH_STRING_B, "a bass with a fifth string tuned to B, now the usual tuning (Del Mar p. 106)");
+            lowered(BASS_FIFTH_STRING_B, "the lowest string tuned down to B (Kennan & Grantham p. 66; Del Mar p. 106)");
+            }
+      if (low > BASS_LOWEST) {
+            const QString flat = "a five-string bass's lowest string tuned down to B-flat, as Richard Strauss writes once (Del Mar p. 106)";
+            if (four)
+                  fifth(BASS_LOWEST, flat);
+            else
+                  lowered(BASS_LOWEST, flat);
+            }
       return out;
+      }
+
+StringInstrument withBassExtension(const StringInstrument& in, const std::vector<double>& pitches, bool otherwise, QString* needs)
+      {
+      needs->clear();
+      StringInstrument best = in;
+      if (pitches.empty())
+            return best;
+      StopResult had = analyseStop(in, pitches);
+      const bool low = !in.strings.empty() && *std::min_element(pitches.begin(), pitches.end()) < in.strings.back();
+      if (had.verdict != Verdict::IMPOSSIBLE || !(low || otherwise))
+            return best;
+      for (const BassSetup& b : bassSetups(in)) {
+            const StopResult r = analyseStop(b.in, pitches);
+            if (int(r.verdict) < int(had.verdict)) {
+                  had = r;
+                  best = b.in;
+                  *needs = b.needs;
+                  }
+            }
+      return best;
       }
 
 QString describe(const StringInstrument& in, const std::vector<double>& pitches, const StopResult& res, const Spelling& sp)
@@ -531,7 +583,8 @@ static const std::map<int, int> GUITAR_TOUCH = { { 3, 6 }, { 4, 5 }, { 5, 4 }, {
 // -12 log2(1/6) = 31.02 -> 31; partial 7 at 1 - 1/7: 33.69 -> 34, sounding 34; partial 9 at 4/9: 10.18 -> 10, sounding 38.
 // Where two nodes round to one written note the table above comes first, then the node nearer the written semitone, then
 // the lower partial.
-static const int HARMONIC_TOP = 10;                 // the highest partial a source names (Adler p. 44, the bass)
+static const int HARMONIC_TOP = 10;                 // as far as this table goes: Adler p. 44 (the bass), Kennan & Grantham p. 69 (viola,
+                                                    // cello). Not the highest partial named: that is the cello's 12th (their p. 71)
 static int gcdOf(int a, int b) { return b ? gcdOf(b, a % b) : a; }
 struct HarmonicTables {
       std::map<int, int> nodes;     // written node above the open string -> partial
@@ -567,7 +620,32 @@ static int practicalPartial(const StringInstrument& in)
       }
 // above those: playable, delicate above the 6th partial, in a very slow tempo (Kennan & Grantham p. 69: Britten's third
 // quartet, viola and cello to the 10th partial, violin to the 8th)
-static const QString ABOVE_PRACTICAL = ", above the %2 Adler (pp. 42-44) gives for this instrument: delicate, for very slow music (Kennan & Grantham p. 69)";
+// A SECTION's own limit, by string: Kennan & Grantham p. 71 calls a natural harmonic above the 5th partial exceptional in
+// orchestral parts for every string instrument but the bass; the bass's E string (and any below it) is reliable for
+// partials 2-5 (Sevsay p. 49)
+static const int SECTION_PARTIAL = 5;
+static const int BASS_E_STRING = 28;
+static int practicalPartial(const StringInstrument& in, int string)
+      {
+      if (in.fretted)
+            return HARMONIC_TOP;                      // the guitar's own tables say it all
+      const int solo = practicalPartial(in);
+      if (!in.section || (in.name == "Double bass" && in.strings[string] > BASS_E_STRING))
+            return solo;
+      return std::min(solo, SECTION_PARTIAL);
+      }
+static QString abovePractical(const StringInstrument& in, int partial)
+      {
+      if (partial <= practicalPartial(in)) {
+            if (in.name == "Double bass")
+                  return QString("partial %1 on the E string: only partials 2-5 speak reliably there (Sevsay p. 49)").arg(partial);
+            return QString("partial %1: natural harmonics above the 5th are exceptional in orchestral parts (Kennan & Grantham p. 71)").arg(partial);
+            }
+      const QString above = QString("partial %1, above the %2 Adler (pp. 42-44) gives for this instrument: ").arg(partial).arg(practicalPartial(in));
+      if (in.name == "Violin" && partial > 8)
+            return above + "the books read name none above the 8th on the violin (Kennan & Grantham p. 69)";
+      return above + "delicate, for very slow music (Kennan & Grantham p. 69)";
+      }
 static const HarmonicTables& bowedTables(int top)
       {
       static const HarmonicTables T6 = harmonicTables(6), T8 = harmonicTables(8), T10 = harmonicTables(HARMONIC_TOP);
@@ -607,9 +685,12 @@ static int lookupMap(const std::map<int, int>& m, int key)
 bool guitarArtificialTouch(int interval) { return lookupMap(GUITAR_TOUCH, interval) != 0; }
 
 // a diamond written at the node
-static HarmOne naturalAtNode(const StringInstrument& in, int touched)
+static HarmOne circleOtherwise(const StringInstrument& in, int sounding, const Spelling& sp);
+static HarmOne naturalAtSounding(const StringInstrument& in, int sounding);
+
+static HarmOne naturalAtNode(const StringInstrument& in, int touched, const Spelling& sp)
       {
-      HarmInfo found, solo;
+      HarmInfo found, solo, above;
       for (size_t i = 0; i < in.strings.size(); ++i) {
             int off = touched - in.strings[i];
             int partial = lookupMap(nodesOf(in), off);
@@ -620,6 +701,10 @@ static HarmOne naturalAtNode(const StringInstrument& in, int touched)
                   if (!solo.valid)
                         solo = cand;
                   }
+            else if (partial > practicalPartial(in, int(i))) {
+                  if (!above.valid)
+                        above = cand;
+                  }
             else if (!found.valid)
                   found = cand;
             }
@@ -627,6 +712,8 @@ static HarmOne naturalAtNode(const StringInstrument& in, int touched)
             return { HarmonicVerdict::OK, found, QString() };
       if (solo.valid)
             return { HarmonicVerdict::RISKY, solo, QString("2/5 node ") + DASH + " solo and chamber only" };
+      if (above.valid)
+            return { HarmonicVerdict::RISKY, above, "a node of " + abovePractical(in, above.partial) };
       if (in.fretted)
             return { HarmonicVerdict::IMPOSSIBLE, HarmInfo(), "no node on any string" };
       if (in.strings.empty() || touched < in.strings.back())
@@ -637,9 +724,13 @@ static HarmOne naturalAtNode(const StringInstrument& in, int touched)
             int partial = lookupMap(all.nodes, touched - in.strings[i]);
             if (partial)
                   return { HarmonicVerdict::RISKY, HarmInfo { true, int(i), partial, in.strings[i] + lookupMap(all.sounds, partial) },
-                           QString("a node of partial %1" + ABOVE_PRACTICAL)
-                           .arg(partial).arg(practicalPartial(in)) };
+                           "a node of " + abovePractical(in, partial) };
             }
+      // no node: only a slip for the sounding pitch explains it, and some pitches no harmonic sounds
+      if (naturalAtSounding(in, touched).verdict == HarmonicVerdict::IMPOSSIBLE
+          && circleOtherwise(in, touched, sp).verdict == HarmonicVerdict::IMPOSSIBLE)
+            return { HarmonicVerdict::IMPOSSIBLE, HarmInfo(),
+                     QString("no node of partials 2-%1 here, and no harmonic sounds this pitch").arg(HARMONIC_TOP) };
       return { HarmonicVerdict::RISKY, HarmInfo(),
                QString("no node of partials 2-%1 here: write the node or the sounding pitch").arg(HARMONIC_TOP) };
       }
@@ -647,17 +738,35 @@ static HarmOne naturalAtNode(const StringInstrument& in, int touched)
 // a circle written over the sounding note
 static HarmOne naturalAtSounding(const StringInstrument& in, int sounding)
       {
+      HarmInfo above;
       for (size_t i = 0; i < in.strings.size(); ++i)
             for (const auto& p : soundsOf(in))
-                  if (in.strings[i] + p.second == sounding)
-                        return { HarmonicVerdict::OK, HarmInfo { true, int(i), p.first, sounding }, QString() };
+                  if (in.strings[i] + p.second == sounding) {
+                        const HarmInfo cand { true, int(i), p.first, sounding };
+                        if (p.first <= practicalPartial(in, int(i)))
+                              return { HarmonicVerdict::OK, cand, QString() };
+                        if (!above.valid)
+                              above = cand;
+                        }
+      if (above.valid)
+            return { HarmonicVerdict::RISKY, above, abovePractical(in, above.partial) };
       return { HarmonicVerdict::IMPOSSIBLE, HarmInfo(), "no natural harmonic sounds this pitch" };
       }
 
 // a circle no practical natural harmonic explains (bowed strings). A circle over the sounding note also stands for an
 // ARTIFICIAL harmonic, a notation that leaves the method to the player (Adler p. 46): the usual one touches a 4th above the
-// stop and sounds two octaves above it, so the stop is the pitch less 24. Red only below the lowest string's octave:
-// partial 2 is the lowest harmonic any string, open or stopped, gives
+// stop and sounds two octaves above it, so the stop is the pitch less 24. Red below the lowest string's octave (partial 2 is
+// the lowest harmonic any string, open or stopped, gives), and where only an octave touch is left and the hand cannot reach
+// the octave from the stop (reachAt: only far up the string, as Sevsay p. 55 says)
+static bool octaveTouchReach(const StringInstrument& in, int stop, double* allow)
+      {
+      *allow = 0;
+      for (int s : in.strings)
+            if (stop >= s)
+                  *allow = std::max(*allow, reachAt(in, stop - s));
+      return *allow >= SOUNDS.at(2);
+      }
+
 static HarmOne circleOtherwise(const StringInstrument& in, int sounding, const Spelling& sp)
       {
       const int low = in.strings.empty() ? 0 : in.strings.back();
@@ -674,15 +783,19 @@ static HarmOne circleOtherwise(const StringInstrument& in, int sounding, const S
             for (const auto& p : all.sounds)
                   if (in.strings[i] + p.second == sounding)
                         return { HarmonicVerdict::RISKY, HarmInfo { true, int(i), p.first, sounding },
-                                 QString("partial %1" + ABOVE_PRACTICAL)
-                                 .arg(p.first).arg(practicalPartial(in)) };
+                                 abovePractical(in, p.first) };
       if (stop >= low && bass)
             return { HarmonicVerdict::RISKY, HarmInfo(), "only as an artificial harmonic (" + how + "); on the bass use natural only (Adler p. 46)" };
       if (stop >= low)
             return { HarmonicVerdict::RISKY, HarmInfo(), "only as an artificial harmonic (" + how + "), stopped above " + sp.name(top)
                                                          + ": insecure, may not speak (Adler p. 46)" };
-      return { HarmonicVerdict::RISKY, HarmInfo(),
-               "only as an artificial harmonic touched a 5th or an octave above the stop, both rare (Sevsay p. 55)" };
+      if (sounding - SOUNDS.at(3) >= low)
+            return { HarmonicVerdict::RISKY, HarmInfo(), "only as an artificial harmonic touched a 5th above the stop, very seldom used (Sevsay p. 55)" };
+      double allow = 0;
+      if (octaveTouchReach(in, sounding - SOUNDS.at(2), &allow))
+            return { HarmonicVerdict::RISKY, HarmInfo(), "only as an artificial harmonic touched an octave above the stop, in a very high position (Sevsay p. 55)" };
+      return { HarmonicVerdict::IMPOSSIBLE, HarmInfo(),
+               QString("no harmonic sounds this pitch: only an octave touched above the stop would, 12 st, and the hand reaches %1 there").arg(fmtReach(allow)) };
       }
 
 // stop a note, touch an interval above it on the same string
@@ -734,8 +847,11 @@ static bool stopAndNode(const StringInstrument& in, int plain, int touched, Harm
                   if (!partial) {
                         partial = lookupMap(all.nodes, node);
                         one.verdict = HarmonicVerdict::RISKY;
-                        one.reason = QString("a node of partial %1" + ABOVE_PRACTICAL)
-                                     .arg(partial).arg(practicalPartial(in));
+                        one.reason = "a node of " + abovePractical(in, partial);
+                        }
+                  else if (partial > practicalPartial(in, s)) {
+                        one.verdict = HarmonicVerdict::RISKY;
+                        one.reason = "a node of " + abovePractical(in, partial);
                         }
                   else if (node == soloOnlyOf(in)) {
                         one.verdict = HarmonicVerdict::RISKY;
@@ -780,7 +896,7 @@ static QString describeArtificial(const HarmOne& r, int stopped, int touched, co
       return s;
       }
 
-HarmonicResult classifyHarmonic(const StringInstrument& in, const std::vector<HarmonicNote>& written, const Spelling& sp)
+static HarmonicResult classifyOn(const StringInstrument& in, const std::vector<HarmonicNote>& written, const Spelling& sp)
       {
       // a circle over a note at an open string's pitch (the tuning in force) that no natural harmonic sounds is the
       // open-string sign, which looks the same: an open string, not a harmonic (with diamonds the circle is read as before)
@@ -814,14 +930,15 @@ HarmonicResult classifyHarmonic(const StringInstrument& in, const std::vector<Ha
             int st = plain[0].pitch, to = diamonds[0].pitch;
             if (!in.fretted && !TOUCH_NAME.count(to - st)) {
                   // no artificial touch: a note and a natural harmonic on neighbouring strings, an octave touch, or unread.
-                  // Red only when a note lies below the lowest string
+                  // Red only when a note lies below the lowest string, or nothing but an octave touch out of reach is left
                   res.detail = describeArtificial(HarmOne(), st, to, sp);
                   HarmOne two;
+                  double allow = 0;
                   if (std::min(st, to) < in.strings.back()) {
                         res.verdict = HarmonicVerdict::IMPOSSIBLE;
                         res.reason = "below the lowest string";
                         }
-                  else if (stopAndNode(in, st, to, &two) && (two.verdict == HarmonicVerdict::OK || to - st != 12)) {
+                  else if (stopAndNode(in, st, to, &two) && (two.verdict == HarmonicVerdict::OK || to - st != 12 || !octaveTouchReach(in, st, &allow))) {
                         res.verdict = two.verdict;
                         res.reason = two.reason;
                         res.detail = sp.name(st) + " + " + describeNatural(two, to, sp);
@@ -830,7 +947,13 @@ HarmonicResult classifyHarmonic(const StringInstrument& in, const std::vector<Ha
                         res.verdict = HarmonicVerdict::RISKY;
                         if (to - st == 12) {
                               HarmOne octave { HarmonicVerdict::RISKY, HarmInfo { true, -1, 2, st + SOUNDS.at(2) }, QString() };
-                              res.reason = "an octave touch: only in very high positions (Sevsay p. 55)";
+                              if (octaveTouchReach(in, st, &allow))
+                                    res.reason = "an octave touch: only in very high positions (Sevsay p. 55)";
+                              else {
+                                    res.verdict = HarmonicVerdict::IMPOSSIBLE;
+                                    res.reason = QString("an octave touch, 12 st: the hand reaches %1 there; only in very high positions (Sevsay p. 55)")
+                                                 .arg(fmtReach(allow));
+                                    }
                               res.detail = describeArtificial(octave, st, to, sp);
                               }
                         else
@@ -856,7 +979,7 @@ HarmonicResult classifyHarmonic(const StringInstrument& in, const std::vector<Ha
             const std::vector<HarmonicNote>& notes = atNode ? diamonds : list;
             QStringList parts;
             for (const HarmonicNote& n : notes) {
-                  HarmOne r = atNode ? naturalAtNode(in, n.pitch) : naturalAtSounding(in, n.pitch);
+                  HarmOne r = atNode ? naturalAtNode(in, n.pitch, sp) : naturalAtSounding(in, n.pitch);
                   if (!atNode && !in.fretted && r.verdict == HarmonicVerdict::IMPOSSIBLE)
                         r = circleOtherwise(in, n.pitch, sp);
                   parts << describeNatural(r, n.pitch, sp);
@@ -874,6 +997,23 @@ HarmonicResult classifyHarmonic(const StringInstrument& in, const std::vector<Ha
       res.verdict = HarmonicVerdict::RISKY;
       res.reason = "unrecognised harmonic notation";
       res.detail = QString("%1 notes").arg(list.size());
+      return res;
+      }
+
+// what no harmonic on this bass gives, one with an extension or a fifth string may (S3b): never better than dark yellow
+HarmonicResult classifyHarmonic(const StringInstrument& in, const std::vector<HarmonicNote>& written, const Spelling& sp)
+      {
+      HarmonicResult res = classifyOn(in, written, sp);
+      if (res.verdict != HarmonicVerdict::IMPOSSIBLE)
+            return res;
+      for (const BassSetup& b : bassSetups(in)) {
+            HarmonicResult r = classifyOn(b.in, written, sp);
+            if (!r.harmonic || r.verdict == HarmonicVerdict::IMPOSSIBLE)
+                  continue;
+            r.verdict = HarmonicVerdict::RISKY;
+            r.reason = (r.reason.isEmpty() ? QString() : r.reason + "; ") + "needs " + b.needs;
+            return r;
+            }
       return res;
       }
 

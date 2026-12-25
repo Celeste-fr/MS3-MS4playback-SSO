@@ -882,20 +882,15 @@ void Pass::handle(Chord* chord, int grace, const QString& staffName, const Strin
                   }
             return;
             }
-      // S3b: a bass's C1-E♭1 lies on an extended string or a fifth string (Kennan & Grantham pp. 24-25): a remedy, not red
-      bool extended = false;
-      std::vector<double> sounds;
-      for (const Item& i : list)
-            sounds.push_back(i.sound);
-      const StringInstrument in = withBassExtension(tuned, sounds, &extended);
       // S2r: rolled, the notes follow one another, so no two of them need the string (or a fifth string) at one time
       const bool rolled = chord->arpeggio() != nullptr;
       // dividing helps only when no note is impossible by itself: a note below the lowest string stays wrong
       // whoever plays it (then the chord is judged as written, red allowed)
       bool eachAlone = true;
+      QString needs;
       for (const Item& i : list)
-            eachAlone &= analyseStop(in, { i.sound }).verdict != Verdict::IMPOSSIBLE;   // (a bass's stopped note alone
-                                                                                        // reads "no open string": not impossible)
+            // (a bass's stopped note alone reads "no open string": not impossible)
+            eachAlone &= analyseStop(withBassExtension(tuned, { i.sound }, false, &needs), { i.sound }).verdict != Verdict::IMPOSSIBLE;
       if (div && eachAlone) {
             _res.div++;
             return;
@@ -911,10 +906,12 @@ void Pass::handle(Chord* chord, int grace, const QString& staffName, const Strin
       std::vector<double> pitches;
       for (const Item& i : list)
             pitches.push_back(i.sound);
+      // S3b: a bass's notes below its lowest string, and a single player's chord it cannot take, may lie on another bass:
+      // a remedy, not red (a section's unmarked chord has a nearer one, dividing)
+      const StringInstrument in = withBassExtension(tuned, pitches, !noRed, &needs);
       StopResult res = analyseStop(in, pitches);
-
-      const QString extension = "a note below " + plainName(tuned.strings.back()) + " needs a bass with an extension or a fifth string "
-                                "(Kennan & Grantham pp. 24-25)";
+      const bool extended = !needs.isEmpty();
+      const QString extension = "needs " + needs;
       if (res.verdict == Verdict::PLAYABLE && extended) {
             _res.outOfReach++;
             for (const Item& i : list)
@@ -7416,12 +7413,13 @@ ChordInfo Pass::inspectBody(Chord* chord)
       for (const Item& i : list)
             pitches.push_back(i.sound);
       std::sort(pitches.begin(), pitches.end(), std::greater<double>());
-      bool extended = false;
-      const StringInstrument reach = withBassExtension(in, pitches, &extended);        // S3b
+      QString needs;
+      const StringInstrument reach = withBassExtension(in, pitches, !in.section && !chord->arpeggio(), &needs);        // S3b
+      const bool extended = !needs.isEmpty();
       StopResult res = analyseStop(reach, pitches);
       info.text = describe(reach, pitches, res, sp) + " " + QChar(0x2014) + " " + (res.verdict == Verdict::PLAYABLE ? QString("playable") : res.reason);
       if (extended)
-            info.text += "; needs a bass with an extension or a fifth string";
+            info.text += "; needs " + needs;
       if (res.verdict != Verdict::PLAYABLE || extended)
             return info;
       // the fingerboard: a playable stop

@@ -138,10 +138,14 @@ int openStringIndex(const StringInstrument& in, double pitch);
 StopResult analyseStop(const StringInstrument& in, const std::vector<double>& pitches);
 // "G3 (IV) + A3 (—)": bottom note first
 QString describe(const StringInstrument& in, const std::vector<double>& pitches, const StopResult& res, const Spelling& sp);
-// S3b: the bass's notes from C1 up to its lowest string need an extension of that string or a fifth string (Kennan &
-// Grantham pp. 24-25: both reach the C below the low E). The bass so extended when a pitch lies there, else as it is
-constexpr int BASS_EXTENSION_LO = 24;               // C1
-StringInstrument withBassExtension(const StringInstrument& in, const std::vector<double>& pitches, bool* extended);
+// S3b: the other basses, tried for a note below the lowest string, or (otherwise) for any chord this one cannot play: the
+// lowest string extended to C or a fifth string there (Kennan & Grantham pp. 24-25), a fifth string at B or the lowest
+// tuned down to it (Del Mar p. 106; Kennan & Grantham p. 66), a five-string bass's lowest at B flat (Del Mar p. 106).
+// The first of them with the best verdict, *needs saying what it is; in itself, *needs empty, when none does better
+constexpr int BASS_EXTENSION_C = 24;                // C1
+constexpr int BASS_FIFTH_STRING_B = 23;             // B0
+constexpr int BASS_LOWEST = 22;                     // Bb0
+StringInstrument withBassExtension(const StringInstrument& in, const std::vector<double>& pitches, bool otherwise, QString* needs);
 
 //---------------------------------------------------------
 //   S7 / S8 harmonics
