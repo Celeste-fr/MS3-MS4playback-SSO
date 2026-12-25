@@ -9,8 +9,8 @@ Tenor Trombone (brass.trombone.tenor)
   2  C2                     only an F-attachment position: red without an F attachment
   3  B1                     no position at all (E attachment only, not named): red
   4  F3 -gliss- Bb3 (halves) both on partial 4 (VI, I): clean
-  5  Bb2 -gliss- C3         no shared partial (I p2, VI p3) but one with an F attachment: warning
-  6  F3 -gliss- C4          7 semitones, wider than a tritone: warning
+  5  Bb2 -gliss- C3         no shared partial (I p2, VI p3) (with an F attachment there is one): red
+  6  F3 -gliss- C4          7 semitones, wider than a tritone: red
   7  Bb1 -gliss- E1         both pedal tones (I, VII): warning
   8  C3 -slur- D3 (halves)  VI to IV with the pitch rising: no true legato (information, no row)
 Bass Trombone (brass.trombone.bass)

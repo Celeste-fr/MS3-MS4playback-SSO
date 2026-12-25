@@ -161,8 +161,8 @@ headless test scores and their checked results are the parity tests.
   only when named; F positions named I II III IV VI VII (D3). Attachments and valve counts come from
   the part's names or a staff text ("F attachment", "with F", "4 valves"). Red (B6): no position or
   fingering the instrument has (a chart gap, the tenor's B1–E♭2 without F, a valve it lacks), unless a book has it
-  played (`brassCaution`, dark yellow: "Red rules" below). B5: a slide glissando with no shared partial red; wider than a
-  tritone, on the pedal partial, or possible only with an F attachment a warning. B4: slurred notes whose slide moves with the pitch are "no true legato"
+  played (`brassCaution`, dark yellow: "Red rules" below). B5: a slide glissando wider than a
+  tritone or with no shared partial red, on the pedal partial a warning. B4: slurred notes whose slide moves with the pitch are "no true legato"
   in the panel (information). The horn is read as in F whatever its key; trumpets at written pitch.
   Rows of kind `slide`, `valves`, `glissando`. The panel shows the slide strip (standard filled,
   alternatives outlined, extras faint, the travel from the previous note) or the valve buttons
@@ -617,25 +617,24 @@ W5-D10 / D11, mandolin, recorder, W1-W6, T1), K1 (keyboard span) and the tenor t
 
 | Rule | Before: red | Now | Still red |
 |---|---|---|---|
-| S5 diamond | no node of partials 2-6 | clean at the nodes a book gives the instrument, else dark yellow | below the lowest string |
-| S6 circle | sounds no partial 2-6 | clean as S5; teal when it is an artificial harmonic; else dark yellow | below the lowest string's octave |
-| S7 note + diamond | any touch but m3, M3, P4, 5th | clean as a double stop with a natural harmonic on the next string; else dark yellow | either note below the lowest string |
+| S5 diamond | no node of partials 2-6 | clean at the nodes a book gives the instrument (a section: up to partial 5), else dark yellow | below the lowest string; no node and a pitch no harmonic sounds (violin G3, A♭3) |
+| S6 circle | sounds no partial 2-6 | clean as S5; teal when it is an artificial harmonic; else dark yellow | below the lowest string's octave; only an octave touch out of reach would give it (violin A♭4) |
+| S7 note + diamond | any touch but m3, M3, P4, 5th | clean as a double stop with a natural harmonic on the next string; else dark yellow | either note below the lowest string; an octave touch out of reach |
 | S2r rolled chord | two notes on one string | dark yellow | not rolled |
-| S3b double bass | below E1 in a chord | C1-E♭1: clean under div., else dark yellow (extension or fifth string) | below C1 |
+| S3b double bass | below E1 in a chord or harmonic; a soloist's chord four strings cannot play | what an extension or a fifth string gives, down to B♭0: clean under div., else dark yellow | below B♭0 |
 | H1a harp | double sharp or flat | teal, with the note to write | - |
 | H1c | B♮0, A♭7 by spelling | teal (C♭1, G♯7) | no string for the pitch |
 | H1d | one letter in two settings | teal with the respelling | no respelling (G + A♭ + A) |
-| H2 | 5+ notes on a staff | the hands share them | more than 4 a hand, not rolled |
-| P1a timpani | outside D2-A3 | C2-C♯2 and B♭3-C4 dark yellow | below C2, above C4 |
+| H2 | 5+ notes on a staff | the hands share them | more than 8 at once, or more than 4 a hand text gives one hand, not rolled |
+| P1a timpani | outside D2-A3 | C2-C♯2 and everything above A3 dark yellow | below C2 |
 | P1c | no free drum | every assignment tried; what is left dark yellow | more pitches than drums |
 | V2 tuba | the E♭ tuba's E♭1 and lower, F tuba's B♭0 and lower | the fundamentals count; below the chart's pedals dark yellow | what four valves do not reach |
 | V1p, V3 | piccolo trumpet, baritone: 4th valve | dark yellow | a part that says "3 valves"; other trumpets |
 | V4 | above partial 16 | dark yellow | - |
-| V5 horn | below written C2 | to written F♯1 dark yellow | below |
-| X2, X3 bass trombone | B1; D1 and lower | dark yellow to B♭0 | below B♭0; a tenor's D1 |
+| V5 horn | below written C2 | written B1 dark yellow | written B♭1 and below |
+| Euphonium | E♭1 and lower | to B0 with the 4th valve dark yellow | below; with three valves |
+| X2, X3 bass trombone | B1; D1 and lower | dark yellow to B♭0 (F♯1-E♭1 too, clean before) | below B♭0; a tenor's D1 |
 | X4 contrabass trombone | B0-E♭1 | dark yellow | below its chart |
-| X6 glissando | wider than a tritone | dark yellow | - |
-| X7 | no shared partial | dark yellow when an F attachment gives one | otherwise |
 | A1 accordion | above E7 | to G7 dark yellow | above G7, below E2 |
 | G2u guitar | no string each, tuning not stated or rolled | dark yellow | stated tuning, not rolled |
 
@@ -653,24 +652,47 @@ W5-D10 / D11, mandolin, recorder, W1-W6, T1), K1 (keyboard span) and the tenor t
 - **Note + diamond**: the two strings must be neighbours (Adler p. 11); a stopped note and the node within `reachAt`, an open
   string free. An octave touch above the stop: only in very high positions (Sevsay p. 55), dark yellow.
 - **Rolled chord**: our reading, no page: the notes follow one another, so two of them can use one string.
-- **Bass below E1**: Kennan & Grantham pp. 24-25: a fifth string or an extension down to C. Basses with a low B are not in
-  the books read, so B0 stays red. A single low note alone still has no mark.
+- **Other basses** (`withBassExtension`): Kennan & Grantham pp. 24-25: a fifth string or an extension down to C. Del Mar
+  p. 106: the fifth string is now mostly tuned to B; the four-string bass's lowest string is tuned down to B too (Kennan &
+  Grantham pp. 29, 66: Respighi's Pines of Rome); Richard Strauss once writes B♭, below the five-string bass's B. Each of
+  these basses is tried, for chords and harmonics, and the best verdict taken; the row names the bass. A section's unmarked
+  chord above E1 is left to dividing. A single low note alone still has no mark.
+- **Sections and soloists** (`practicalPartial`): Kennan & Grantham p. 71 calls natural harmonics above the 5th partial
+  exceptional in orchestral parts for every string instrument but the bass, so a section's partial 6 and up is dark yellow;
+  a soloist's stays as above. On the bass's E string Sevsay p. 49 trusts only the first four overtones: a section's
+  partials 6-10 there are dark yellow. The same K&G page has Stravinsky ask for the viola's 9th and the cello's 12th
+  partial: the table's top, 10, is only where our table ends.
+- **Octave touch**: Sevsay p. 55 has it only in very high positions; the reach is `reachAt`, the table the stops use (12
+  semitones needed). No new number.
 - **Harp** (`harpResolve`, `harpRespell`; kind `harpSpelling`): Adler p. 90 Ex 4-1's lowest note is C♭1, the pitch B0.
   Blatter p. 256: a skilled harpist rewrites an unplayable spelling when the pedals can be changed in time; Adler p. 90
   respells C♭ as B. The respelling with the fewest changed notes is given, and the pedals are planned on it. Hands: upper
-  staff right hand is only the usual reading (Blatter p. 256); struck strings are counted once, tied notes not.
+  staff right hand is only the usual reading (Blatter p. 256); struck strings are counted once, tied notes not. A note
+  still sounding keeps its spelling; when that leaves no way, it may have been struck in another, if that also fits every
+  moment it has sounded in (`harpRespellOver`), and the pedal panel shows it so from the start. Five notes against a rolled
+  hand: dark yellow when the two make more than eight. Known limit: a hand's four notes over any width are dark yellow
+  only. Kennan & Grantham p. 282 calls a 10th a safe practical limit, and no book read names a width no hand can take.
 - **Timpani**: Adler p. 445 Ex 12-24 prints C2 (32″) and C4 (21″) in brackets; Kennan & Grantham p. 228 calls the 20″
-  increasingly common, and p. 229 has parts for two players, to be marked. A drum whose written note still lasts may be
-  retuned: a retune with 0 s (dark yellow), not "no drum".
+  increasingly common, and p. 229 has parts for two players, to be marked. Above C4: a smaller special drum; Adler p. 445
+  has a tuned tom-tom or roto tom replace a missing piccolo timpano. No book read names a top, so nothing is red there.
+  When a pitch is left without a drum, every assignment of the pitches struck at that moment is tried (not of the whole
+  part). A drum whose written note still lasts may be retuned: a retune with 0 s (dark yellow), not "no drum".
 - **Brass** (`brassCaution`): Kennan & Grantham p. 154: the fundamental can be played on every tuba, for brief sustained
   notes; Blatter p. 182 prints D♭1-B♭0 for professional tubas, not for every player, and gives the F and CC tubas the same
-  pitches. The E♭ tuba's E♭1-A0 are unmarked, as the same pedals of the other tubas are (Blatter's chart). Horn: Blatter's
-  chart ends at written C2; Kennan & Grantham p. 128: very low pedals, seldom used. Above partial 16: Blatter p. 458 names
+  pitches. Below B♭0 no book read lists the note, and only Kennan & Grantham is cited. The E♭ tuba's E♭1-A0 are unmarked, as
+  the same pedals of the other tubas are (Blatter's chart), and hide MuseScore's own range colour (`checkBrass`, every low
+  note the positions or fingerings have). Horn: Blatter's chart ends at written C2; the B♭ side alone has pedals (Sevsay
+  p. 97 prints four, down to written D2; Kennan & Grantham p. 128: such low ones are seldom used), so its lowest is written
+  B1 with three valves. Euphonium: the 4th valve below the chart's E1, derived (the 4th valve: Sevsay p. 110, on the F
+  tuba); no book read lists the notes. Above partial 16: Blatter p. 458 names
   horn, tuba and high trumpet players, no trombone or euphonium; no book names a top. Bass trombone: six F-side pedals to
-  C1 (Sevsay p. 105), the lower ones for very good players, B♭0 with F and G♭ attachments (p. 106); B1: Adler p. 344,
+  C1 (Sevsay p. 105), the pedals below the first four (B♭1-G1) for very good players, B♭0 with F and G♭ attachments (p. 106); B1: Adler p. 344,
   Kennan & Grantham p. 151. A tenor's F side has no pedals (Sevsay p. 106). Contrabass trombone: today in F with two
-  attachments (Sevsay p. 106); Blatter's chart is the B♭ one. Glissando: Adler p. 347 (tritone for the slide; lip and
-  combined ones exist), Blatter p. 471 and Sevsay p. 107 (F attachment).
+  attachments (Sevsay p. 106); Blatter's chart is the B♭ one. Glissandos: see below.
+- **With the owner, unchanged and red** (each a small edit): trombone glissandos wider than a tritone, with no shared
+  partial, or with one only on an F attachment (`GLISSANDO_WIDE`, `GLISSANDO_NO_PARTIAL`, `GLISSANDO_F_ONLY`); a hand over a
+  10th (`KEYBOARD_OVER_TENTH_RED`, `ORGAN_OVER_TENTH_RED`); the tenor trombone's B1-E♭2 (`TENOR_TROMBONE_GAP_RED`); the
+  bassoon trills (`kind` and `text` of W5-BSN-LOW and W5-BSN-FLATS in `tools/playability/w5_rules.py`, then `gen_windtrills.py`).
 
 ## Accordion, A1-A7 (2026-11-13)
 
@@ -729,7 +751,7 @@ against the printed page, or is marked *derived* with its derivation. Sevsay wri
   octave-higher reeds, and is clean; an octave clef is the same device (a sweep of 30 real scores found a written F6
   under a G8va clef read as a red F7). Red outside E2-G7: E2-E7 is the union
   of every model Sevsay p. 136 gives (piano accordion f-a''' and e-c'''', button accordion a-e'''' and E-c#''''), and
-  F7-G7 are dark yellow, since concert bayans with 64 right-hand notes are sold as E2-G7 (dealers' lists, not a book).
+  F7-G7 are dark yellow, since concert bayans are built with 64 right-hand notes, E to G (the maker Pigini's Bayan 58/B; 64 notes from E2 end at G7).
   Dark yellow outside F3-A6: the concert piano accordion's 41 keys (Sevsay's
   f-a'''; Blatter p. 295: 41 keys, and F3-A6 is exactly 41), since larger piano and button accordions reach further.
   Grace notes too. The row names the notes as they sound (as every row does).
@@ -1012,8 +1034,8 @@ in force (a harp part changed to celesta has no harp limits after the change):
 | Recorders (sopranino to contrabass, by id or by name; REC) | yes | yes | `REC_RANGES`, the books' band (Sevsay p. 137; Blatter p. 302 Ex. 6.42), sounding, the instrument in force; only where the clef settles the octave, or where the stored pitches are read as they stand (no octave shift); set in `checkRecorder` |
 | Accordion, right hand | yes | yes | A1's concert piano accordion F3-A6, on the key (written pitch without ottava / octave-clef shift) |
 | Accordion, left hand under free bass | yes | yes | A6, E1-C#6, on the sound |
-| Timpani | yes | yes | P1, the lowest drum's bottom to the highest drum's top: D2-A3, D2-C4 when the part names a fifth drum (its names, or a staff text such as "5 drums" or "piccolo timpano", `timpaniFifth`). MuseScore's timpani template (professional C2-D4) already holds D2-C4: this matters only for a user-edited range |
-| Harp | yes | yes | H1, a string for the note: C1-G7 by its spelling (Cb1-G#7). MuseScore's harp template (professional B0-G#7) already holds it: this matters only for a user-edited range |
+| Timpani | yes | yes | P1, the four usual drums, the lowest one's bottom to the highest one's top: D2-A3, D2-C4 when the part names a fifth drum (its names, or a staff text such as "5 drums" or "piccolo timpano", `timpaniFifth`). MuseScore's timpani template (professional C2-D4) already holds D2-C4: this matters only for a user-edited range |
+| Harp | yes | yes | H1, a string for the pitch, whatever its spelling: B0 (as Cb1) to G#7. MuseScore's harp template (professional B0-G#7) already holds it: this matters only for a user-edited range |
 | Organ with pipe-organ evidence (O1-O6) | yes | yes | `organRangeBand`: manual C2-C7, pedal (pedal staff, pedal part, feet duty) C2-G4, on the key (the octave clef taken off), an ottava's octave counted (O3). No organ template has a range: this matters only for a user-edited range |
 | Mandolin (P3, P4) | yes | yes | `pluckedRangeBand`: the lowest course as tuned to A6 (P4), sounding; the top only when the String Data's octave is settled |
 | 5-string and tenor banjo, ukulele, baritone ukulele (P3) | yes | **no** (MuseScore's; P4 left off after the sweep) | `pluckedRangeBand`: the lowest string as tuned, sounding |

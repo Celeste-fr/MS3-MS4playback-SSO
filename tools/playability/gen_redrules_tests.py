@@ -7,25 +7,32 @@ Solo Violin   1 G3 + diamond D5 (open G, octave node of the D string) -     2 D4
               3 circle C7 (stop C5, touch F5) N       4 diamond B7 (partial 6 of the E string at 5/6) -
               5 diamond Bb4 (partial 8's node on D) W   6 C5 + diamond C6 (an octave touch) W
               7 G3 B3 D4 G4 rolled W    8 not rolled R   9 diamond F3, below the G string R    10 circle B3 R
-Viola         1 diamond D7 (partial 8 of D) -   2 circle Bb5 (partial 7 of C) -
-Cello         1 circle C5 (partial 8 of C) -
+              11 circle Ab4 (only the octave of a stopped Ab3, out of reach) R   12 diamond Ab3 (no node, no such harmonic) R
+Violins       1 diamond B7 (partial 6, a section) W   2 circle E7 (partial 4 of E; partial 6 of A not needed) -
+Viola         1 diamond D7 (partial 8 of D) W   2 circle Bb5 (partial 7 of C) W   (sections: the score has winds; a soloist -)
+Cello         1 circle C5 (partial 8 of C) W, the same
 Contrabasses  1 diamond F3 (partial 9 of G at 4/9) -   2 circle A5 (partial 9 of G) -   3 D1 + D2 under div. -
-              4 D1 + A1 (unis.) W   5 B0 + A1 R
+              4 D1 + A1 (unis.) W   5 B0 + A1 W   6 Bb0 + F1 W   7 A0 + E1 R   8 circle C2 (a C string's octave) W
+              9 D1 + diamond G1 W   10 diamond G1 (partial 6 of the E string, a section) W
+Solo Contrabass 1 E1 + F1 (a fifth string, a wide stretch) W   2 diamond G1 (as above, a soloist) -
 Harp          1 F##4 N   2 B0 N, and the C1 string retuned by hand W   3 Cb4 + C5 N   4 G4 Ab4 A4 R
               5 five notes on the upper staff, the left hand free -   6 five over four R   7 A0 R
-Timpani       1 F2 -   6 D2 + F2 (F2 on the 29 inch after all) -   7 C2 W   8 C4 W   9 C#4 R   10 B1 R
+              8 C#4 held, a quarter D4 with it, then B4 + C5 R    9 the same with E4: C#4 struck as Db4 N
+              10 five over a rolled four W   11 Ab7 (G#7) N
+Timpani       1 F2 -   6 D2 + F2 (F2 on the 29 inch after all) -   7 C2 W   8 C4 W   9 C#4 W   10 B1 R
               11 E2 held four beats, D2 struck on beat 3 W
 Timpani 2     1 D2 + E2, both on the 32 inch W
 Accordion     1 F7 W   2 G7 W   3 G#7 R   4 Eb2 R
 Guitar        1 E2 + G2, no tuning stated W   2 "6=D": D2 + E2 R   3 the same rolled W
-Bass Trombone       1 B1 W   2 D1 W   3 C1 W   4 Bb0 W   5 A0 R
+Bass Trombone       1 B1 W   2 D1 W   3 C1 W   4 Bb0 W   5 A0 R   6 G1 -   7 F#1 W
 Contrabass Trombone 1 C1 W   2 D#0 R
-Tenor Trombone      1 gliss. Bb2-C3 (F attachment) W   2 gliss. F3-C4 W   3 gliss. Bb2-E3 R   4 D1 R   5 B5 W
-Tuba in Eb          1 Eb1 -   2 C#0 R
-Tuba in F           1 Bb0 W   2 F0 R
+Tenor Trombone      1 gliss. Bb2-C3 (F attachment) R   2 gliss. F3-C4 R   3 gliss. Bb2-E3 R   4 D1 R   5 B5 W
+Tuba in Eb          1 Eb1 -   2 C#0 R   3 A0 -
+Euphonium           1 E1 -   2 Eb1 W   3 Bb0 R
+Tuba in F           1 Bb0 W   2 F0 R   3 A0 W
 Baritone Horn       1 C2 W          Baritone Horn (3 valves) 1 C2 R
 Trumpet in C        1 D7 W   2 E3 R          Piccolo Trumpet  1 E3 W
-Horn in F           1 B1 [E1] W   2 F1 [Bb0] R
+Horn in F           1 B1 [E1] W   2 F1 [Bb0] R   3 Bb1 [Eb1] R
 Run: python3 tools/playability/gen_redrules_tests.py
 """
 import os
@@ -99,16 +106,21 @@ def add(name, iid, program, bars, clefs=('G',), chromatic=0, diatonic=0):
 G4 = 'G3 B3 D4 G4'
 add('Solo Violin', 'strings.violin', 40, {
     1: chord('G3 *D5'), 2: chord('D4 *E5'), 3: chord('C7', circle=True), 4: chord('*B7'), 5: chord('*Bb4'), 6: chord('C5 *C6'),
-    7: chord(G4, roll=True), 8: chord(G4), 9: chord('*F3'), 10: chord('B3', circle=True)})
+    7: chord(G4, roll=True), 8: chord(G4), 9: chord('*F3'), 10: chord('B3', circle=True),
+    11: chord('Ab4', circle=True), 12: chord('*Ab3')})
 add('Viola', 'strings.viola', 41, {1: chord('*D7'), 2: chord('Bb5', circle=True)}, ('C3',))
 add('Cello', 'strings.cello', 42, {1: chord('C5', circle=True)}, ('F',))
 add('Contrabasses', 'strings.contrabass', 43, {
     1: chord('*F3'), 2: chord('A5', circle=True), 3: text('div.') + chord('D1 D2'), 4: text('unis.') + chord('D1 A1'),
-    5: chord('B0 A1')}, ('F',))
-add('Harp', 'pluck.harp', 46, [
-    {1: chord('F##4'), 3: chord('Cb4 C5'), 4: chord('G4 Ab4 A4'), 5: chord('C4 E4 G4 B4 D5'), 6: chord('C4 E4 G4 B4 D5')},
-    {2: chord('B0'), 6: chord('C3 E3 G3 B3'), 7: chord('A0')}], ('G', 'F'))
+    5: chord('B0 A1'), 6: chord('Bb0 F1'), 7: chord('A0 E1'), 8: chord('C2', circle=True), 9: chord('D1 *G1'),
+    10: chord('*G1')}, ('F',))
 HALF = '<Rest><durationType>half</durationType></Rest>'
+QUARTER = '<Rest><durationType>quarter</durationType></Rest>'
+add('Harp', 'pluck.harp', 46, [
+    {1: chord('F##4'), 3: chord('Cb4 C5'), 4: chord('G4 Ab4 A4'), 5: chord('C4 E4 G4 B4 D5'), 6: chord('C4 E4 G4 B4 D5'),
+     8: (chord('C#4'), chord('D4', 'quarter') + QUARTER + chord('B4 C5', 'half')),
+     9: (chord('C#4'), chord('E4', 'quarter') + QUARTER + chord('B4 C5', 'half')), 10: chord('C4 E4 G4 B4 D5'), 11: chord('Ab7')},
+    {2: chord('B0'), 6: chord('C3 E3 G3 B3'), 7: chord('A0'), 10: chord('C3 E3 G3 B3', roll=True)}], ('G', 'F'))
 add('Timpani', 'drum.timpani', 47, {
     1: chord('F2', 'quarter') + '<Rest><durationType>quarter</durationType></Rest>' + HALF,
     6: chord('D2 F2'), 7: chord('C2'), 8: chord('C4'), 9: chord('C#4'), 10: chord('B1'),
@@ -118,18 +130,21 @@ add('Accordion', 'keyboard.accordion', 21, [{1: chord('F7'), 2: chord('G7'), 3: 
 add('Guitar', 'pluck.guitar.nylon-string', 24, {
     1: chord('E2 G2'), 2: text('6=D') + chord('D2 E2'), 3: chord('D2 E2', roll=True)}, ('G8vb',))
 add('Bass Trombone', 'brass.trombone.bass', 57, {
-    1: chord('B1'), 2: chord('D1'), 3: chord('C1'), 4: chord('Bb0'), 5: chord('A0')}, ('F',))
+    1: chord('B1'), 2: chord('D1'), 3: chord('C1'), 4: chord('Bb0'), 5: chord('A0'), 6: chord('G1'), 7: chord('F#1')}, ('F',))
 add('Contrabass Trombone', 'brass.trombone.contrabass', 57, {1: chord('C1'), 2: chord('D#0')}, ('F',))
 add('Tenor Trombone', 'brass.trombone.tenor', 57, {
     1: gliss('Bb2', 'C3'), 2: gliss('F3', 'C4'), 3: gliss('Bb2', 'E3'), 4: chord('D1'), 5: chord('B5')}, ('F',))
-add('Tuba in Eb', 'brass.tuba', 58, {1: chord('Eb1'), 2: chord('C#0')}, ('F',))
-add('Tuba in F', 'brass.tuba', 58, {1: chord('Bb0'), 2: chord('F0')}, ('F',))
+add('Tuba in Eb', 'brass.tuba', 58, {1: chord('Eb1'), 2: chord('C#0'), 3: chord('A0')}, ('F',))
+add('Tuba in F', 'brass.tuba', 58, {1: chord('Bb0'), 2: chord('F0'), 3: chord('A0')}, ('F',))
 add('Baritone Horn', 'brass.baritone-horn', 58, {1: chord('C2')}, ('F',))
 add('Baritone Horn (3 valves)', 'brass.baritone-horn', 58, {1: chord('C2')}, ('F',))
 add('Trumpet in C', 'brass.trumpet.c', 56, {1: chord('D7'), 2: chord('E3')})
 add('Piccolo Trumpet', 'brass.trumpet.piccolo', 56, {1: chord('E3')})
 FH = dict(semis=7, fifths=1)
-add('Horn in F', 'brass.french-horn', 60, {1: chord('B1', **FH), 2: chord('F1', **FH)}, chromatic=-7, diatonic=-4)
+add('Horn in F', 'brass.french-horn', 60, {1: chord('B1', **FH), 2: chord('F1', **FH), 3: chord('Bb1', **FH)}, chromatic=-7, diatonic=-4)
+add('Violins', 'strings.violin', 40, {1: chord('*B7'), 2: chord('E7', circle=True)})
+add('Solo Contrabass', 'strings.contrabass', 43, {1: chord('E1 F1'), 2: chord('*G1')}, ('F',))
+add('Euphonium', 'brass.euphonium', 58, {1: chord('E1'), 2: chord('Eb1'), 3: chord('Bb0')}, ('F',))
 
 body = ''.join('<Staff id="%d">%s</Staff>\n' % (i + 1, ''.join(b)) for i, b in enumerate(staves))
 path = os.path.join(OUT, 'redrules-tests.mscx')
