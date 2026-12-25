@@ -1027,7 +1027,7 @@ bool pairVoices(const QString& rawName, const QString& id, VoiceWord* upper, Voi
             return false;
       const bool female0 = w[0].rank <= 3, female1 = w[1].rank <= 3;
       if (female0 != female1 || w[0].rank > w[1].rank)
-            return false;           // "Sopranos/Tenors" (one line an octave apart, Blatter p. 383), "Altos/Sopranos"
+            return false;           // "Sopranos/Tenors" (one line for both, Blatter p. 383), "Altos/Sopranos"
       if (upper)
             *upper = w[0];
       if (lower)

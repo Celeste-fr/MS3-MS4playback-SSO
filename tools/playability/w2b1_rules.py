@@ -44,8 +44,9 @@ RULES = [
     dict(id='W2-SAX-LOW-A', instruments=SAXOPHONES, pitch='written', lo='Bb3', hi='F4', level='p/mp', kind='warning',
          text='saxophone written Bb3-F4 is hard to play p or mp (solo and section)', source='Blatter p. 127'),
     # F1 (plan-sax-recorders-v2, 2026-12-22): dark yellow, not red. Blatter p. 127 names who can attack these notes
-    # softly (exceptional players; baritone and bass more controlled in the lowest fifth); Adler p. 218 and Kennan &
-    # Grantham p. 344 say "difficult", none says no player can.
+    # softly (exceptional players; baritone and bass more controlled in the lowest fifth); Adler p. 218 has most players
+    # finding the very bottom hard to play softly; Kennan & Grantham p. 344 ("difficult") covers only the bottom two or
+    # three semitones of the soprano, alto and tenor. None says no player can.
     dict(id='W2-SAX-LOW-B', instruments=SAXOPHONES, pitch='written', lo='Bb3', hi='F4', level='soft', kind='warning',
          text='saxophone written Bb3-F4: a soft attack is very hard; only exceptional players manage it pp or softer (solo and section)',
          source='Blatter p. 127; Adler p. 218'),

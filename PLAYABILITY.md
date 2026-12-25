@@ -492,10 +492,11 @@ single player apart). Evidence and the critics' rounds: `~/MuseScore/orchestrati
 - Violin and viola, section: Sevsay p. 10 (12 / 6 / 3 / 1 / 0.5 s at pp p mf f ff) and Wagner p. 30 (his safe cases:
   8 quarters at pp-mf, 4 at f/ff up to ♩ = 72; 16 / 8 faster; the ♩ = 72 gate is our reading of "a moderate andante"
   from his Fig. I-15). Never red.
-- Violin and viola, single player: Sevsay p. 10 and 15 s (Flesch p. 64, Askenfelt 1986 p. 1011); in practice "over 15 s".
+- Violin and viola, single player: Sevsay p. 10, and 15 s from Flesch p. 64 and Askenfelt 1986 p. 1011; in practice "over 15 s".
   Never red (Flesch: longer is "used less in playing", not impossible).
 - Cello (G-VC1, owner 2026-12-22, "yes" to the violin limit as a ceiling): timed against the violin's own limits,
-  section (Sevsay p. 10 and Wagner p. 30) and single player (Sevsay p. 10 and 15 s) apart, dark yellow only. No source
+  section (Sevsay p. 10 and Wagner p. 30) and single player (Sevsay p. 10, whose longest is 12 s at pp, and the 15 s of
+  Flesch p. 64 and Askenfelt 1986 p. 1011) apart, dark yellow only. No source
   prints a cello number, but every one puts it at or below the violin's (Sevsay p. 10, Adler p. 20, Wagner p. 30, Del Mar
   p. 72, Forsyth p. 390, Widor p. 181), so this never warns on a slur any source calls fine and misses the slurs between
   the true cello limit and the violin's; the message says so. Double bass section: dark
@@ -538,13 +539,14 @@ voice ranges; Adler p. 639 has one chart for soloist and chorus.
 - G-CH1, pair names: a choir part whose raw long name holds exactly two voice words of one class, the first ranked at
   or above the second ("Sopranos/Altos", "Tenors/Basses", "Altos/Contraltos", "Coro: Soprani / Alti"; `pairVoices`),
   with a voice.* id. A note goes to a voice by its voice track, never by pitch (stems up = the upper part, stems down
-  = the lower, regardless of pitch: Sevsay p. 31, Kennan & Grantham p. 31 for string divisi, Blatter p. 18; applied to
+  = the lower: Sevsay p. 31, who adds "regardless of the actual pitches used", and Kennan & Grantham p. 31, both for
+  string divisi; Blatter p. 18, without that addition; applied to
   choir staves as our reading): a one-note chord in voice 1 is the first-named voice when voice 2 holds a chord or a
   visible rest then, a one-note chord in voice 2 the second-named when voice 1 does. Everything else is both voices
   (union: marked only outside both ranges): a chord of 2+ notes in one track (divisi, a hymnal's one-stem S+A), a
   note with no partner line (or only invisible rests), voices 3-4. So an S2 note is never tested against the alto range;
   the cost is missing alto notes above D5 inside the soprano range. Female + male pairs ("Sopranos/Tenors", one line
-  an octave apart, Blatter p. 383) and reversed names ("Altos/Sopranos") are still skipped.
+  for both, Blatter p. 383; the octave between them is our reading) and reversed names ("Altos/Sopranos") are still skipped.
 - G-CH1b: a choir part with no voice word ("Chorus", "Choir", "Coro") is skipped whole if it ever has a chord of 2+
   notes or uses more than one voice track (an SATB reduction: one voice's range would test every line).
 - G-GR1: visible grace notes are tested, with the main chord's voice. A grace note 1 or 2 semitones below a main-chord
@@ -989,8 +991,9 @@ rule (D21 stands: no printed band).
 
 **Fixes to existing code** (plan section 5):
 - F1: W2-SAX-LOW-B (written Bb3-F4 at pp or softer) dark yellow, not red: Blatter p. 127 says exceptional players
-  manage it, and the baritone and bass have more delicate attacks in the lowest fifth; Adler p. 218 and Kennan &
-  Grantham p. 344 say "difficult".
+  manage it, and the baritone and bass have more delicate attacks in the lowest fifth; Adler p. 218 has most players
+  finding the very bottom hard to play softly. The band rests on these two; Kennan & Grantham p. 344 ("difficult") covers
+  only the bottom two or three semitones of the soprano, alto and tenor.
 - F2 (`writtenTranspose`): the written-pitch rules (W2/B1 saxophones and trumpets, W5, B8, SX) take the part's own
   transposition at the tick, so a generic saxophone id named "Alto Sax" with -9 is read at the alto's written pitch; a
   part with no transposition whose wind data transposes (an import without `<transpose>`) skips them (what the player
@@ -1008,7 +1011,8 @@ rule (D21 stands: no printed band).
 **Recorders** (`Pass::checkRecorder`; kinds `recorderRange`, notation `recorderOctave`, `recorderSize`). The size by
 MusicXML id (`wind.flutes.recorder.sopranino` ... `.contrabass`), else, for the generic id or none, by name when it holds a
 family word (recorder, Blockflöte and compounds, flûte à bec, flûte douce, flauto dolce, flauto a becco, flauta dulce)
-and a size word (Blatter p. 301's table; "descant" = soprano, "treble" = alto); on the generic id the size word alone
+and a size word (Blatter p. 301's table; also "descant" = soprano and "treble" = alto, our own additions: neither word is
+in that table, and Sevsay p. 137 puts "(descant)" on the sopranino); on the generic id the size word alone
 is enough ("Alto Rec."). A size read from the name sits on MuseScore's generic recorder range, not the size's, so there
 the books' band alone decides: dark yellow outside it, never red, the row saying to choose the size (the sweep's
 "Treble Recorder" / "Alto Recorder" imports); inside it, the notes MuseScore's generic range colours (an alto's F4-B4)
@@ -1161,8 +1165,10 @@ expected rows).
 - **Limitation**: a **3-staff piano** still leaves its third staff out of K1 (the plan keeps pianos unchanged).
 
 **Not checked (no source in the four books):** pedal speed, heel / toe, alternate feet, the interval two feet can
-span, registration-change time, assistants, swell-shoe use, manual count, the default pedal octave (Blatter p. 269 and
-Adler p. 480 differ; it changes the sound, not playability), any range for electronic organs and harmoniums.
+span, registration-change time, assistants, swell-shoe use, manual count, the default pedal octave (Blatter p. 269: pedal
+music is usually expected to sound an octave lower than notated; Adler p. 480 states no default, only that +16' or +32'
+is written to go one or two octaves lower; it changes the sound, not playability), any range for electronic organs and
+harmoniums.
 
 **MuseScore's range colour**: no organ template has a range in instruments.xml, so MuseScore colours an organ note
 only in a user-edited range. With pipe evidence `checkOrgan` sets `rangeInside` from `organRangeBand` (playabilityrules.h,

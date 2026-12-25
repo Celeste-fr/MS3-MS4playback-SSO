@@ -194,11 +194,12 @@ QString inspectNatural(const StringInstrument& in, const std::vector<HarmonicNot
 //     these four measures could be played in one bow" (16 quarters) at pp–mf, "in rapid tempos two bows"
 //     (8 quarters) at f, ff. Faster = above ♩ = 72, his printed andante (Fig. I-15): our reading. Never red.
 //     Forsyth p. 343 (4 bars at pp in "moderato") and Widor p. 162 (4 bars at ppp) print no tempo and agree with Wagner.
-//   Violin and viola, single player: Sevsay p. 10 and 15 s at every tier (Flesch p. 64: a spun note
+//   Violin and viola, single player: Sevsay p. 10, and 15 s at every tier (not Sevsay's; Flesch p. 64: a spun note
 //     "varies between 1 and 15 seconds"; Askenfelt 1986 p. 1011: slowest steady bow about 15 s). Never red.
 //   Viola as violin: Sevsay and Forsyth say shorter but print no number (a miss, never a false alarm).
 //   Cello (G-VC1, owner 2026-12-22): timed against the violin's own limits (section: Sevsay p. 10 and Wagner p. 30;
-//     single player: Sevsay p. 10 and 15 s) as a lenient ceiling, never red. No source prints a cello number, but every
+//     single player: Sevsay p. 10, and the 15 s of Flesch and Askenfelt above) as a lenient ceiling, never red. No source
+//     prints a cello number, but every
 //     one puts it at or below the violin's: Sevsay p. 10 ("respectively shorter on the viola, cello and double bass"),
 //     Adler p. 20 ("a bit shorter"), Wagner p. 30 ("Violoncello and contrabass bows are shorter"), Del Mar p. 72,
 //     Forsyth p. 390 and Widor p. 181 (the same as the violin). So it misses slurs between the true cello limit and the
@@ -928,7 +929,7 @@ std::vector<VoiceWord> voiceWordList(const QString& name);
 int voiceWords(const QString& name);
 // G-CH1 PAIR NAME (gaps-plan-v2): a voice.* id and a raw long name with exactly two voice words of one class, the first
 // ranked at or above the second ("Sopranos/Altos", "Tenors/Basses", "Altos/Contraltos"). Female + male ("Sopranos/Tenors",
-// one line sung an octave apart: Blatter p. 383) and reversed names ("Altos/Sopranos") are not pairs.
+// one line for both: Blatter p. 383) and reversed names ("Altos/Sopranos") are not pairs.
 bool pairVoices(const QString& rawName, const QString& id, VoiceWord* upper, VoiceWord* lower);
 // G-CH2 MULTI-PART NAME: the raw long name split on / & + , " and " " und " " et " and line breaks has two or more
 // pieces with a part word (the voice words, barbershop "lead" and "bari"): "TENOR\nLEAD", "BARI\nBASS",
@@ -1037,7 +1038,8 @@ constexpr int REC_UNION_HI = 103;
 // a part's recorder size: an index into REC_RANGES; REC_SIZE_GENERIC = a recorder of no known size; REC_SIZE_NONE = not a
 // recorder (or the garklein, no book). By id first; by name only for the generic id or none, for no id only with a family
 // word (recorder, Blockflöte and its compounds, flûte à bec, flûte douce, flauto dolce, flauto a becco, flauta dulce), and
-// a size word in English, French, German, Italian or Spanish (Blatter p. 301's table); "descant" = soprano, "treble" = alto.
+// a size word in English, French, German, Italian or Spanish (Blatter p. 301's table). "descant" = soprano and "treble" =
+// alto are our own additions: neither word is in that table, and Sevsay p. 137 puts "(descant)" on the sopranino.
 constexpr int REC_SIZE_NONE = -1;
 constexpr int REC_SIZE_GENERIC = -2;
 int recorderSize(const QString& instrumentId, const QString& name);
