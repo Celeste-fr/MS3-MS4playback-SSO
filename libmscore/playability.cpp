@@ -5455,12 +5455,17 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
                   std::vector<int> pitches(struckSet.begin(), struckSet.end());
                   GuitarFit fit = fitGuitar(in, pitches);
                   if (pitches.size() >= 2 && !fit.assignable) {
-                        const bool red = !divisible && !gt.noRed;
+                        // red only in a tuning the score states (as G3) and when not rolled (as G1)
+                        const bool red = !divisible && !gt.noRed && gt.stated && !rolled;
                         momentRow(m, ordinary, staffName, "guitarStrings", red,
                                   QString("these notes cannot each have a string of their own in the tuning in force (%1, frets 0-%2): %3")
                                   .arg(spell).arg(GUITAR_MAX_FRET).arg(SIX)
                                   + (divisible ? QString("; a section may divide them (dark yellow; red under \"non div.\")")
-                                               : gt.noRed ? QString("; the String Data's octave is unclear (dark yellow)") : QString()));
+                                               : gt.noRed ? QString("; the String Data's octave is unclear (dark yellow)")
+                                               : rolled ? QString("; rolled, the notes can follow one another (dark yellow)")
+                                               : gt.stated ? QString()
+                                               : QString("; the score states no tuning, and the strings can be tuned higher or lower "
+                                                         "(Sevsay p. 225): dark yellow")));
                         }
                   else {
                         std::vector<const PartNote*> heldOn;
