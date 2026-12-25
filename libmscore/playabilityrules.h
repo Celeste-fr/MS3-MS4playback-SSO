@@ -458,8 +458,9 @@ bool isTimpani(const QString& instrumentId, const QString& name);
 // exactly 41 keys)
 constexpr int ACCORDION_RH_LO = 40;                 // E2
 constexpr int ACCORDION_RH_HI = 100;                // E7
-// ... and above E7 up to G7 dark yellow: concert bayans with 64 right-hand notes are sold as E2-G7 (dealers' lists of the
-// Jupiter bayan, read 2026-12-24; no book in the studies folder gives them). Red above it
+// ... and above E7 up to G7 dark yellow: concert bayans are built with 64 right-hand notes, E to G (the maker Pigini's
+// Bayan 58/B De Luxe, https://www.pigini.com/en/?p=3801, read 2026-12-24; the page names no octave: 64 notes from E2 end
+// at G7). No book in the studies folder gives them. Red above it
 constexpr int ACCORDION_RH_BAYAN_HI = 103;          // G7
 constexpr int ACCORDION_RH_CONCERT_LO = 53;         // F3
 constexpr int ACCORDION_RH_CONCERT_HI = 93;         // A6
