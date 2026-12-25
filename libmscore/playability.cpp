@@ -4483,10 +4483,19 @@ TimpaniPlan Pass::checkTimpani(Part* part, const QString& staffName, std::vector
                   for (const TimpaniNotePlan& n : np) {
                         if (n.problem == P::RANGE)
                               momentRow(m, notesOf(n.pitch), staffName, "timpani", true,
-                                        nameOf(n.pitch) + " is outside every drum (" + plainName(drums.front().lo) + QChar(0x2013)
-                                        + plainName(drums.back().hi) + ")");
+                                        nameOf(n.pitch) + " is outside every drum (" + plainName(TIMPANI_LOWEST) + QChar(0x2013)
+                                        + plainName(TIMPANI_HIGHEST) + ", Adler p. 445)");
+                        else if (n.problem == P::LOW)
+                              momentRow(m, notesOf(n.pitch), staffName, "timpani", false,
+                                        nameOf(n.pitch) + " is below D2, the 32″ drum's usual lowest note; Adler p. 445 gives the 32″ C2 in brackets");
+                        else if (n.problem == P::PICCOLO)
+                              momentRow(m, notesOf(n.pitch), staffName, "timpani", false,
+                                        nameOf(n.pitch) + " needs a piccolo timpano, above the four usual drums (Adler p. 445; Kennan & Grantham p. 228)");
                         else if (n.problem == P::NO_DRUM)
-                              momentRow(m, notesOf(n.pitch), staffName, "timpani", true, "no free drum for " + nameOf(n.pitch));
+                              momentRow(m, notesOf(n.pitch), staffName, "timpani", false,
+                                        "no drum left for " + nameOf(n.pitch) + ": the notes struck with it need the same one of the "
+                                        + QString::number(drums.size()) + " drums; needs another drum of that size or a second player, to be "
+                                        "marked in the part (Kennan & Grantham p. 229)");
                         else if (n.problem == P::RETUNE)
                               momentRow(m, notesOf(n.pitch), staffName, "timpani", false,
                                         QString("the %1 retunes from %2 to %3 in %4 (%5 s needed)").arg(drums[n.drum].size)

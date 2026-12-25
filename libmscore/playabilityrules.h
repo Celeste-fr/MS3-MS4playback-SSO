@@ -382,6 +382,10 @@ struct TimpaniDrum {
       };
 std::vector<TimpaniDrum> timpaniDrums(bool fifth);   // largest first
 constexpr double TIMPANI_RETUNE_SECONDS = 15.0;
+// the lowest and highest notes a book prints for any drum, both in brackets in Adler p. 445 Ex 12-24: C2 on the 32″, C4 on
+// the 21″ piccolo (Kennan & Grantham p. 228 and Blatter p. 211 give the 20″ to C4): red only outside them
+constexpr int TIMPANI_LOWEST = 36;                  // C2
+constexpr int TIMPANI_HIGHEST = 60;                 // C4
 // a text naming a fifth drum: "5 drums", "five timpani", "piccolo timpano", "timpano piccolo"
 bool timpaniFifthDrum(const QString& text);
 
@@ -391,7 +395,8 @@ struct TimpaniMoment {
       std::vector<double> ends;     // per pitch: the end of its longest note, seconds
       };
 struct TimpaniNotePlan {
-      enum class Problem : char { NONE, RANGE, TOO_MANY, NO_DRUM, RETUNE };
+      // RANGE: no drum in the books; LOW: under D2; PICCOLO: over the four drums' A3, no fifth drum named
+      enum class Problem : char { NONE, RANGE, LOW, PICCOLO, TOO_MANY, NO_DRUM, RETUNE };
       int pitch { 0 };
       int drum { -1 };
       Problem problem { Problem::NONE };
@@ -409,7 +414,9 @@ struct TimpaniPlan {
 // passage's pitch set, so F#2 B2 then A2 D3 is played on four drums), (3) a drum not yet used, so a
 // tuned drum keeps its tuning, (4) the drum whose middle is nearest the pitch, (5) the larger drum.
 // Pitches with fewer drums to choose from are placed first. A drum is free when it has no note
-// at this moment and its last note has ended.
+// at this moment and its last note has ended. When that leaves a pitch without a drum, every assignment of the moment's
+// pitches to different drums is tried (a drum whose written note still lasts may retune too: a retune with 0 s): the most
+// pitches placed, then the fewest retunes under 15 s, the fewest retunes, the nearest middles. NO_DRUM: none places it.
 TimpaniPlan planTimpani(const std::vector<TimpaniMoment>& moments, bool fifth);
 
 //---------------------------------------------------------

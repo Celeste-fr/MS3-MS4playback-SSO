@@ -1497,7 +1497,8 @@ TimpaniPlan planTimpani(const std::vector<TimpaniMoment>& moments, bool fifth)
                   // a drum already at the pitch
                   for (auto& np : out) {
                         if (!rangeCount(np.pitch)) {
-                              np.problem = P::RANGE;
+                              np.problem = np.pitch < TIMPANI_LOWEST || np.pitch > TIMPANI_HIGHEST ? P::RANGE
+                                           : np.pitch < drums.front().lo ? P::LOW : P::PICCOLO;
                               continue;
                               }
                         for (int d = 0; d < nd; ++d)
@@ -1592,6 +1593,57 @@ TimpaniPlan planTimpani(const std::vector<TimpaniMoment>& moments, bool fifth)
                               np.seconds = mo.start - lastEnd[best];
                               if (np.seconds + eps < TIMPANI_RETUNE_SECONDS)
                                     np.problem = P::RETUNE;
+                              }
+                        }
+                  // a pitch without a drum: every assignment of this moment's pitches to different drums
+                  if (std::any_of(out.begin(), out.end(), [](const TimpaniNotePlan& n) { return n.problem == P::NO_DRUM; })) {
+                        std::vector<int> pick(out.size(), -1), bestPick;
+                        std::vector<bool> taken(nd, false);
+                        typedef std::tuple<int, int, int, double> Cost;   // unplaced, retunes under 15 s, retunes, distance
+                        Cost bestCost;
+                        std::function<void(size_t, Cost)> place = [&](size_t i, Cost c) {
+                              if (i == out.size()) {
+                                    if (bestPick.empty() || c < bestCost) {
+                                          bestPick = pick;
+                                          bestCost = c;
+                                          }
+                                    return;
+                                    }
+                              if (!rangeCount(out[i].pitch)) {
+                                    place(i + 1, c);
+                                    return;
+                                    }
+                              for (int d = 0; d < nd; ++d) {
+                                    if (taken[d] || !holds(d, out[i].pitch))
+                                          continue;
+                                    const bool retune = tuned[d] >= 0 && tuned[d] != out[i].pitch;
+                                    const bool fast = retune && mo.start - lastEnd[d] + eps < TIMPANI_RETUNE_SECONDS;
+                                    taken[d] = true;
+                                    pick[i] = d;
+                                    place(i + 1, Cost(std::get<0>(c), std::get<1>(c) + fast, std::get<2>(c) + retune,
+                                                      std::get<3>(c) + std::fabs(out[i].pitch - drums[d].middle())));
+                                    pick[i] = -1;
+                                    taken[d] = false;
+                                    }
+                              place(i + 1, Cost(std::get<0>(c) + 1, std::get<1>(c), std::get<2>(c), std::get<3>(c)));
+                              };
+                        place(0, Cost(0, 0, 0, 0.0));
+                        for (size_t i = 0; i < out.size(); ++i) {
+                              TimpaniNotePlan& np = out[i];
+                              if (!rangeCount(np.pitch))
+                                    continue;
+                              const int d = bestPick[i];
+                              np = TimpaniNotePlan();
+                              np.pitch = mo.pitches[i];
+                              np.drum = d;
+                              if (d < 0)
+                                    np.problem = P::NO_DRUM;
+                              else if (tuned[d] >= 0 && tuned[d] != np.pitch) {
+                                    np.from = tuned[d];
+                                    np.seconds = std::max(0.0, mo.start - lastEnd[d]);
+                                    if (np.seconds + eps < TIMPANI_RETUNE_SECONDS)
+                                          np.problem = P::RETUNE;
+                                    }
                               }
                         }
                   for (size_t k = 0; k < out.size(); ++k)
