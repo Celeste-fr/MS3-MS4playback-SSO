@@ -392,7 +392,8 @@ struct TimpaniDrum {
 std::vector<TimpaniDrum> timpaniDrums(bool fifth);   // largest first
 constexpr double TIMPANI_RETUNE_SECONDS = 15.0;
 // the lowest and highest notes a book prints for any drum, both in brackets in Adler p. 445 Ex 12-24: C2 on the 32″, C4 on
-// the 21″ piccolo (Kennan & Grantham p. 228 and Blatter p. 211 give the 20″ to C4): red only outside them
+// the 21″ piccolo (Kennan & Grantham p. 228 and Blatter p. 211 give the 20″ to C4). Red only below C2; above C4 dark
+// yellow: smaller special drums exist, and no book names their top
 constexpr int TIMPANI_LOWEST = 36;                  // C2
 constexpr int TIMPANI_HIGHEST = 60;                 // C4
 // a text naming a fifth drum: "5 drums", "five timpani", "piccolo timpano", "timpano piccolo"
@@ -404,8 +405,8 @@ struct TimpaniMoment {
       std::vector<double> ends;     // per pitch: the end of its longest note, seconds
       };
 struct TimpaniNotePlan {
-      // RANGE: no drum in the books; LOW: under D2; PICCOLO: over the four drums' A3, no fifth drum named
-      enum class Problem : char { NONE, RANGE, LOW, PICCOLO, TOO_MANY, NO_DRUM, RETUNE };
+      // RANGE: below every drum; LOW: under D2; PICCOLO: over the four drums' A3, no fifth drum named; ABOVE: over C4
+      enum class Problem : char { NONE, RANGE, LOW, PICCOLO, ABOVE, TOO_MANY, NO_DRUM, RETUNE };
       int pitch { 0 };
       int drum { -1 };
       Problem problem { Problem::NONE };

@@ -1658,7 +1658,7 @@ TimpaniPlan planTimpani(const std::vector<TimpaniMoment>& moments, bool fifth)
                   // a drum already at the pitch
                   for (auto& np : out) {
                         if (!rangeCount(np.pitch)) {
-                              np.problem = np.pitch < TIMPANI_LOWEST || np.pitch > TIMPANI_HIGHEST ? P::RANGE
+                              np.problem = np.pitch < TIMPANI_LOWEST ? P::RANGE : np.pitch > TIMPANI_HIGHEST ? P::ABOVE
                                            : np.pitch < drums.front().lo ? P::LOW : P::PICCOLO;
                               continue;
                               }
