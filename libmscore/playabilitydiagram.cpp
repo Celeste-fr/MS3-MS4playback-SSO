@@ -287,7 +287,7 @@ DisplayList layoutSlide(const ChordInfo& g, double w, double h)
             y += row;
             }
       if (b.entries.empty())
-            items.push_back(text(w / 2, strip + 30, "no position", 11, IMPOSSIBLE_COLOR, 0, true));
+            items.push_back(text(w / 2, strip + 30, "no position", 11, b.caution ? OUT_OF_REACH_COLOR : IMPOSSIBLE_COLOR, 0, true));
       // the travel from the previous note's standard position
       for (const BrassEntryInfo& e : b.entries) {
             if (!e.standard || !b.hasPrevious)
@@ -308,10 +308,11 @@ DisplayList layoutSlide(const ChordInfo& g, double w, double h)
       }
 
 // one fingering's buttons: the horn's thumb, then valves 1 to n; returns the width used
-static double valveSet(DisplayList& items, double x, double y, double r, int buttons, bool horn, const BrassEntryInfo& e)
+static double valveSet(DisplayList& items, double x, double y, double r, int buttons, bool horn, const BrassEntryInfo& e,
+                       const QColor& lacking)
       {
-      QColor ink = e.playable ? HTK::INK : IMPOSSIBLE_COLOR;
-      QColor on = e.playable ? HTK::CHANGE : IMPOSSIBLE_COLOR;
+      QColor ink = e.playable ? HTK::INK : lacking;
+      QColor on = e.playable ? HTK::CHANGE : lacking;
       double gap = r * 2.5;
       double cx = x + r;
       auto button = [&](bool pressed, const QString& label) {
@@ -334,8 +335,9 @@ DisplayList layoutValves(const ChordInfo& g, double w, double h)
             return items;
       items.push_back(meta(false));
       items.push_back(text(w / 2, 14, b.note + "  " + QChar(0x2014) + "  " + b.instrument, 11, HTK::INK, 0, true));
+      const QColor lacking = b.caution ? OUT_OF_REACH_COLOR : IMPOSSIBLE_COLOR;      // a valve the instrument may lack
       if (b.entries.empty()) {
-            items.push_back(text(w / 2, 50, "no fingering", 11, IMPOSSIBLE_COLOR, 0, true));
+            items.push_back(text(w / 2, 50, "no fingering", 11, b.caution ? OUT_OF_REACH_COLOR : IMPOSSIBLE_COLOR, 0, true));
             return items;
             }
       // buttons: the instrument's valves, more when a fingering needs them
@@ -365,9 +367,9 @@ DisplayList layoutValves(const ChordInfo& g, double w, double h)
             if (b.horn)
                   items.push_back(text(colW * (i + 0.5), y - R - 6, (e.mask & HORN_THUMB) ? QString("B") + QChar(0x266D) + " side" : QString("F side"),
                                        9, HTK::FAINT, 0));
-            valveSet(items, x, y, R, n - (b.horn ? 1 : 0), b.horn, e);
+            valveSet(items, x, y, R, n - (b.horn ? 1 : 0), b.horn, e, lacking);
             QString l = e.labels.join(", ");
-            items.push_back(text(colW * (i + 0.5), y + R + 13, l, 9, e.playable ? HTK::INK : IMPOSSIBLE_COLOR, 0));
+            items.push_back(text(colW * (i + 0.5), y + R + 13, l, 9, e.playable ? HTK::INK : lacking, 0));
             }
       // the alternatives, smallEntries, in rows
       double r = std::max(3.5, std::min(6.0, R * 0.45));
@@ -383,8 +385,8 @@ DisplayList layoutValves(const ChordInfo& g, double w, double h)
                   }
             if (y + r > h)
                   break;
-            valveSet(items, x, y, r, n - (b.horn ? 1 : 0), b.horn, *e);
-            QColor c = e->playable ? HTK::FAINT : IMPOSSIBLE_COLOR;
+            valveSet(items, x, y, r, n - (b.horn ? 1 : 0), b.horn, *e, lacking);
+            QColor c = e->playable ? HTK::FAINT : lacking;
             for (int k = 0; k < std::min(2, int(e->labels.size())); ++k)
                   items.push_back(text(x, y + r + 10 + k * 10, e->labels[k], 8, c, -1));
             x += width + 12;

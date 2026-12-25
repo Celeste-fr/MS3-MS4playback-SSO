@@ -160,6 +160,7 @@ struct BrassInfo {
       QString note;                 // the note, as the chart reads it (written for transposing brass)
       int valves { 0 };             // 3, 4 or 5; 0 a trombone
       bool horn { false };          // F and B♭ sides, thumb T
+      bool caution { false };       // no standard entry, or a very low pedal, but a book has it played (dark yellow)
       std::vector<BrassEntryInfo> entries;
       bool hasPrevious { false };   // trombone: the previous note's standard position
       double previousSlot { 0 };

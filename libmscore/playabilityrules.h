@@ -822,8 +822,15 @@ std::vector<BrassEntry> brassEntries(Brass b, int attachments, int valves, int p
 int brassChartPitch(Brass b, int sounding, int transposeChromatic);
 QString slidePositionName(int side, int position, bool raised);
 QString fingeringName(int mask);
-// B5: a glissando between two sounding pitches: 0 fine, 1 only on the pedal partial (warning), 2 red;
-// why in *reason
+// B6 dark yellow: why a note the lists have no standard entry for (or only a very low pedal) is still played, by a book:
+// above the 16th partial, a second valve or a four-valve model the part does not name, the low pedals. Empty: judge by the
+// lists alone (no standard entry: red). pitch: as the lists read it (brassChartPitch); entries: the lists at it
+QString brassCaution(Brass b, bool piccolo, bool valvesStated, int pitch, const std::vector<BrassEntry>& entries);
+constexpr int BASS_TROMBONE_LOWEST = 22;            // B♭0 (Sevsay p. 106: the lowest pedal, F and G♭ attachments, position V)
+// a piccolo trumpet, by its id or name (within Brass::TRUMPET)
+bool isPiccoloTrumpet(const QString& instrumentId, const QString& name);
+// B5: a glissando between two sounding pitches: 0 fine, 1 a warning (wider than a tritone: not by the slide alone; only
+// with an F attachment the part does not name; on the pedal partial), 2 red; why in *reason
 int slideGlissando(Brass b, int attachments, int from, int to, QString* reason);
 constexpr int GLISSANDO_MAX = 6;                    // a tritone (Adler p. 347, TB17)
 

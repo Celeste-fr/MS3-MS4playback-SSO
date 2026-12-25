@@ -168,6 +168,8 @@ struct BrassPart {
       Brass type { Brass::NONE };
       int attachments { 0 };
       int valves { 0 };
+      bool valvesStated { false };  // the part names the count
+      bool piccolo { false };       // a piccolo trumpet: four valves unless the part says otherwise
       };
 
 struct BrassEntryEvent;       // checkBrassEntries
@@ -6866,8 +6868,10 @@ BrassPart Pass::brassPart(Part* part) const
             if (!bp.valves)
                   bp.valves = brassValveText(t);
             }
+      bp.valvesStated = bp.valves > 0;
+      bp.piccolo = isPiccoloTrumpet(id, name);
       if (!bp.valves)
-            bp.valves = brassValves(bp.type);
+            bp.valves = bp.piccolo ? 4 : brassValves(bp.type);      // piccolo: usually four (Kennan & Grantham p. 350)
       return bp;
       }
 
@@ -6900,9 +6904,10 @@ static QString chartNoteName(const BrassPart& bp, const Note* n)
 //   checkBrass
 //    B6: a note with no position or fingering the instrument has is red: outside every list, in
 //    a gap of the chart (the tenor's B1-E♭2 without an F attachment, Adler p. 342), or needing a
-//    valve it lacks. B5 (trombones): a glissando wider than a tritone (Adler p. 347) or whose
-//    notes share no partial in the positions offered is red; on the pedal partial a warning
-//    (Blatter p. 471). B4 (no true legato) is information: the panel shows it.
+//    valve it lacks; dark yellow where a book has instruments or players that reach it (brassCaution).
+//    B5 (trombones): a glissando whose notes share no partial is red (Blatter p. 471); dark yellow when
+//    they share one with an F attachment the part does not name, when it is wider than a tritone (not
+//    by the slide alone, Adler p. 347) and on the pedal partial (Blatter p. 471). B4 (no true legato) is information: the panel shows it.
 //---------------------------------------------------------
 
 void Pass::checkBrass(Part* part, const QString& staffName)
@@ -6918,7 +6923,11 @@ void Pass::checkBrass(Part* part, const QString& staffName)
                         continue;
                   std::vector<BrassEntry> es = noteEntries(bp, pn.note);
                   QString nm = chartNoteName(bp, pn.note);
-                  if (standardEntry(es) < 0) {
+                  const int tc = part->instrument(pn.note->tick())->transpose().chromatic;
+                  const QString caution = brassCaution(bp.type, bp.piccolo, bp.valvesStated, brassChartPitch(bp.type, pn.note->ppitch(), tc), es);
+                  if (!caution.isEmpty())
+                        momentRow(m, { &pn }, staffName, kind, false, nm + ": " + caution);
+                  else if (standardEntry(es) < 0) {
                         bool extra = false;
                         int need = 0;                 // the fewest valves an entry needs
                         for (const BrassEntry& e : es) {
@@ -7018,7 +7027,12 @@ ChordInfo Pass::inspectBrass(Chord* chord)
             list << p;
             }
       QString t = b.note + dash + b.instrument + ": " + (list.isEmpty() ? QString("none") : list.join(", "));
-      if (std0 < 0)
+      const QString caution = brassCaution(bp.type, bp.piccolo, bp.valvesStated,
+                                           brassChartPitch(bp.type, n->ppitch(), part->instrument(n->tick())->transpose().chromatic), es);
+      b.caution = !caution.isEmpty();
+      if (b.caution)
+            t += dash + caution;
+      else if (std0 < 0)
             t += dash + "no " + (slide ? "position" : "fingering") + " the instrument has";
 
       // the previous note in the voice: the slide's travel, and B4
