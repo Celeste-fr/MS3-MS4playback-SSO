@@ -138,12 +138,17 @@ int openStringIndex(const StringInstrument& in, double pitch);
 StopResult analyseStop(const StringInstrument& in, const std::vector<double>& pitches);
 // "G3 (IV) + A3 (—)": bottom note first
 QString describe(const StringInstrument& in, const std::vector<double>& pitches, const StopResult& res, const Spelling& sp);
+// S3b: the bass's notes from C1 up to its lowest string need an extension of that string or a fifth string (Kennan &
+// Grantham pp. 24-25: both reach the C below the low E). The bass so extended when a pitch lies there, else as it is
+constexpr int BASS_EXTENSION_LO = 24;               // C1
+StringInstrument withBassExtension(const StringInstrument& in, const std::vector<double>& pitches, bool* extended);
 
 //---------------------------------------------------------
 //   S7 / S8 harmonics
 //---------------------------------------------------------
 
-enum class HarmonicVerdict : char { OK, RISKY, IMPOSSIBLE };
+// NOTATION: playable, but written so that the player has to work out how (teal)
+enum class HarmonicVerdict : char { OK, NOTATION, RISKY, IMPOSSIBLE };
 
 struct HarmonicNote {
       int pitch;
@@ -989,7 +994,7 @@ constexpr const char* C3_LEGATO_WORDS = "legato";
 // colour and count); every other kind is playability. Re-tag a kind by moving it in or out of this list.
 constexpr const char* NOTATION_KINDS[] = {
       "ledger", "clef", "divisi", "firstDynamic", "technique", "accidental", "clarinetKey",
-      "stringName", "harmonicString", "harmonicLine", "vocal", "tempo", "slurRepeat",
+      "stringName", "harmonicString", "harmonicLine", "harmonicNotation", "harpSpelling", "vocal", "tempo", "slurRepeat",
       "accordionNotation", "guitarHeld", "recorderOctave", "recorderSize", "organOttava", "organSustain",
       "pluckedHeld" };
 // the guitar's row kinds (G1-G8), in order

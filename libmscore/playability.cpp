@@ -802,8 +802,8 @@ static bool isHarmonicCircle(SymId id)
 //---------------------------------------------------------
 
 // noRed: 1 "div." in a part named as one player, 2 a section's chord with neither "div." nor "non div.":
-// an impossible stop is dark yellow there, a section may divide it
-void Pass::handle(Chord* chord, int grace, const QString& staffName, const StringInstrument& in, bool div, int fifths, int noRed)
+// an impossible stop is dark yellow there, a section may divide it; 3 (set here) a rolled chord
+void Pass::handle(Chord* chord, int grace, const QString& staffName, const StringInstrument& tuned, bool div, int fifths, int noRed)
       {
       struct Item { Note* note; int pitch; double sound; bool diamond; bool circle; };
       std::vector<Item> list;
@@ -854,7 +854,7 @@ void Pass::handle(Chord* chord, int grace, const QString& staffName, const Strin
             std::vector<HarmonicNote> hl;
             for (const Item& i : list)
                   hl.push_back({ i.pitch, i.diamond, i.circle });
-            HarmonicResult h = classifyHarmonic(in, hl, sp);
+            HarmonicResult h = classifyHarmonic(tuned, hl, sp);
             if (h.harmonic) {
                   _res.harmonics++;
                   if (h.verdict == HarmonicVerdict::OK)       // MuseScore's range colours: S7/S8 judge it, both ends
@@ -862,21 +862,32 @@ void Pass::handle(Chord* chord, int grace, const QString& staffName, const Strin
                               inRange(i.note, true, true);
                   if (h.verdict != HarmonicVerdict::OK) {
                         bool bad = h.verdict == HarmonicVerdict::IMPOSSIBLE;
+                        const bool teal = h.verdict == HarmonicVerdict::NOTATION;
                         for (const Item& i : list)
-                              mark(i.note, bad ? PlayMark::IMPOSSIBLE : PlayMark::OUT_OF_REACH);
-                        addRow("harmonic", bad ? "impossible" : "risky", h.reason, h.detail);
+                              mark(i.note, bad ? PlayMark::IMPOSSIBLE : teal ? PlayMark::NOTATION : PlayMark::OUT_OF_REACH);
+                        addRow(teal ? "harmonicNotation" : "harmonic", bad ? "impossible" : teal ? "notation" : "risky", h.reason, h.detail);
+                        if (teal)
+                              _res.notation++;
                         }
                   return;
                   }
             }
 
       if (list.size() == 1) {
-            if (openStringIndex(in, list[0].sound) >= 0) {    // a quarter-sharp G is not the open G
+            if (openStringIndex(tuned, list[0].sound) >= 0) {    // a quarter-sharp G is not the open G
                   mark(list[0].note, PlayMark::OPEN);
                   _res.open++;
                   }
             return;
             }
+      // S3b: a bass's C1-E♭1 lies on an extended string or a fifth string (Kennan & Grantham pp. 24-25): a remedy, not red
+      bool extended = false;
+      std::vector<double> sounds;
+      for (const Item& i : list)
+            sounds.push_back(i.sound);
+      const StringInstrument in = withBassExtension(tuned, sounds, &extended);
+      // S2r: rolled, the notes follow one another, so no two of them need the string (or a fifth string) at one time
+      const bool rolled = chord->arpeggio() != nullptr;
       // dividing helps only when no note is impossible by itself: a note below the lowest string stays wrong
       // whoever plays it (then the chord is judged as written, red allowed)
       bool eachAlone = true;
@@ -889,6 +900,8 @@ void Pass::handle(Chord* chord, int grace, const QString& staffName, const Strin
             }
       if (!eachAlone)
             noRed = 0;
+      else if (rolled && !noRed)
+            noRed = 3;
 
       // fingering pitches: a quarter-flat G3 is below the violin's G string, a quarter-sharp G3 is
       // stopped on it
@@ -898,6 +911,15 @@ void Pass::handle(Chord* chord, int grace, const QString& staffName, const Strin
             pitches.push_back(i.sound);
       StopResult res = analyseStop(in, pitches);
 
+      const QString extension = "a note below " + plainName(tuned.strings.back()) + " needs a bass with an extension or a fifth string "
+                                "(Kennan & Grantham pp. 24-25)";
+      if (res.verdict == Verdict::PLAYABLE && extended) {
+            _res.outOfReach++;
+            for (const Item& i : list)
+                  mark(i.note, PlayMark::OUT_OF_REACH);
+            addRow("stop", "outOfReach", extension, describe(in, pitches, res, sp));
+            return;
+            }
       if (res.verdict == Verdict::PLAYABLE) {
             _res.playable++;
             // an open string only where the voicing used plays it: D4 + G4 on the violin is D4
@@ -923,6 +945,10 @@ void Pass::handle(Chord* chord, int grace, const QString& staffName, const Strin
       if (noRed == 2 && res.verdict == Verdict::IMPOSSIBLE)
             reason += QString(" (impossible for one player; a section may divide it unmarked, Sevsay p. 21; "
                               "non div. if each player is to play it)");
+      if (noRed == 3 && res.verdict == Verdict::IMPOSSIBLE)
+            reason += QString(" (rolled: playable one after another, not held together)");
+      if (extended)
+            reason += "; " + extension;
       addRow("stop", bad ? "impossible" : "outOfReach", reason, describe(in, pitches, res, sp));
       }
 
@@ -7252,9 +7278,13 @@ ChordInfo Pass::inspectBody(Chord* chord)
       for (const Item& i : list)
             pitches.push_back(i.sound);
       std::sort(pitches.begin(), pitches.end(), std::greater<double>());
-      StopResult res = analyseStop(in, pitches);
-      info.text = describe(in, pitches, res, sp) + " " + QChar(0x2014) + " " + (res.verdict == Verdict::PLAYABLE ? QString("playable") : res.reason);
-      if (res.verdict != Verdict::PLAYABLE)
+      bool extended = false;
+      const StringInstrument reach = withBassExtension(in, pitches, &extended);        // S3b
+      StopResult res = analyseStop(reach, pitches);
+      info.text = describe(reach, pitches, res, sp) + " " + QChar(0x2014) + " " + (res.verdict == Verdict::PLAYABLE ? QString("playable") : res.reason);
+      if (extended)
+            info.text += "; needs a bass with an extension or a fifth string";
+      if (res.verdict != Verdict::PLAYABLE || extended)
             return info;
       // the fingerboard: a playable stop
       info.kind = ChordInfo::Kind::STOP;
