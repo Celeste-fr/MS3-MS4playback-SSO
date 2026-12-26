@@ -522,6 +522,21 @@ static std::vector<BassSetup> bassSetups(const StringInstrument& in)
       return out;
       }
 
+QString bassLowNotesClash(const StringInstrument& in, const std::vector<double>& pitches)
+      {
+      if (in.name != "Double bass" || in.strings.empty())
+            return QString();
+      int below = 0;
+      for (double p : pitches) {
+            if (p < BASS_LOWEST)
+                  return QString();             // no bass has it at all
+            below += p < in.strings.back();
+            }
+      return below < 2 ? QString()
+                       : QString("%1 notes below %2 need the same string: a bass with an extension or a fifth string has only one that goes lower")
+                         .arg(below).arg(plainName(in.strings.back()));
+      }
+
 StringInstrument withBassExtension(const StringInstrument& in, const std::vector<double>& pitches, bool otherwise, QString* needs)
       {
       needs->clear();
@@ -757,13 +772,24 @@ static HarmOne naturalAtSounding(const StringInstrument& in, int sounding)
 // ARTIFICIAL harmonic, a notation that leaves the method to the player (Adler p. 46): the usual one touches a 4th above the
 // stop and sounds two octaves above it, so the stop is the pitch less 24. Red below the lowest string's octave (partial 2 is
 // the lowest harmonic any string, open or stopped, gives), and where only an octave touch is left and the hand cannot reach
-// the octave from the stop (reachAt: only far up the string, as Sevsay p. 55 says)
-static bool octaveTouchReach(const StringInstrument& in, int stop, double* allow)
+// the octave from the stop (reachAt: only far up the string, as Sevsay p. 55 says).
+// A touch a 5th above the stop is tested the same way on the bass only (Sevsay pp. 55-56: high positions, where the hand
+// reaches). On the others a light touch reaches a 5th even low on the string (Sevsay p. 56; Adler p. 58 Ex. 3-15 prints
+// A3 + E4 on the violin), which reachAt, a measure for two stopped notes, would deny
+static const int FIFTH_TOUCH = 7;
+
+static double touchReach(const StringInstrument& in, int stop)
       {
-      *allow = 0;
+      double allow = 0;
       for (int s : in.strings)
             if (stop >= s)
-                  *allow = std::max(*allow, reachAt(in, stop - s));
+                  allow = std::max(allow, reachAt(in, stop - s));
+      return allow;
+      }
+
+static bool octaveTouchReach(const StringInstrument& in, int stop, double* allow)
+      {
+      *allow = touchReach(in, stop);
       return *allow >= SOUNDS.at(2);
       }
 
@@ -789,11 +815,16 @@ static HarmOne circleOtherwise(const StringInstrument& in, int sounding, const S
       if (stop >= low)
             return { HarmonicVerdict::RISKY, HarmInfo(), "only as an artificial harmonic (" + how + "), stopped above " + sp.name(top)
                                                          + ": insecure, may not speak (Adler p. 46)" };
-      if (sounding - SOUNDS.at(3) >= low)
+      const int fifth = sounding - SOUNDS.at(3);
+      if (fifth >= low && (!bass || touchReach(in, fifth) >= FIFTH_TOUCH))
             return { HarmonicVerdict::RISKY, HarmInfo(), "only as an artificial harmonic touched a 5th above the stop, a real rarity (Sevsay p. 55)" };
       double allow = 0;
       if (octaveTouchReach(in, sounding - SOUNDS.at(2), &allow))
             return { HarmonicVerdict::RISKY, HarmInfo(), "only as an artificial harmonic touched an octave above the stop, far up the string (Sevsay p. 55)" };
+      if (fifth >= low)
+            return { HarmonicVerdict::IMPOSSIBLE, HarmInfo(),
+                     QString("no harmonic sounds this pitch: only a 5th (7 st) or an octave (12 st) touched above the stop would, and the hand reaches "
+                             "%1 and %2 there").arg(fmtReach(touchReach(in, fifth))).arg(fmtReach(allow)) };
       return { HarmonicVerdict::IMPOSSIBLE, HarmInfo(),
                QString("no harmonic sounds this pitch: only an octave touched above the stop would, 12 st, and the hand reaches %1 there").arg(fmtReach(allow)) };
       }
@@ -823,6 +854,35 @@ static HarmOne artificial(const StringInstrument& in, int stopped, int touched, 
       if (top >= 0 && stopped > top)
             return { HarmonicVerdict::RISKY, info, "stopped above " + sp.name(top) + " " + DASH + " insecure, may not speak" };
       return { HarmonicVerdict::OK, info, QString() };
+      }
+
+// an open string and a diamond on that same string: a natural harmonic with its string written out (Sevsay pp. 51-52;
+// Adler p. 58 prints open G3 + C4 and + D4). False when the note is no open string or the diamond none of its nodes
+static bool openAndNode(const StringInstrument& in, int plain, int touched, HarmOne* out)
+      {
+      const HarmonicTables& all = bowedTables(HARMONIC_TOP);
+      for (size_t s = 0; s < in.strings.size(); ++s) {
+            const int node = touched - plain;
+            int partial = in.strings[s] == plain ? lookupMap(nodesOf(in), node) : 0;
+            const bool listed = partial > 0;
+            if (in.strings[s] == plain && !listed)
+                  partial = lookupMap(all.nodes, node);
+            if (!partial)
+                  continue;
+            HarmOne one;
+            one.info = HarmInfo { true, int(s), partial, plain + lookupMap(all.sounds, partial) };
+            if (!listed || partial > practicalPartial(in, int(s))) {
+                  one.verdict = HarmonicVerdict::RISKY;
+                  one.reason = "a node of " + abovePractical(in, partial);
+                  }
+            else if (node == soloOnlyOf(in)) {
+                  one.verdict = HarmonicVerdict::RISKY;
+                  one.reason = QString("2/5 node ") + DASH + " solo and chamber only";
+                  }
+            *out = one;
+            return true;
+            }
+      return false;
       }
 
 // S7: an ordinary note on one string and a natural harmonic's diamond on the next, a double stop of the two. Each on a
@@ -928,6 +988,17 @@ static HarmonicResult classifyOn(const StringInstrument& in, const std::vector<H
       // a stopped note and a diamond a touch interval above: an artificial harmonic
       if (diamonds.size() == 1 && plain.size() == 1) {
             int st = plain[0].pitch, to = diamonds[0].pitch;
+            HarmOne own;
+            const bool hasOwn = !in.fretted && openAndNode(in, st, to, &own);
+            auto takeOwn = [&]() {
+                  res.verdict = own.verdict;
+                  res.reason = own.reason;
+                  res.detail = "open " + sp.name(st) + ", touch " + describeNatural(own, to, sp);
+                  };
+            if (hasOwn && own.verdict == HarmonicVerdict::OK) {
+                  takeOwn();
+                  return res;
+                  }
             if (!in.fretted && !TOUCH_NAME.count(to - st)) {
                   // no artificial touch: a note and a natural harmonic on neighbouring strings, an octave touch, or unread.
                   // Red only when a note lies below the lowest string, or nothing but an octave touch out of reach is left
@@ -938,6 +1009,8 @@ static HarmonicResult classifyOn(const StringInstrument& in, const std::vector<H
                         res.verdict = HarmonicVerdict::IMPOSSIBLE;
                         res.reason = "below the lowest string";
                         }
+                  else if (hasOwn && !(stopAndNode(in, st, to, &two) && two.verdict == HarmonicVerdict::OK))
+                        takeOwn();
                   else if (stopAndNode(in, st, to, &two) && (two.verdict == HarmonicVerdict::OK || to - st != 12 || !octaveTouchReach(in, st, &allow))) {
                         res.verdict = two.verdict;
                         res.reason = two.reason;
@@ -964,6 +1037,10 @@ static HarmonicResult classifyOn(const StringInstrument& in, const std::vector<H
                   }
             if (to > st && (!in.fretted || lookupMap(GUITAR_TOUCH, to - st))) {
                   HarmOne a = artificial(in, st, to, sp);
+                  if (hasOwn && a.verdict != HarmonicVerdict::OK) {
+                        takeOwn();
+                        return res;
+                        }
                   res.verdict = a.verdict;
                   res.reason = a.reason;
                   res.detail = describeArtificial(a, st, to, sp);
@@ -2065,21 +2142,27 @@ int raisedPartialOf(int d)
       return 0;
       }
 
-static const QRegularExpression& noAttachmentText()
-      {
-      static const QRegularExpression RE("\\b(without|no|sans|ohne)\\s+(?:an?\\s+)?(?:F[\\s-]*)?(attachments?|trigger|valve)\\b",
-                                         QRegularExpression::CaseInsensitiveOption);
-      return RE;
-      }
+// "without F attachment", "no E trigger", "without F or E attachment": captures 1 and 2 are the keys denied, none = any
+static const QString NO_ATTACHMENT = "\\b(?:without|no|sans|ohne)\\s+(?:an?\\s+)?(?:([FE])(?:\\s*(?:or|and|/)\\s*([FE]))?[\\s-]*)?";
 
-bool brassNoAttachment(const QString& text)
+bool brassNoAttachment(const QString& text, bool partName)
       {
-      return noAttachmentText().match(text).hasMatch();
+      // a name says what the instrument is, unless it leaves it open ("with or without F attachment"). A text on the staff
+      // counts only when it says nothing else, and not of a trigger or valve: "without trigger" tells the player how to play
+      static const QRegularExpression NAME("(?<!\\bor )(?<!\\band )(?<!\\bif )(?<!/)(?<!/ )" + NO_ATTACHMENT + "(?:attachments?|trigger|valve)\\b",
+                                           QRegularExpression::CaseInsensitiveOption);
+      static const QRegularExpression WHOLE("^[(\\[]?" + NO_ATTACHMENT + "attachments?[)\\].]*$", QRegularExpression::CaseInsensitiveOption);
+      const auto m = (partName ? NAME : WHOLE).match(text.simplified());
+      if (!m.hasMatch())
+            return false;
+      const QString keys = (m.captured(1) + m.captured(2)).toUpper();
+      return keys.isEmpty() || keys.contains('F');
       }
 
 int brassAttachments(const QString& named)
       {
-      const QString text = QString(named).remove(noAttachmentText());       // "without F attachment" names none
+      static const QRegularExpression DENIED(NO_ATTACHMENT + "(?:attachments?|trigger|valve)\\b", QRegularExpression::CaseInsensitiveOption);
+      const QString text = QString(named).remove(DENIED);         // "without F attachment", "without E attachment" name none
       static const QRegularExpression RE("\\b([FE])[\\s-]*(attachment|trigger|valve)\\b|\\bwith\\s+(?:an?\\s+)?([FE])\\b",
                                          QRegularExpression::CaseInsensitiveOption);
       int out = 0;
@@ -2411,8 +2494,8 @@ std::vector<BrassEntry> valveEntries(Brass b, int valves, int pitch)
             for (const ValveCell& c : rows[ref - lo].fingerings)
                   pattern.push_back(c.mask);
       const bool tuba = b == Brass::F_TUBA || b == Brass::EB_TUBA || b == Brass::CC_TUBA || b == Brass::BBB_TUBA;
-      const bool small = (b == Brass::EUPHONIUM || b == Brass::BARITONE) && rel < lo;
-      for (BrassEntry e : deriveValves(rel, valves, 0, 0, pattern, tuba || small ? 1 : BRASS_PARTIAL_LO))
+      const bool belowChart = (b == Brass::EUPHONIUM || b == Brass::BARITONE) && rel < lo;
+      for (BrassEntry e : deriveValves(rel, valves, 0, 0, pattern, tuba || belowChart ? 1 : BRASS_PARTIAL_LO))
             finish(e);
       return out;
       }
@@ -2434,6 +2517,7 @@ static int brassFundamental(Brass b)
       return fund;
       }
 
+static const int EUPHONIUM_LISTED_LOWEST = 24;        // C1, by Sevsay pp. 105 and 110 (his own staff, p. 109, starts at Bb1)
 static const int BLATTER_TUBA_LOWEST = 22;            // Bb0, the lowest note Blatter p. 182 prints for the tubas
 
 QString brassCaution(Brass b, bool piccolo, bool valvesStated, int pitch, const std::vector<BrassEntry>& entries, bool noAttachment)
@@ -2455,6 +2539,9 @@ QString brassCaution(Brass b, bool piccolo, bool valvesStated, int pitch, const 
             if (b == Brass::HORN)
                   return "a pedal tone of the B-flat side below Blatter's chart (p. 461, down to written C2); such low ones are rare in music (Kennan & "
                          "Grantham p. 128)";
+            if (b == Brass::EUPHONIUM && pitch >= EUPHONIUM_LISTED_LOWEST)
+                  return "a pedal tone with the 4th valve, below Blatter's chart (down to E1); Sevsay p. 110 likens the euphonium's range to the "
+                         "bass trombone's, whose pedals reach C1 (p. 105)";
             if (b == Brass::EUPHONIUM || b == Brass::BARITONE)
                   return "a pedal tone with the 4th valve, below Blatter's chart (down to E1); no book read lists it for this instrument (the 4th valve: "
                          "Sevsay p. 110)";

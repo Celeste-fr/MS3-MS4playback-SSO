@@ -146,6 +146,9 @@ constexpr int BASS_EXTENSION_C = 24;                // C1
 constexpr int BASS_FIFTH_STRING_B = 23;             // B0
 constexpr int BASS_LOWEST = 22;                     // Bb0
 StringInstrument withBassExtension(const StringInstrument& in, const std::vector<double>& pitches, bool otherwise, QString* needs);
+// why no such bass takes the chord although it has each note: two or more of them lie below the bass's lowest string, and
+// every one of these basses has a single string that goes lower. Empty otherwise
+QString bassLowNotesClash(const StringInstrument& in, const std::vector<double>& pitches);
 
 //---------------------------------------------------------
 //   S7 / S8 harmonics
@@ -796,8 +799,10 @@ int raisedPartialOf(int semitones);
 // a text naming a trombone attachment ("F attachment", "F trigger", "with F", "E attachment"):
 // bit 1 F, bit 2 E
 int brassAttachments(const QString& text);
-// the text says the trombone has no F attachment ("without F attachment", "no F trigger", "without attachment")
-bool brassNoAttachment(const QString& text);
+// the text says the trombone has no F attachment ("without F attachment", "no F trigger", "without attachment"). partName: a
+// name of the part, read anywhere in it but not after "or", "and" or "if"; else a text on the staff, which must say this
+// and nothing else, and of an attachment: a trigger or valve there is a playing instruction
+bool brassNoAttachment(const QString& text, bool partName);
 constexpr int ATTACH_F = 1;
 constexpr int ATTACH_E = 2;
 // a text naming the valves ("4 valves", "five-valve"): their count, else 0

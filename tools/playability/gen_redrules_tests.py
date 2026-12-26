@@ -8,6 +8,8 @@ Solo Violin   1 G3 + diamond D5 (open G, octave node of the D string) -     2 D4
               5 diamond Bb4 (partial 8's node on D) W   6 C5 + diamond C6 (an octave touch) W
               7 G3 B3 D4 G4 rolled W    8 not rolled R   9 diamond F3, below the G string R    10 circle B3 R
               11 circle Ab4 (only the octave of a stopped Ab3, out of reach) R   12 diamond Ab3 (no node, no such harmonic) R
+Solo Violin (open G)  1 G3 + diamond G5 (the open G's own 4th partial) -   2 G3 + diamond B4 -   3 G3 + diamond B5 -   4 G3 + diamond D4 -
+              5 circle Eb5 (only stop Ab3 + touch Eb4 gives it) W   6 G3 + diamond E4 (the 2/5 node) W
 Violins       1 diamond B7 (partial 6, a section) W   2 circle E7 (partial 4 of E; partial 6 of A not needed) -
 Viola         1 diamond D7 (partial 8 of D) W   2 circle Bb5 (partial 7 of C) W   (sections: the score has winds; a soloist -)
 Cello         1 circle C5 (partial 8 of C) W, the same
@@ -15,6 +17,7 @@ Contrabasses  1 diamond F3 (partial 9 of G at 4/9) -   2 circle A5 (partial 9 of
               4 D1 + A1 (unis.) W   5 B0 + A1 W   6 Bb0 + F1 W   7 A0 + E1 R   8 circle C2 (a C string's octave) W
               9 D1 + diamond G1 W   10 diamond G1 (partial 6 of the E string, a section) W
 Solo Contrabass 1 E1 + F1 (a fifth string, a wide stretch) W   2 diamond G1 (as above, a soloist) -
+              3 C1 + Eb1 (both need the one low string) R   4 circle Ab2 (a 5th touched above Db1, out of reach) R
 Harp          1 F##4 N   2 B0 N, and the C1 string retuned by hand W   3 Cb4 + C5 N   4 G4 Ab4 A4 R
               5 five notes on the upper staff, the left hand free -   6 five over four R   7 A0 R
               8 C#4 held, a quarter D4 with it, then B4 + C5 R    9 the same with E4: C#4 struck as Db4 N
@@ -29,8 +32,12 @@ Contrabass Trombone 1 C1 W   2 D#0 R
 Tenor Trombone      1 gliss. Bb2-C3 (F attachment) W   2 gliss. F3-C4 W   3 gliss. Bb2-E3 W   4 D1 R   5 B5 W
                     6 C2 W   7 Eb2 W   8 B1 W (no F attachment named)
 Tenor Trombone (without F attachment) 1 C2 R   2 B1 R   Tenor Trombone (with F attachment) 1 B1 W   2 C2 -
+Tenor Trombone 2    C2 under texts that do not say the part has none, 1 "without trigger"   2 "with or without F attachment"
+                    3 "If without F attachment, play an octave higher"   4 "8va if no F attachment"; 5 B1, "without E attachment": all W
+Tenor Trombone 3    1 C2, the text "without F attachment" R
+Tenor Trombone (with or without F attachment) 1 C2 W   (without E attachment) 1 C2 W, 2 B1 W   (no F trigger) 1 C2 R
 Tuba in Eb          1 Eb1 -   2 C#0 R   3 A0 -
-Euphonium           1 E1 -   2 Eb1 W   3 Bb0 R
+Euphonium           1 E1 -   2 Eb1 W   3 Bb0 R   4 C1 W   5 B0 W
 Tuba in F           1 Bb0 W   2 F0 R   3 A0 W
 Baritone Horn       1 C2 W          Baritone Horn (3 valves) 1 C2 R
 Trumpet in C        1 D7 W   2 E3 R          Piccolo Trumpet  1 E3 W
@@ -146,10 +153,20 @@ add('Piccolo Trumpet', 'brass.trumpet.piccolo', 56, {1: chord('E3')})
 FH = dict(semis=7, fifths=1)
 add('Horn in F', 'brass.french-horn', 60, {1: chord('B1', **FH), 2: chord('F1', **FH), 3: chord('Bb1', **FH)}, chromatic=-7, diatonic=-4)
 add('Violins', 'strings.violin', 40, {1: chord('*B7'), 2: chord('E7', circle=True)})
-add('Solo Contrabass', 'strings.contrabass', 43, {1: chord('E1 F1'), 2: chord('*G1')}, ('F',))
-add('Euphonium', 'brass.euphonium', 58, {1: chord('E1'), 2: chord('Eb1'), 3: chord('Bb0')}, ('F',))
+add('Solo Contrabass', 'strings.contrabass', 43, {1: chord('E1 F1'), 2: chord('*G1'), 3: chord('C1 Eb1'), 4: chord('Ab2', circle=True)}, ('F',))
+add('Euphonium', 'brass.euphonium', 58, {1: chord('E1'), 2: chord('Eb1'), 3: chord('Bb0'), 4: chord('C1'), 5: chord('B0')}, ('F',))
 add('Tenor Trombone (without F attachment)', 'brass.trombone.tenor', 57, {1: chord('C2'), 2: chord('B1')}, ('F',))
 add('Tenor Trombone (with F attachment)', 'brass.trombone.tenor', 57, {1: chord('B1'), 2: chord('C2')}, ('F',))
+add('Solo Violin (open G)', 'strings.violin', 40, {
+    1: chord('G3 *G5'), 2: chord('G3 *B4'), 3: chord('G3 *B5'), 4: chord('G3 *D4'), 5: chord('Eb5', circle=True), 6: chord('G3 *E4')})
+add('Tenor Trombone 2', 'brass.trombone.tenor', 57, {
+    1: text('without trigger') + chord('C2'), 2: text('with or without F attachment') + chord('C2'),
+    3: text('If without F attachment, play an octave higher') + chord('C2'), 4: text('8va if no F attachment') + chord('C2'),
+    5: text('without E attachment') + chord('B1')}, ('F',))
+add('Tenor Trombone 3', 'brass.trombone.tenor', 57, {1: text('without F attachment') + chord('C2')}, ('F',))
+add('Tenor Trombone (with or without F attachment)', 'brass.trombone.tenor', 57, {1: chord('C2')}, ('F',))
+add('Tenor Trombone (without E attachment)', 'brass.trombone.tenor', 57, {1: chord('C2'), 2: chord('B1')}, ('F',))
+add('Tenor Trombone (no F trigger)', 'brass.trombone.tenor', 57, {1: chord('C2')}, ('F',))
 
 body = ''.join('<Staff id="%d">%s</Staff>\n' % (i + 1, ''.join(b)) for i, b in enumerate(staves))
 path = os.path.join(OUT, 'redrules-tests.mscx')

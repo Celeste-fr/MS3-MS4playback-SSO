@@ -938,6 +938,11 @@ void Pass::handle(Chord* chord, int grace, const QString& staffName, const Strin
       for (const Item& i : list)
             mark(i.note, bad ? PlayMark::IMPOSSIBLE : PlayMark::OUT_OF_REACH);
       QString reason = res.reason;
+      if (res.verdict == Verdict::IMPOSSIBLE) {
+            const QString clash = bassLowNotesClash(tuned, pitches);        // S3b
+            if (!clash.isEmpty())
+                  reason = clash;
+            }
       if (noRed == 1 && res.verdict == Verdict::IMPOSSIBLE)
             reason += QString(" (under div.: impossible for one player, a section would split it)");
       // a section's unmarked chord: Adler p. 12 and Kennan & Grantham p. 31 read it as a multiple stop, Sevsay
@@ -4907,9 +4912,10 @@ void Pass::checkAccordion(Part* part, const QString& staffName)
                   }
             momentRow(m, rhRed, staffName, "accordionRange", true,
                       "outside every accordion's right-hand range, E2-G7 (piano accordion F3-A6 and E3-C7, button accordion "
-                      "A3-E7 and E2-C#7, Sevsay p. 136; 64-note bayans E2-G7)");
+                      "A3-E7 and E2-C#7, Sevsay p. 136; 64-note bayans E2-G7, the maker Pigini's Bayan 58/B)");
             momentRow(m, rhBayan, staffName, "accordionRange", false,
-                      "above E7, the highest key of the models in Sevsay p. 136: needs a 64-note bayan, E2-G7");
+                      "above E7, the highest key of the models in Sevsay p. 136: needs a 64-note bayan, E2-G7 (the maker "
+                      "Pigini's Bayan 58/B; no book read lists one)");
             momentRow(m, rhWarn, staffName, "accordionRange", false,
                       "outside the concert piano accordion's 41 keys, F3-A6 (Sevsay p. 136; Blatter p. 295); larger piano and "
                       "button accordions reach E2-E7 (Sevsay p. 136)");
@@ -6908,14 +6914,16 @@ BrassPart Pass::brassPart(Part* part) const
       QStringList texts { plainText(part->longName()), plainText(part->partName()) };
       for (const StaffName& sn : part->instrument()->longNames())
             texts << plainText(sn.name());
+      const int names = texts.size();
       int st0 = part->staff(0)->idx();
       for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
             for (Element* e : s->annotations())
                   if (e->isTextBase() && e->staffIdx() >= st0 && e->staffIdx() < st0 + part->nstaves())
                         texts << plainText(toTextBase(e)->xmlText());
-      for (const QString& t : texts) {
+      for (int i = 0; i < texts.size(); ++i) {
+            const QString& t = texts[i];
             bp.attachments |= brassAttachments(t);
-            bp.noAttachment |= brassNoAttachment(t);
+            bp.noAttachment |= brassNoAttachment(t, i < names);
             if (!bp.valves)
                   bp.valves = brassValveText(t);
             }
@@ -7470,7 +7478,8 @@ ChordInfo Pass::inspectBody(Chord* chord)
       const StringInstrument reach = withBassExtension(in, pitches, !in.section && !chord->arpeggio(), &needs);        // S3b
       const bool extended = !needs.isEmpty();
       StopResult res = analyseStop(reach, pitches);
-      info.text = describe(reach, pitches, res, sp) + " " + QChar(0x2014) + " " + (res.verdict == Verdict::PLAYABLE ? QString("playable") : res.reason);
+      const QString clash = res.verdict == Verdict::IMPOSSIBLE ? bassLowNotesClash(in, pitches) : QString();
+      info.text = describe(reach, pitches, res, sp) + " " + QChar(0x2014) + " " + (res.verdict == Verdict::PLAYABLE ? QString("playable") : clash.isEmpty() ? res.reason : clash);
       if (extended)
             info.text += "; needs " + needs;
       if (res.verdict != Verdict::PLAYABLE || extended)

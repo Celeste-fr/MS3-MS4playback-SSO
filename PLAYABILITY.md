@@ -617,10 +617,10 @@ softened rule with a case beside it that stays red. Left as they were: everythin
 | Rule | Before: red | Now | Still red |
 |---|---|---|---|
 | S5 diamond | no node of partials 2-6 | clean at the nodes a book gives the instrument (a section: up to partial 5), else dark yellow | below the lowest string; no node and a pitch no harmonic sounds (violin G3, A♭3) |
-| S6 circle | sounds no partial 2-6 | clean as S5; teal when it is an artificial harmonic; else dark yellow | below the lowest string's octave; only an octave touch out of reach would give it (violin A♭4) |
-| S7 note + diamond | any touch but m3, M3, P4, 5th | clean as a double stop with a natural harmonic on the next string; else dark yellow | either note below the lowest string; an octave touch out of reach |
+| S6 circle | sounds no partial 2-6 | clean as S5; teal when it is an artificial harmonic; else dark yellow | below the lowest string's octave; only a touch out of reach would give it (violin A♭4; bass A♭2) |
+| S7 note + diamond | any touch but m3, M3, P4, 5th | clean as an open string with its own node, or a double stop with a natural harmonic on the next string; else dark yellow | either note below the lowest string; an octave touch out of reach |
 | S2r rolled chord | two notes on one string | dark yellow | not rolled |
-| S3b double bass | below E1 in a chord or harmonic; a soloist's chord four strings cannot play | what an extension or a fifth string gives, down to B♭0: clean under div., else dark yellow | below B♭0 |
+| S3b double bass | below E1 in a chord or harmonic; a soloist's chord four strings cannot play | what an extension or a fifth string gives, down to B♭0: clean under div., else dark yellow | below B♭0; two notes below the lowest string (C1 + E♭1) |
 | H1a harp | double sharp or flat | teal, with the note to write | - |
 | H1c | B♮0, A♭7 by spelling | teal (C♭1, G♯7) | no string for the pitch |
 | H1d | one letter in two settings | teal with the respelling | no respelling (G + A♭ + A) |
@@ -651,20 +651,26 @@ softened rule with a case beside it that stays red. Left as they were: everythin
   (two octaves lower) and the touch (a 4th above the stop). A stop above Adler's highest (p. 47) and any on the bass: dark yellow. The
   lowest harmonic of any string is partial 2, so a circle below the lowest string's octave stays red.
 - **Note + diamond**: the two strings must be neighbours (Adler p. 11); a stopped note and the node within `reachAt`, an open
-  string free. An octave touch above the stop: only far up the string (Sevsay p. 55), dark yellow.
+  string free. When the note is an open string and the diamond one of that same string's nodes, that comes first (`openAndNode`):
+  the string written out under its natural harmonic (Sevsay pp. 51-52; Adler p. 58 prints open G3 + C4), e.g. G3 + G5 = partial 4,
+  sounding G5. An octave touch above the stop: only far up the string (Sevsay p. 55), dark yellow.
 - **Rolled chord**: our reading, no page: the notes follow one another, so two of them can use one string.
 - **Other basses** (`withBassExtension`): Kennan & Grantham pp. 24-25: a fifth string or an extension down to C. Del Mar
   p. 106: the fifth string is now mostly tuned to B; the four-string bass's lowest string is tuned down to B too (Kennan &
   Grantham pp. 29, 66: Respighi's Pines of Rome); Richard Strauss once writes B♭, below the five-string bass's B. Each of
   these basses is tried, for chords and harmonics, and the best verdict taken; the row names the bass. A section's unmarked
-  chord above E1 is left to dividing. A single low note alone still has no mark.
+  chord above E1 is left to dividing. Two notes below E1 (C1 + E♭1) stay red: each of these basses has one string that goes
+  lower, and the row says so (`bassLowNotesClash`). A single low note alone still has no mark.
 - **Sections and soloists** (`practicalPartial`): Kennan & Grantham p. 71 finds natural harmonics above the 5th partial
   rare in orchestral parts, the bass's apart, so a section's partial 6 and up is dark yellow;
   a soloist's stays as above. On the bass's E string Sevsay p. 49 trusts only partials 2-5: a section's
   partials 6-10 there are dark yellow. The same K&G page has Stravinsky ask for the viola's 9th and the cello's 12th
   partial: the table's top, 10, is only where our table ends.
 - **Octave touch**: Sevsay p. 55 has it only far up the string; the reach is `reachAt`, the table the stops use (12
-  semitones needed). No new number.
+  semitones needed). No new number. A circle that only a 5th touched above the stop gives (7 semitones) is tested the same
+  way on the bass alone (Sevsay pp. 55-56: high positions, where the hand reaches). On the other strings it stays dark yellow
+  without the test: a light touch reaches a 5th even low on the string (Sevsay p. 56), and Adler p. 58 Ex. 3-15 prints A3 + E4 on
+  the violin, which `reachAt` (two stopped notes) would call out of reach.
 - **Harp** (`harpResolve`, `harpRespell`; kind `harpSpelling`): Adler p. 90 Ex 4-1's lowest note is C♭1, the pitch B0.
   Blatter p. 256: a good player respells such a chord if there is time to move the pedals; Adler p. 90
   respells C♭ as B. The respelling with the fewest changed notes is given, and the pedals are planned on it. Hands: upper
@@ -684,17 +690,20 @@ softened rule with a case beside it that stays red. Left as they were: everythin
   the same pedals of the other tubas are (Blatter's chart), and hide MuseScore's own range colour (`checkBrass`, every low
   note the positions or fingerings have). Horn: Blatter's chart ends at written C2; the B♭ side alone has pedals (Sevsay
   p. 97 prints four, down to written D2; Kennan & Grantham p. 128: such low ones are rare in music), so its lowest is written
-  B1 with three valves. Euphonium: the 4th valve below the chart's E1, derived (the 4th valve: Sevsay p. 110, on the F
-  tuba); no book read lists the notes. Above partial 16: Blatter p. 458 names
+  B1 with three valves. Euphonium: the 4th valve below the chart's E1. Sevsay p. 110 likens its range to the bass
+  trombone's, whose pedals reach C1 (p. 105), so E♭1-C1 rest on those two pages (his own staff for it, p. 109, starts at
+  B♭1); B0 alone is derived (the 4th valve's low notes: p. 110, on the F tuba), no book read lists it. Above partial 16: Blatter p. 458 names
   horn, tuba and high trumpet players, no trombone or euphonium; no book names a top. Bass trombone: six F-side pedals to
   C1 (Sevsay p. 105), the pedals below the first four (B♭1-G1) for strong players, B♭0 with F and G♭ attachments (p. 106); B1: Adler p. 344,
   Kennan & Grantham p. 151. A tenor's F side has no pedals (Sevsay p. 106). Contrabass trombone: today usually an F instrument with a
   pair of valves (Sevsay p. 106); Blatter's chart is the B♭ one. Glissandos: see below.
 - **The owner's decisions of 2026-12-24**:
   - X1, the tenor trombone's B1-E♭2 with no F attachment named: dark yellow (it replaces D4's red). The row says it needs an F
-    attachment, B1 a second one in E too (Sevsay p. 105). Red only when the part's name or a text on its staves says there is
-    none ("without F attachment", "no F trigger", "without attachment": `brassNoAttachment`; French sans and German ohne with
-    the same English nouns). MuseScore itself stores nothing about attachments, so a part that says nothing is dark yellow.
+    attachment, B1 a second one in E too (Sevsay p. 105). Red only when the part says there is
+    none (`brassNoAttachment`; French sans and German ohne with the same English nouns): in its name ("without F
+    attachment", "no F trigger"), not after "or", "and" or "if" ("with or without F attachment"); or in a text on its staves
+    that says this and nothing else ("without F attachment"), and never one about a trigger or valve ("without trigger" is a
+    playing instruction). A denied E attachment is neither an E attachment nor a missing F. MuseScore itself stores nothing about attachments, so a part that says nothing is dark yellow.
   - Trombone glissandos, wide, with no shared partial, or with one only on an F attachment: dark yellow, "not one slide
     movement: needs a lip glissando or a break" (it replaces the red of 2026-10-08).
   - K1, a hand over a 10th, on the piano and on the organ: stays red (confirmed).
@@ -766,7 +775,7 @@ against the printed page, or is marked *derived* with its derivation. Sevsay wri
   octave-higher reeds, and is clean; an octave clef is the same device (a sweep of 30 real scores found a written F6
   under a G8va clef read as a red F7). Red outside E2-G7: E2-E7 is the union
   of every model Sevsay p. 136 gives (piano accordion f-a''' and e-c'''', button accordion a-e'''' and E-c#''''), and
-  F7-G7 are dark yellow, since concert bayans are built with 64 right-hand notes, E to G (the maker Pigini's Bayan 58/B; 64 notes from E2 end at G7).
+  F7-G7 are dark yellow, since concert bayans are built with 64 right-hand notes, E to G (the maker Pigini's Bayan 58/B, which the row names; 64 notes from E2 end at G7).
   Dark yellow outside F3-A6: the concert piano accordion's 41 keys (Sevsay's
   f-a'''; Blatter p. 295: 41 keys, and F3-A6 is exactly 41), since larger piano and button accordions reach further.
   Grace notes too. The row names the notes as they sound (as every row does).
@@ -1044,7 +1053,7 @@ in force (a harp part changed to celesta has no harp limits after the change):
 |---|---|---|---|
 | Bowed strings (violin, viola, cello, double bass; solo and section) | yes | **no** (MuseScore's) | the lowest string as tuned: String Data, then a scordatura text in force (S1, "below the lowest string"); a natural or artificial harmonic S7/S8 approves is inside on both ends |
 | Guitar (G1-G8 family) | yes | yes | G3 the lowest string, G4 the highest string + 20 frets, as tuned (String Data, "6=D" texts, scordatura); a harmonic G7 recognises is inside on both ends |
-| Woodwinds and brass with a T1 range in `playabilitywinds.h` (piccolo, flute, alto flute, oboe, English horn, clarinets in Bb / A / Eb, bass clarinet, bassoon, contrabassoon, sopranino to contrabass saxophones (tops: sopranino and bass written Eb6, F3; contrabass Bb3-F6, F4), horn, trumpets in Bb / C, cornet, flugelhorn, Eb bass trumpet, trombones (tenor, bass, alto), tubas, euphonium) | yes | yes | T1, rangeLo-rangeHi, sounding |
+| Woodwinds and brass with a T1 range in `playabilitywinds.h` (piccolo, flute, alto flute, oboe, English horn, clarinets in Bb / A / Eb, bass clarinet, bassoon, contrabassoon, sopranino to contrabass saxophones (tops: sopranino and bass written Eb6, F3; contrabass Bb3-F6, F4), horn, trumpets in Bb / C, cornet, flugelhorn, Eb bass trumpet, trombones (tenor, bass, alto), tubas, euphonium) | yes | yes | T1, rangeLo-rangeHi, sounding; for brass the low end also covers every note with a standard slide position or fingering (`checkBrass`), e.g. the E♭ tuba's B0-A0, below T1 |
 | Choir parts (R6: a choir name, one voice word, voice.soprano / mezzo-soprano / alto / tenor / baritone / bass; a pair name such as "Sopranos/Altos", G-CH1; not a voiceless "Chorus" holding several lines, G-CH1b) | yes | yes | `R6_RANGES` (e.g. sopranos Bb3-A5); on a pair staff the band of the note's voice by voice track, both voices' (either range) where the voice is not known; set in `checkChoirRange` |
 | Recorders (sopranino to contrabass, by id or by name; REC) | yes | yes | `REC_RANGES`, the books' band (Sevsay p. 137; Blatter p. 302 Ex. 6.42), sounding, the instrument in force; only where the clef settles the octave, or where the stored pitches are read as they stand (no octave shift); set in `checkRecorder` |
 | Accordion, right hand | yes | yes | A1's concert piano accordion F3-A6, on the key (written pitch without ottava / octave-clef shift) |
@@ -1061,7 +1070,8 @@ D, alto clarinet, basset horn, contra-alto and contrabass clarinets, C and Bb ba
 mellophone), the garklein and a recorder of unknown size, a recorder whose octave the clef does not settle when a
 shift is assumed, other early winds, the cello's slur timing (G-VC1 is a bow length, not a range), the accordion's standard (Stradella) bass, keyboards (K1 is a span
 check; electronic organs, harmoniums and organs without pipe-organ evidence included), mallets and chimes, the top of the bowed strings, and any instrument the checker does not know. Brass fingering
-rows (B4-B6: no slide position or fingering) are marks, not a range: they show as before but give no limit.
+rows (B6: no slide position or fingering) are marks and give no limit themselves, but a note that has a standard position or
+fingering counts as inside at the low end (`checkBrass`; not at the top, and only while the part's first instrument is in force).
 
 ## Saxophone altissimo, SX1-SX7, and recorders, REC (2026-12-22)
 
