@@ -4415,8 +4415,16 @@ void TestPlayability::sweepHands()
             QVERIFY2(handText(t) == -1, t);
       MasterScore* score = readScore(DIR + "sweep-hands.mscx");
       QVERIFY(score);
-      compare(kindRows(Playability::analyse(score), { "span" }), QStringList {
-            "18 | Piano | span | impossible | C2 + C3 + G4 + E5", "19 | Piano | span | impossible | C2 + C3 + G4 + E5" });
+      // bars 1-17: a text at the other staff's chord; 18-22: at its own, at an earlier chord, a name
+      std::set<int> red, want;
+      for (const PlayabilityRow& row : Playability::analyse(score).rows)
+            if (row.kind == "span") {
+                  QCOMPARE(row.verdict, QString("impossible"));
+                  red.insert(row.bar);
+                  }
+      for (int bar = 1; bar <= 17; ++bar)
+            want.insert(bar);
+      QCOMPARE(red, want);
       delete score;
       }
 
@@ -4587,6 +4595,12 @@ void TestPlayability::sweepNames()
       compare(red, want);
       QVERIFY2(others.isEmpty(), qPrintable(others.join(" / ")));
       delete score;
+
+      // the name is the first instrument's: the oboe it changes to keeps its checks
+      score = readScore(DIR + "sweep-change.mscx");
+      QVERIFY(score);
+      compare(kindRows(Playability::analyse(score), { "dynamic" }), QStringList { "2 | Timpani | dynamic | impossible | D4" });
+      delete score;
       }
 
 //---------------------------------------------------------
@@ -4595,12 +4609,6 @@ void TestPlayability::sweepNames()
 //---------------------------------------------------------
 
 void TestPlayability::dump()
-
-      // the name is the first instrument's: the oboe it changes to keeps its checks
-      score = readScore(DIR + "sweep-change.mscx");
-      QVERIFY(score);
-      compare(kindRows(Playability::analyse(score), { "dynamic" }), QStringList { "2 | Timpani | dynamic | impossible | D4" });
-      delete score;
       {
       const QString path = qEnvironmentVariable("PLAYABILITY_DUMP");
       if (path.isEmpty())

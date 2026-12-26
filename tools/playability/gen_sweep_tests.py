@@ -65,25 +65,23 @@ def write(fname, parts):
     print('wrote', fname)
 
 
-# 1. sweep-hands: each bar gives the lower staff to the right hand, then back by one form of the left hand's text (LEFT) or the
-# upper staff to the left hand, then back by one of the right hand's (RIGHT), before C2 + C3 under G4 + E5: clean. The last two
-# bars stay red: "m.d." with nothing after it, and "L. H. Smith", a name, no hand
+# 1. sweep-hands: G4 + E5 over C2 + C3. A hand text at the wrong staff's chord puts both in one hand: red, one bar for each form
+# (LEFT over the upper staff, RIGHT over the lower), which also shows that it is read. Then clean: "m.g." at the lower staff;
+# "m.d." at the chord before (nobody writes where it ends); "m.g." on the upper staff in the bar before; "L. H. Smith", no hand
 LEFT = ['m.g.', '(m.g.)', 'm. g.', 'MG', 'm.g. très en dehors', 'l.H.', 'linke Hand', 'left hand', 'mano sinistra', 'la main gauche', 'm.s.']
 RIGHT = ['m.d.', 'r.H.', 'rechte Hand', 'Right hand', 'la mano destra', 'main droite']
 
 
 def hands():
-    top, low = [], []
-    for t in LEFT:
-        top.append(QUARTER + chord('G4 E5', 'quarter') + HALF)
-        low.append(text('m.d.') + chord('G3', 'quarter') + text(t) + chord('C2 C3', 'quarter') + HALF)
-    for t in RIGHT:
-        top.append(text('l.h.') + chord('G3', 'quarter') + text(t) + chord('G4 E5', 'quarter') + HALF)
-        low.append(text('l.h.') + QUARTER + chord('C2 C3', 'quarter') + HALF)
-    for t in (None, 'L. H. Smith'):
-        top.append(QUARTER + chord('G4 E5', 'quarter') + HALF)
-        low.append(text('m.d.') + chord('G3', 'quarter') + (text(t) if t else '') + chord('C2 C3', 'quarter') + HALF)
-    write('sweep-hands.mscx', [part('Piano', 'keyboard.piano', 0, [top, low], ('G', 'F'))])
+    up, down = chord('G4 E5', 'quarter'), chord('C2 C3', 'quarter')
+    bars = [(QUARTER + text(t) + up + HALF, QUARTER + down + HALF) for t in LEFT]
+    bars += [(QUARTER + up + HALF, QUARTER + text(t) + down + HALF) for t in RIGHT]
+    bars += [(QUARTER + up + HALF, QUARTER + text('m.g.') + down + HALF),
+             (QUARTER + up + HALF, text('m.d.') + chord('G3', 'quarter') + down + HALF),
+             (text('m.g.') + chord('G3', 'quarter') + QUARTER + HALF, REST),
+             (QUARTER + up + HALF, QUARTER + down + HALF),
+             (QUARTER + text('L. H. Smith') + up + HALF, QUARTER + down + HALF)]
+    write('sweep-hands.mscx', [part('Piano', 'keyboard.piano', 0, [[b[0] for b in bars], [b[1] for b in bars]], ('G', 'F'))])
 
 
 # 2. sweep-cue: 1 a cue (small, playback off, a rest in the other voice): clean   2 the same notes small only: marked
@@ -177,13 +175,13 @@ KEEP = [('MusicXML Part', 'brass.cornet.soprano', 'E3'), ('Midi_57', 'brass.trum
         ('Pauke, Percussion', 'drum.timpani', 'B1'), ('Percussion', 'drum.timpani', 'B1'), ('Cornetta', 'brass.cornet.soprano', 'E3'),
         ('Trombe e Timpani', 'drum.timpani', 'B1'), ('Trombone II o Voce', 'brass.trombone', 'D1'), ('Bass', 'brass.trombone', 'A0'),
         ('Basso', 'brass.tuba', 'D-1'), ('Solo Arpa', 'pluck.harp', 'A0')]
+
+
 # sweep-change: a part named Timpani that changes to an oboe in bar 2: D4 at pp there is red, whatever the part's name
 def change():
     to = ('<InstrumentChange><Instrument id="oboe"><longName>Timpani</longName><trackName>Oboe</trackName><instrumentId>wind.reed.oboe'
           '</instrumentId><Channel><program value="68"/></Channel></Instrument><text>To Oboe</text></InstrumentChange>')
     write('sweep-change.mscx', [part('Timpani', 'drum.timpani', 47, [[chord('C3'), to + chord('D4')]], ('F',), dyn='<Dynamic><subtype>pp</subtype></Dynamic>')])
-
-
 
 
 def names():
@@ -198,6 +196,6 @@ trumpets()
 englishhorn()
 rolls()
 dynamics()
-change()
 organ()
 names()
+change()

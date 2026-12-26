@@ -139,7 +139,8 @@ struct PartNote {
       int hand;                     // the staff of the part it is shown on (cross-staff moves followed): 0 upper
       bool attack;                  // not tied from before
       int own;                      // the staff it is written on (a hand text, L.H. / R.H., sets both)
-      bool pinned;                  // a hand text gives it to that hand (K1 keeps it there)
+      bool pinned;                  // a hand text stands at this chord: it is in that hand (K1, H2 keep it there)
+      bool texted;                  // a hand text before it may still give it to that hand (handTexts)
       bool rolled { false };        // struck one after another without an arpeggio sign on its staff's shown chords (partMoments)
       };
 
@@ -194,7 +195,8 @@ class Pass {
       std::map<int, std::vector<std::pair<int, int>>> _slurs;     // track -> [from, to]
       std::map<int, std::vector<HairpinSpan>> _hairpins;          // staff -> hairpins
       bool _spanners { false };                                   // collected
-      mutable std::map<Part*, std::map<const Chord*, int>> _handTexts;     // handTexts, per part
+      struct HandAt { int hand; bool here; };                     // here: the text stands at this chord
+      mutable std::map<Part*, std::map<const Chord*, HandAt>> _handTexts;  // handTexts, per part
       int _orchestra { -1 };                                      // orchestraLayout, -1 = not yet known
       std::set<const Chord*> _cues;                               // cueChord
       bool _cuesRead { false };
@@ -245,7 +247,7 @@ class Pass {
                   const QString& reason, const QString& notes);
       // harp, timpani, keyboards (diagrams-spec-htk.md)
       std::vector<PartMoment> partMoments(Part* part);
-      const std::map<const Chord*, int>& handTexts(Part* part) const;
+      const std::map<const Chord*, HandAt>& handTexts(Part* part) const;
       void momentRow(const PartMoment& m, const std::vector<const PartNote*>& on, const QString& staff, const QString& kind,
                      bool red, const QString& reason);
       std::vector<HarpPlan> checkHarp(Part* part, const QString& staffName);
@@ -1277,13 +1279,14 @@ static bool organSkip(Part* part)
       }
 
 // The hand a hand text (L.H., R.H., m.s., m.d., m.g.: handText) gives the chords of the voice it is written in: from
-// its tick on, until the next hand text of that voice or a rest longer than a measure.
-const std::map<const Chord*, int>& Pass::handTexts(Part* part) const
+// its tick on, until the next hand text of that voice or a rest longer than a measure. Nobody writes where a hand text
+// ends, so only the chord it stands at (here) is surely in that hand: K1 and H2 divide the later ones freely.
+const std::map<const Chord*, Pass::HandAt>& Pass::handTexts(Part* part) const
       {
       auto found = _handTexts.find(part);
       if (found != _handTexts.end())
             return found->second;
-      std::map<const Chord*, int>& out = _handTexts[part];
+      std::map<const Chord*, HandAt>& out = _handTexts[part];
       std::map<int, std::vector<std::pair<int, int>>> events;     // track -> [tick, hand]
       for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
             for (Element* e : s->annotations()) {
@@ -1303,12 +1306,15 @@ const std::map<const Chord*, int>& Pass::handTexts(Part* part) const
                   const int tick = s->tick().ticks();
                   if (hand >= 0 && end >= 0 && tick - end > s->measure()->ticks().ticks())
                         hand = -1;
-                  while (next < ev.second.size() && ev.second[next].first <= tick)
+                  bool here = false;
+                  while (next < ev.second.size() && ev.second[next].first <= tick) {
                         hand = ev.second[next++].second;
+                        here = true;
+                        }
                   if (hand >= 0) {
-                        out[toChord(e)] = hand;
+                        out[toChord(e)] = { hand, here };
                         for (Chord* g : toChord(e)->graceNotes())
-                              out[g] = hand;
+                              out[g] = { hand, here };
                         }
                   end = tick + toChord(e)->actualTicks().ticks();
                   }
@@ -1361,7 +1367,7 @@ std::vector<PartMoment> Pass::partMoments(Part* part)
       std::map<std::pair<int, int>, PartMoment> byKey;
       std::vector<std::pair<int, const Chord*>> hiddenRolls;        // tick, a chord of hidden notes with an arpeggio
       int first = part->staff(0)->idx();
-      const std::map<const Chord*, int>& texts = handTexts(part);
+      const std::map<const Chord*, HandAt>& texts = handTexts(part);
       for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest)) {
             for (int track = part->startTrack(); track < part->endTrack(); ++track) {
                   Element* e = s->element(track);
@@ -1376,7 +1382,7 @@ std::vector<PartMoment> Pass::partMoments(Part* part)
                         hiddenRolls.push_back({ tick, c });
                   auto text = texts.find(c);
                   if (text != texts.end())
-                        hand = own = text->second;
+                        hand = own = text->second.hand;
                   auto add = [&](Chord* ch, int grace, int sub, int end) {
                         PartMoment& m = byKey[{ tick, sub }];
                         m.tick = tick;
@@ -1389,7 +1395,8 @@ std::vector<PartMoment> Pass::partMoments(Part* part)
                                     const Chord* lc = n->lastTiedNote()->chord();
                                     e2 = (lc->tick() + lc->actualTicks()).ticks();
                                     }
-                              m.notes.push_back({ n, ch, grace, e2, hand, n->tieBack() == nullptr, own, text != texts.end() });
+                              m.notes.push_back({ n, ch, grace, e2, hand, n->tieBack() == nullptr, own,
+                                                  text != texts.end() && text->second.here, text != texts.end() });
                               }
                         };
                   const QVector<Chord*>& graces = c->graceNotes();
@@ -4752,8 +4759,8 @@ static HandSplit splitAt(const PartMoment& m, const std::vector<const PartNote*>
       return out;
       }
 
-// the best division by pitch of the struck notes (ascending) between the hands, keeping the hand texts' notes in their
-// hands (the one whose wider hand is narrowest, then the fewest notes moved); false when no division keeps them
+// the best division by pitch of the struck notes (ascending) between the hands, keeping the notes a hand text stands
+// at in its hand (the one whose wider hand is narrowest, then the fewest notes moved); false when no division keeps them
 static bool bestHands(const PartMoment& m, const std::vector<const PartNote*>& struck, HandSplit* best)
       {
       bool found = false;
@@ -4892,7 +4899,7 @@ void Pass::checkAccordion(Part* part, const QString& staffName)
       std::vector<PartMoment> moments = partMoments(part);
       for (PartMoment& m : moments)
             for (PartNote& pn : m.notes)
-                  pn.hand = (pn.pinned ? pn.own >= 1 : leftStaff[std::min(std::max(pn.own, 0), nst - 1)]) ? 1 : 0;
+                  pn.hand = (pn.texted ? pn.own >= 1 : leftStaff[std::min(std::max(pn.own, 0), nst - 1)]) ? 1 : 0;
       // the clef in force where a note is shown (cross-staff moves followed)
       auto clefOf = [&](const PartNote& pn) {
             const int vs = std::min(std::max(pn.chord->vStaffIdx() - first, 0), nst - 1);
