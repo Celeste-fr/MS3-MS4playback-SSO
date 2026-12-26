@@ -2065,8 +2065,21 @@ int raisedPartialOf(int d)
       return 0;
       }
 
-int brassAttachments(const QString& text)
+static const QRegularExpression& noAttachmentText()
       {
+      static const QRegularExpression RE("\\b(without|no|sans|ohne)\\s+(?:an?\\s+)?(?:F[\\s-]*)?(attachments?|trigger|valve)\\b",
+                                         QRegularExpression::CaseInsensitiveOption);
+      return RE;
+      }
+
+bool brassNoAttachment(const QString& text)
+      {
+      return noAttachmentText().match(text).hasMatch();
+      }
+
+int brassAttachments(const QString& named)
+      {
+      const QString text = QString(named).remove(noAttachmentText());       // "without F attachment" names none
       static const QRegularExpression RE("\\b([FE])[\\s-]*(attachment|trigger|valve)\\b|\\bwith\\s+(?:an?\\s+)?([FE])\\b",
                                          QRegularExpression::CaseInsensitiveOption);
       int out = 0;
@@ -2423,7 +2436,7 @@ static int brassFundamental(Brass b)
 
 static const int BLATTER_TUBA_LOWEST = 22;            // Bb0, the lowest note Blatter p. 182 prints for the tubas
 
-QString brassCaution(Brass b, bool piccolo, bool valvesStated, int pitch, const std::vector<BrassEntry>& entries)
+QString brassCaution(Brass b, bool piccolo, bool valvesStated, int pitch, const std::vector<BrassEntry>& entries, bool noAttachment)
       {
       if (b == Brass::NONE)
             return QString();
@@ -2465,9 +2478,10 @@ QString brassCaution(Brass b, bool piccolo, bool valvesStated, int pitch, const 
       if (b == Brass::CONTRABASS_TROMBONE && pitch > slideFundamental(SlideChart::CONTRABASS, 0)
           && pitch < slideFundamental(SlideChart::CONTRABASS, 0) + 12 - 6)
             return "not on a B-flat contrabass trombone without valves; today's standard one is in F with two attachments (Sevsay p. 106)";
-      if (!TENOR_TROMBONE_GAP_RED && b == Brass::TENOR_TROMBONE && pitch > slideFundamental(SlideChart::TENOR, 0)
+      // the owner, 2026-12-24: dark yellow unless the part says it has no attachment
+      if (!noAttachment && b == Brass::TENOR_TROMBONE && pitch > slideFundamental(SlideChart::TENOR, 0)
           && pitch < slideFundamental(SlideChart::TENOR, 0) + 12 - 6)
-            return pitch == slideFundamental(SlideChart::TENOR, 0) + 1 ? "needs an E attachment beside the F attachment (Sevsay p. 105)"
+            return pitch == slideFundamental(SlideChart::TENOR, 0) + 1 ? "needs an F attachment and a second one, in E (Sevsay p. 105)"
                                                                        : "needs an F attachment, which the part does not name (Sevsay p. 105)";
       if (b == Brass::BARITONE && !valvesStated)
             for (const BrassEntry& e : entries)
@@ -2478,10 +2492,11 @@ QString brassCaution(Brass b, bool piccolo, bool valvesStated, int pitch, const 
 
 int slideGlissando(Brass b, int attachments, int from, int to, QString* reason)
       {
+      static const QString NOT_ONE = "not one slide movement: needs a lip glissando or a break";
       int w = std::abs(to - from);
       if (w > GLISSANDO_MAX) {
-            *reason = QString("a slide glissando of %1 semitones, wider than a tritone").arg(w);
-            return GLISSANDO_WIDE;
+            *reason = QString("a glissando of %1 semitones, wider than a tritone; ").arg(w) + NOT_ONE + " (Adler p. 347)";
+            return 1;
             }
       std::vector<BrassEntry> a = slideEntries(b, attachments, from), z = slideEntries(b, attachments, to);
       bool pedalOnly = false, withF = false;
@@ -2501,11 +2516,12 @@ int slideGlissando(Brass b, int attachments, int from, int to, QString* reason)
             return 1;
             }
       if (withF) {
-            *reason = "a slide glissando only with an F attachment (Blatter p. 471)";
-            return GLISSANDO_F_ONLY;
+            *reason = "only an F attachment, which the part does not name, has a partial that holds both notes; without it " + NOT_ONE
+                      + " (Blatter p. 471)";
+            return 1;
             }
-      *reason = "no partial holds both notes of the slide glissando";
-      return GLISSANDO_NO_PARTIAL;
+      *reason = "no partial holds both notes; " + NOT_ONE + " (Blatter p. 471; Adler p. 347)";
+      return 1;
       }
 
 

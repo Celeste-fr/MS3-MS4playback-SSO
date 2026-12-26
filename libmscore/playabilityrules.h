@@ -436,11 +436,8 @@ TimpaniPlan planTimpani(const std::vector<TimpaniMoment>& moments, bool fifth);
 //---------------------------------------------------------
 
 constexpr int KEYBOARD_NINTH = 14;
-constexpr int KEYBOARD_TENTH = 16;
+constexpr int KEYBOARD_TENTH = 16;                  // more is red, piano and organ (the owner, confirmed 2026-12-24)
 constexpr int KEYBOARD_OCTAVE = 12;
-// over a 10th: red (the owner's K1; false: dark yellow). The organ's manuals have their own switch
-constexpr bool KEYBOARD_OVER_TENTH_RED = true;
-constexpr bool ORGAN_OVER_TENTH_RED = true;
 // a keyboard with a grand staff: piano, harpsichord, celesta, clavichord, organ, harmonium,
 // virginal (not accordions); harp, timpani by their MusicXML id, else the name
 bool isKeyboard(const QString& instrumentId, const QString& name);
@@ -799,6 +796,8 @@ int raisedPartialOf(int semitones);
 // a text naming a trombone attachment ("F attachment", "F trigger", "with F", "E attachment"):
 // bit 1 F, bit 2 E
 int brassAttachments(const QString& text);
+// the text says the trombone has no F attachment ("without F attachment", "no F trigger", "without attachment")
+bool brassNoAttachment(const QString& text);
 constexpr int ATTACH_F = 1;
 constexpr int ATTACH_E = 2;
 // a text naming the valves ("4 valves", "five-valve"): their count, else 0
@@ -842,20 +841,15 @@ QString fingeringName(int mask);
 // B6 dark yellow: why a note the lists have no standard entry for (or only a very low pedal) is still played, by a book:
 // above the 16th partial, a second valve or a four-valve model the part does not name, the low pedals. Empty: judge by the
 // lists alone (no standard entry: red). pitch: as the lists read it (brassChartPitch); entries: the lists at it
-QString brassCaution(Brass b, bool piccolo, bool valvesStated, int pitch, const std::vector<BrassEntry>& entries);
+// noAttachment: the part says it has none (brassNoAttachment): the tenor trombone's B1-E♭2 stay red
+QString brassCaution(Brass b, bool piccolo, bool valvesStated, int pitch, const std::vector<BrassEntry>& entries, bool noAttachment = false);
 constexpr int BASS_TROMBONE_LOWEST = 22;            // B♭0 (Sevsay p. 106: the lowest pedal, F and G♭ attachments, position V)
 // a piccolo trumpet, by its id or name (within Brass::TRUMPET)
 bool isPiccoloTrumpet(const QString& instrumentId, const QString& name);
-// B5: a glissando between two sounding pitches: 0 fine, 1 a warning (on the pedal partial), 2 red, or what the three
-// constants below say; why in *reason
+// B5: a glissando between two sounding pitches: 0 fine, 1 dark yellow: on the pedal partial, or not one slide movement (wider
+// than a tritone, no shared partial, or one only with an F attachment the part does not name; never red, the owner,
+// 2026-12-24); why in *reason
 int slideGlissando(Brass b, int attachments, int from, int to, QString* reason);
-// what it returns for one wider than a tritone, one whose notes share no partial, and one that shares a partial only with an
-// F attachment the part does not name: 2 red (the owner, 2026-10-08), 1 dark yellow
-constexpr int GLISSANDO_WIDE = 2;
-constexpr int GLISSANDO_NO_PARTIAL = 2;
-constexpr int GLISSANDO_F_ONLY = 2;
-// the tenor trombone's B1-E♭2 with no F attachment named: red (the owner's D4); false: dark yellow
-constexpr bool TENOR_TROMBONE_GAP_RED = true;
 constexpr int GLISSANDO_MAX = 6;                    // a tritone (Adler p. 347, TB17)
 
 // G7 ledger lines (SPEC-g7g8, owner-approved 2026-10-11), counted from the note's displayed staff line on

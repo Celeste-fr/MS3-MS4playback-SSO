@@ -160,9 +160,9 @@ headless test scores and their checked results are the parity tests.
   no attachment always; F on the bass trombone or when named (the tenor shows F as extras, D4); E
   only when named; F positions named I II III IV VI VII (D3). Attachments and valve counts come from
   the part's names or a staff text ("F attachment", "with F", "4 valves"). Red (B6): no position or
-  fingering the instrument has (a chart gap, the tenor's B1–E♭2 without F, a valve it lacks), unless a book has it
+  fingering the instrument has (a chart gap, a valve it lacks, the tenor's B1–E♭2 when the part says it has no F attachment), unless a book has it
   played (`brassCaution`, dark yellow: "Red rules" below). B5: a slide glissando wider than a
-  tritone or with no shared partial red, on the pedal partial a warning. B4: slurred notes whose slide moves with the pitch are "no true legato"
+  tritone, with no shared partial or on the pedal partial a warning, never red (2026-12-24). B4: slurred notes whose slide moves with the pitch are "no true legato"
   in the panel (information). The horn is read as in F whatever its key; trumpets at written pitch.
   Rows of kind `slide`, `valves`, `glissando`. The panel shows the slide strip (standard filled,
   alternatives outlined, extras faint, the travel from the previous note) or the valve buttons
@@ -613,7 +613,7 @@ An audit of every red against its source found reds on music that a book prints 
 rule: red only where nobody can play it; dark yellow where it is hard or needs a remedy; teal where it is playable but
 written so that it misleads. Test `redRules` (`redrules-tests.mscx`, `tools/playability/gen_redrules_tests.py`): each
 softened rule with a case beside it that stays red. Left as they were: everything the owner chose (the bassoon trills of
-W5-D10 / D11, mandolin, recorder, W1-W6, T1), K1 (keyboard span) and the tenor trombone's B1-E♭2.
+W5-D10 / D11, mandolin, recorder, W1-W6, T1) and K1 (keyboard span).
 
 | Rule | Before: red | Now | Still red |
 |---|---|---|---|
@@ -634,6 +634,8 @@ W5-D10 / D11, mandolin, recorder, W1-W6, T1), K1 (keyboard span) and the tenor t
 | V5 horn | below written C2 | written B1 dark yellow | written B♭1 and below |
 | Euphonium | E♭1 and lower | to B0 with the 4th valve dark yellow | below; with three valves |
 | X2, X3 bass trombone | B1; D1 and lower | dark yellow to B♭0 (F♯1-E♭1 too, clean before) | below B♭0; a tenor's D1 |
+| X1 tenor trombone | B1-E♭2, no F attachment named | dark yellow: needs an F attachment (B1 a second one) | when the part says it has none |
+| X6, X7 glissando | wider than a tritone; no shared partial | dark yellow: not one slide movement | - |
 | X4 contrabass trombone | B0-E♭1 | dark yellow | below its chart |
 | A1 accordion | above E7 | to G7 dark yellow | above G7, below E2 |
 | G2u guitar | no string each, tuning not stated or rolled | dark yellow | stated tuning, not rolled |
@@ -689,10 +691,16 @@ W5-D10 / D11, mandolin, recorder, W1-W6, T1), K1 (keyboard span) and the tenor t
   C1 (Sevsay p. 105), the pedals below the first four (B♭1-G1) for very good players, B♭0 with F and G♭ attachments (p. 106); B1: Adler p. 344,
   Kennan & Grantham p. 151. A tenor's F side has no pedals (Sevsay p. 106). Contrabass trombone: today in F with two
   attachments (Sevsay p. 106); Blatter's chart is the B♭ one. Glissandos: see below.
-- **With the owner, unchanged and red** (each a small edit): trombone glissandos wider than a tritone, with no shared
-  partial, or with one only on an F attachment (`GLISSANDO_WIDE`, `GLISSANDO_NO_PARTIAL`, `GLISSANDO_F_ONLY`); a hand over a
-  10th (`KEYBOARD_OVER_TENTH_RED`, `ORGAN_OVER_TENTH_RED`); the tenor trombone's B1-E♭2 (`TENOR_TROMBONE_GAP_RED`); the
-  bassoon trills (`kind` and `text` of W5-BSN-LOW and W5-BSN-FLATS in `tools/playability/w5_rules.py`, then `gen_windtrills.py`).
+- **The owner's decisions of 2026-12-24**:
+  - X1, the tenor trombone's B1-E♭2 with no F attachment named: dark yellow (it replaces D4's red). The row says it needs an F
+    attachment, B1 a second one in E too (Sevsay p. 105). Red only when the part's name or a text on its staves says there is
+    none ("without F attachment", "no F trigger", "without attachment": `brassNoAttachment`; French sans and German ohne with
+    the same English nouns). MuseScore itself stores nothing about attachments, so a part that says nothing is dark yellow.
+  - Trombone glissandos, wide, with no shared partial, or with one only on an F attachment: dark yellow, "not one slide
+    movement: needs a lip glissando or a break" (it replaces the red of 2026-10-08).
+  - K1, a hand over a 10th, on the piano and on the organ: stays red (confirmed).
+- **Still open with the owner**: the bassoon trills W5-BSN-LOW and W5-BSN-FLATS, red and unchanged (`kind` and `text` in
+  `tools/playability/w5_rules.py`, then `gen_windtrills.py`).
 
 ## Accordion, A1-A7 (2026-11-13)
 

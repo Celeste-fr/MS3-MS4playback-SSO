@@ -26,7 +26,9 @@ Accordion     1 F7 W   2 G7 W   3 G#7 R   4 Eb2 R
 Guitar        1 E2 + G2, no tuning stated W   2 "6=D": D2 + E2 R   3 the same rolled W
 Bass Trombone       1 B1 W   2 D1 W   3 C1 W   4 Bb0 W   5 A0 R   6 G1 -   7 F#1 W
 Contrabass Trombone 1 C1 W   2 D#0 R
-Tenor Trombone      1 gliss. Bb2-C3 (F attachment) R   2 gliss. F3-C4 R   3 gliss. Bb2-E3 R   4 D1 R   5 B5 W
+Tenor Trombone      1 gliss. Bb2-C3 (F attachment) W   2 gliss. F3-C4 W   3 gliss. Bb2-E3 W   4 D1 R   5 B5 W
+                    6 C2 W   7 Eb2 W   8 B1 W (no F attachment named)
+Tenor Trombone (without F attachment) 1 C2 R   2 B1 R   Tenor Trombone (with F attachment) 1 B1 W   2 C2 -
 Tuba in Eb          1 Eb1 -   2 C#0 R   3 A0 -
 Euphonium           1 E1 -   2 Eb1 W   3 Bb0 R
 Tuba in F           1 Bb0 W   2 F0 R   3 A0 W
@@ -133,7 +135,8 @@ add('Bass Trombone', 'brass.trombone.bass', 57, {
     1: chord('B1'), 2: chord('D1'), 3: chord('C1'), 4: chord('Bb0'), 5: chord('A0'), 6: chord('G1'), 7: chord('F#1')}, ('F',))
 add('Contrabass Trombone', 'brass.trombone.contrabass', 57, {1: chord('C1'), 2: chord('D#0')}, ('F',))
 add('Tenor Trombone', 'brass.trombone.tenor', 57, {
-    1: gliss('Bb2', 'C3'), 2: gliss('F3', 'C4'), 3: gliss('Bb2', 'E3'), 4: chord('D1'), 5: chord('B5')}, ('F',))
+    1: gliss('Bb2', 'C3'), 2: gliss('F3', 'C4'), 3: gliss('Bb2', 'E3'), 4: chord('D1'), 5: chord('B5'),
+    6: chord('C2'), 7: chord('Eb2'), 8: chord('B1')}, ('F',))
 add('Tuba in Eb', 'brass.tuba', 58, {1: chord('Eb1'), 2: chord('C#0'), 3: chord('A0')}, ('F',))
 add('Tuba in F', 'brass.tuba', 58, {1: chord('Bb0'), 2: chord('F0'), 3: chord('A0')}, ('F',))
 add('Baritone Horn', 'brass.baritone-horn', 58, {1: chord('C2')}, ('F',))
@@ -145,6 +148,8 @@ add('Horn in F', 'brass.french-horn', 60, {1: chord('B1', **FH), 2: chord('F1', 
 add('Violins', 'strings.violin', 40, {1: chord('*B7'), 2: chord('E7', circle=True)})
 add('Solo Contrabass', 'strings.contrabass', 43, {1: chord('E1 F1'), 2: chord('*G1')}, ('F',))
 add('Euphonium', 'brass.euphonium', 58, {1: chord('E1'), 2: chord('Eb1'), 3: chord('Bb0')}, ('F',))
+add('Tenor Trombone (without F attachment)', 'brass.trombone.tenor', 57, {1: chord('C2'), 2: chord('B1')}, ('F',))
+add('Tenor Trombone (with F attachment)', 'brass.trombone.tenor', 57, {1: chord('B1'), 2: chord('C2')}, ('F',))
 
 body = ''.join('<Staff id="%d">%s</Staff>\n' % (i + 1, ''.join(b)) for i, b in enumerate(staves))
 path = os.path.join(OUT, 'redrules-tests.mscx')

@@ -6,11 +6,11 @@ transposing parts. B6: no position or fingering = red; B5: slide glissandos; B4:
 brass-tests.mscx
 Tenor Trombone (brass.trombone.tenor)
   1  Bb2                    clean (I, partial 2)
-  2  C2                     only an F-attachment position: red without an F attachment
-  3  B1                     no position at all (E attachment only, not named): red
+  2  C2                     only an F-attachment position: warning, no F attachment named
+  3  B1                     no position at all (E attachment only, not named): warning
   4  F3 -gliss- Bb3 (halves) both on partial 4 (VI, I): clean
-  5  Bb2 -gliss- C3         no shared partial (I p2, VI p3) (with an F attachment there is one): red
-  6  F3 -gliss- C4          7 semitones, wider than a tritone: red
+  5  Bb2 -gliss- C3         no shared partial (I p2, VI p3) (with an F attachment there is one): warning
+  6  F3 -gliss- C4          7 semitones, wider than a tritone: warning
   7  Bb1 -gliss- E1         both pedal tones (I, VII): warning
   8  C3 -slur- D3 (halves)  VI to IV with the pitch rising: no true legato (information, no row)
 Bass Trombone (brass.trombone.bass)

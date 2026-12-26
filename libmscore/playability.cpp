@@ -169,6 +169,7 @@ struct BrassPart {
       int attachments { 0 };
       int valves { 0 };
       bool valvesStated { false };  // the part names the count
+      bool noAttachment { false };  // the part says it has no F attachment
       bool piccolo { false };       // a piccolo trumpet: four valves unless the part says otherwise
       };
 
@@ -246,7 +247,7 @@ class Pass {
       std::vector<HarpPlan> checkHarp(Part* part, const QString& staffName);
       TimpaniPlan checkTimpani(Part* part, const QString& staffName, std::vector<PartMoment>* moments, bool* fifth);
       void checkKeyboard(Part* part, const QString& staffName);
-      void keyboardRows(const PartMoment& m, const std::vector<HandSpan>& over, const QString& staffName, bool organ = false);
+      void keyboardRows(const PartMoment& m, const std::vector<HandSpan>& over, const QString& staffName);
       // accordion, A1-A7 (PLAYABILITY.md "Accordion")
       std::map<int, bool> accordionBass(Part* part) const;
       void checkAccordion(Part* part, const QString& staffName);
@@ -4659,12 +4660,12 @@ static bool bestHands(const PartMoment& m, const std::vector<const PartNote*>& s
       return found;
       }
 
-// K1's rows: over a 10th red (KEYBOARD_OVER_TENTH_RED, ORGAN_OVER_TENTH_RED), over a 9th dark yellow
-void Pass::keyboardRows(const PartMoment& m, const std::vector<HandSpan>& over, const QString& staffName, bool organ)
+// K1's rows: over a 10th red (piano and organ; the owner, confirmed 2026-12-24), over a 9th dark yellow
+void Pass::keyboardRows(const PartMoment& m, const std::vector<HandSpan>& over, const QString& staffName)
       {
       for (const HandSpan& h : over) {
             if (h.span > KEYBOARD_TENTH)
-                  momentRow(m, h.notes, staffName, "span", organ ? ORGAN_OVER_TENTH_RED : KEYBOARD_OVER_TENTH_RED,
+                  momentRow(m, h.notes, staffName, "span", true,
                             QString("the %1 spans %2 semitones, more than a 10th").arg(handName(h.hand)).arg(h.span));
             else
                   momentRow(m, h.notes, staffName, "span", false,
@@ -6083,7 +6084,7 @@ void Pass::checkOrgan(Part* part, const QString& staffName)
                                           "leave out the %1 the pedal doubles").arg(dn.join(" + ")));
                         }
                   else
-                        keyboardRows(m, best.over, staffName, true);
+                        keyboardRows(m, best.over, staffName);
                   }
             }
       for (auto& r : runs)
@@ -6914,10 +6915,12 @@ BrassPart Pass::brassPart(Part* part) const
                         texts << plainText(toTextBase(e)->xmlText());
       for (const QString& t : texts) {
             bp.attachments |= brassAttachments(t);
+            bp.noAttachment |= brassNoAttachment(t);
             if (!bp.valves)
                   bp.valves = brassValveText(t);
             }
       bp.valvesStated = bp.valves > 0;
+      bp.noAttachment &= !bp.attachments;            // a text elsewhere names one: some of the part has it
       bp.piccolo = isPiccoloTrumpet(id, name);
       if (!bp.valves)
             bp.valves = bp.piccolo ? 4 : brassValves(bp.type);      // piccolo: usually four (Kennan & Grantham p. 350)
@@ -6952,11 +6955,12 @@ static QString chartNoteName(const BrassPart& bp, const Note* n)
 //---------------------------------------------------------
 //   checkBrass
 //    B6: a note with no position or fingering the instrument has is red: outside every list, in
-//    a gap of the chart (the tenor's B1-E♭2 without an F attachment, Adler p. 342), or needing a
-//    valve it lacks; dark yellow where a book has instruments or players that reach it (brassCaution).
-//    B5 (trombones): a glissando whose notes share no partial (Blatter p. 471) or wider than a tritone
-//    (Adler p. 347) is red, the owner's decision of 2026-10-08 (GLISSANDO_WIDE and the two after it: one
-//    number each to change); on the pedal partial dark yellow (Blatter p. 471). B4 (no true legato) is information: the panel shows it.
+//    a gap of the chart, or needing a valve it lacks; dark yellow where a book has instruments or
+//    players that reach it (brassCaution), the tenor's B1-E♭2 among them (the owner, 2026-12-24)
+//    unless the part says it has no F attachment.
+//    B5 (trombones): a glissando whose notes share no partial (Blatter p. 471), wider than a tritone
+//    (Adler p. 347) or on the pedal partial is dark yellow (the owner, 2026-12-24; the first two red
+//    before). B4 (no true legato) is information: the panel shows it.
 //---------------------------------------------------------
 
 void Pass::checkBrass(Part* part, const QString& staffName)
@@ -6978,7 +6982,8 @@ void Pass::checkBrass(Part* part, const QString& staffName)
                         continue;
                   QString nm = chartNoteName(bp, pn.note);
                   const int tc = part->instrument(pn.note->tick())->transpose().chromatic;
-                  const QString caution = brassCaution(bp.type, bp.piccolo, bp.valvesStated, brassChartPitch(bp.type, pn.note->ppitch(), tc), es);
+                  const QString caution = brassCaution(bp.type, bp.piccolo, bp.valvesStated, brassChartPitch(bp.type, pn.note->ppitch(), tc), es,
+                                                       bp.noAttachment);
                   if (!caution.isEmpty())
                         momentRow(m, { &pn }, staffName, kind, false, nm + ": " + caution);
                   else if (standardEntry(es) < 0) {
@@ -7012,7 +7017,7 @@ void Pass::checkBrass(Part* part, const QString& staffName)
                         QString why;
                         int v = slideGlissando(bp.type, bp.attachments, pn.note->ppitch(), to->ppitch(), &why);
                         if (v)
-                              momentRow(m, { &pn }, staffName, "glissando", v == 2,
+                              momentRow(m, { &pn }, staffName, "glissando", false,
                                         why + " (" + nm + QChar(0x2013) + tpcName(to->tpc1(), to->ppitch()) + ")");
                         }
                   }
@@ -7082,7 +7087,7 @@ ChordInfo Pass::inspectBrass(Chord* chord)
             }
       QString t = b.note + dash + b.instrument + ": " + (list.isEmpty() ? QString("none") : list.join(", "));
       const QString caution = brassCaution(bp.type, bp.piccolo, bp.valvesStated,
-                                           brassChartPitch(bp.type, n->ppitch(), part->instrument(n->tick())->transpose().chromatic), es);
+                                           brassChartPitch(bp.type, n->ppitch(), part->instrument(n->tick())->transpose().chromatic), es, bp.noAttachment);
       b.caution = !caution.isEmpty();
       if (b.caution)
             t += dash + caution;

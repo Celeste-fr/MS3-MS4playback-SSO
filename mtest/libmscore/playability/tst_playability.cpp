@@ -1176,6 +1176,10 @@ void TestPlayability::brassRules()
       QCOMPARE(brassAttachments("F trigger"), ATTACH_F);
       QCOMPARE(brassAttachments("E attachment"), ATTACH_E);
       QCOMPARE(brassAttachments("Trombone 1"), 0);
+      // a text that denies it names none
+      for (const char* t : { "Tenor Trombone without F attachment", "no F trigger", "without attachment", "without an F-attachment" })
+            QVERIFY2(brassNoAttachment(t) && brassAttachments(t) == 0, t);
+      QVERIFY(!brassNoAttachment("with F attachment") && !brassNoAttachment("Tenor Trombone") && !brassNoAttachment("without mute"));
       QCOMPARE(brassValveText("Euphonium (5 valves)"), 5);
       QCOMPARE(brassValveText("four-valve tuba"), 4);
       QCOMPARE(brassValveText("Tuba"), 0);
@@ -1264,10 +1268,10 @@ void TestPlayability::brassRules()
       // B5
       QString why;
       QCOMPARE(slideGlissando(Brass::TENOR_TROMBONE, 0, 53, 58, &why), 0);
-      QCOMPARE(slideGlissando(Brass::TENOR_TROMBONE, 0, 53, 60, &why), GLISSANDO_WIDE); // wider than a tritone
-      QCOMPARE(slideGlissando(Brass::TENOR_TROMBONE, 0, 46, 48, &why), GLISSANDO_F_ONLY);   // Bb2-C3: with an F attachment
+      QCOMPARE(slideGlissando(Brass::TENOR_TROMBONE, 0, 53, 60, &why), 1);              // wider than a tritone
+      QCOMPARE(slideGlissando(Brass::TENOR_TROMBONE, 0, 46, 48, &why), 1);              // Bb2-C3: with an F attachment
       QCOMPARE(slideGlissando(Brass::TENOR_TROMBONE, ATTACH_F, 46, 48, &why), 0);
-      QCOMPARE(slideGlissando(Brass::TENOR_TROMBONE, 0, 46, 52, &why), GLISSANDO_NO_PARTIAL);              // Bb2-E3: no partial, with or without F
+      QCOMPARE(slideGlissando(Brass::TENOR_TROMBONE, 0, 46, 52, &why), 1);              // Bb2-E3: no partial, with or without F
       // the pedals below the charts: the E flat and F tubas' own fundamentals, the horn's, the bass trombone's F side
       e = valveEntries(Brass::EB_TUBA, 4, 27);               // Eb1
       QVERIFY(!e.empty() && e[0].mask == 0 && e[0].partial == 1 && e[0].labels.contains("pedal, difficult"));
@@ -1295,14 +1299,16 @@ void TestPlayability::brass()
             QString::fromUtf8("1 | Alto Trombone | impossible | no slide position for F2 on the alto trombone | F2"),
             QString::fromUtf8("2 | Bass Trombone | risky | B1: needs a second valve (G-flat or E) beside the F attachment; most new bass "
                               "trombones have one (Adler p. 344; Kennan & Grantham p. 151) | B1"),
-            QString::fromUtf8("2 | Tenor Trombone | impossible | no slide position for C2 without an F attachment | C2"),
+            QString::fromUtf8("2 | Tenor Trombone | risky | C2: needs an F attachment, which the part does not name (Sevsay p. 105) | C2"),
             QString::fromUtf8("2 | Trumpet in Bb | impossible | B2 (written C#3) needs a 4th valve (the trumpet has 3) | B2"),
             QString::fromUtf8("2 | Tuba | impossible | B0 needs a 4th valve (the BB♭ tuba has 3) | B0"),
-            QString::fromUtf8("3 | Tenor Trombone | impossible | no slide position for B1 on the tenor trombone | B1"),
+            QString::fromUtf8("3 | Tenor Trombone | risky | B1: needs an F attachment and a second one, in E (Sevsay p. 105) | B1"),
             QString::fromUtf8("4 | Trumpet in Bb | risky | C7 (written D7): above the 16th partial; Blatter p. 458 has horn and tuba players "
                               "and high-note trumpeters reach it and go above, and names no top | C7"),
-            QString::fromUtf8("5 | Tenor Trombone | impossible | a slide glissando only with an F attachment (Blatter p. 471) (Bb2–C3) | Bb2"),
-            QString::fromUtf8("6 | Tenor Trombone | impossible | a slide glissando of 7 semitones, wider than a tritone (F3–C4) | F3"),
+            QString::fromUtf8("5 | Tenor Trombone | risky | only an F attachment, which the part does not name, has a partial that holds both notes; "
+                              "without it not one slide movement: needs a lip glissando or a break (Blatter p. 471) (Bb2–C3) | Bb2"),
+            QString::fromUtf8("6 | Tenor Trombone | risky | a glissando of 7 semitones, wider than a tritone; not one slide movement: needs a lip "
+                              "glissando or a break (Adler p. 347) (F3–C4) | F3"),
             QString::fromUtf8("7 | Tenor Trombone | risky | a slide glissando on the pedal partial (Bb1–E1) | Bb1") };
       compare(got, want);
       // the clean bars (Tenor 1, 4, 8; Bass 1; Trombone with F 1; Alto 2; Trumpet 1, 3; Horn; Tuba 1;
@@ -1310,7 +1316,7 @@ void TestPlayability::brass()
       QStringList m = markList(r).filter(QRegularExpression("^(?!.*notation$)"));      // C2's no-tempo mark is notation
       QCOMPARE(m.size(), 10);
       for (const QString& x : m)
-            QVERIFY2(x.endsWith("impossible") || QRegularExpression("^([47] \\||2 \\| 35)").match(x).hasMatch(), qPrintable(x));
+            QVERIFY2(x.endsWith("impossible") || QRegularExpression("^([3-7] \\||2 \\| (35|36))").match(x).hasMatch(), qPrintable(x));
       // B4: C3 to D3 slurred, VI to IV: the slide moves in with the rising pitch
       ChordInfo ci = Playability::inspect(chordAt(score, 7 * 1920 + 960));
       QVERIFY(ci.kind == ChordInfo::Kind::SLIDE);
@@ -2917,11 +2923,17 @@ void TestPlayability::redRules()
             QString::fromUtf8("7 | Bass Trombone | slide | risky | F#1"),
             QString::fromUtf8("1 | Contrabass Trombone | slide | risky | C1"),
             QString::fromUtf8("2 | Contrabass Trombone | slide | impossible | D#0"),
-            QString::fromUtf8("1 | Tenor Trombone | glissando | impossible | Bb2"),
-            QString::fromUtf8("2 | Tenor Trombone | glissando | impossible | F3"),
-            QString::fromUtf8("3 | Tenor Trombone | glissando | impossible | Bb2"),
+            QString::fromUtf8("1 | Tenor Trombone | glissando | risky | Bb2"),
+            QString::fromUtf8("2 | Tenor Trombone | glissando | risky | F3"),
+            QString::fromUtf8("3 | Tenor Trombone | glissando | risky | Bb2"),
             QString::fromUtf8("4 | Tenor Trombone | slide | impossible | D1"),
             QString::fromUtf8("5 | Tenor Trombone | slide | risky | B5"),
+            QString::fromUtf8("6 | Tenor Trombone | slide | risky | C2"),
+            QString::fromUtf8("7 | Tenor Trombone | slide | risky | Eb2"),
+            QString::fromUtf8("8 | Tenor Trombone | slide | risky | B1"),
+            QString::fromUtf8("1 | Tenor Trombone (without F attachment) | slide | impossible | C2"),
+            QString::fromUtf8("2 | Tenor Trombone (without F attachment) | slide | impossible | B1"),
+            QString::fromUtf8("1 | Tenor Trombone (with F attachment) | slide | risky | B1"),
             QString::fromUtf8("2 | Tuba in Eb | valves | impossible | C#0"),
             QString::fromUtf8("1 | Tuba in F | valves | risky | Bb0"),
             QString::fromUtf8("3 | Tuba in F | valves | risky | A0"),
@@ -2969,8 +2981,12 @@ void TestPlayability::redRules()
             { "2 | Bass Trombone | slide", "only very good players (Sevsay p. 106)" },
             { "4 | Bass Trombone | slide", "needs a G-flat attachment" },
             { "1 | Contrabass Trombone | slide", "in F with two attachments (Sevsay p. 106)" },
-            { "1 | Tenor Trombone | glissando", "only with an F attachment (Blatter p. 471)" },
-            { "2 | Tenor Trombone | glissando", "wider than a tritone" },
+            { "1 | Tenor Trombone | glissando", "only an F attachment, which the part does not name" },
+            { "2 | Tenor Trombone | glissando", "wider than a tritone; not one slide movement: needs a lip glissando or a break" },
+            { "3 | Tenor Trombone | glissando", "no partial holds both notes; not one slide movement" },
+            { "6 | Tenor Trombone | slide", "needs an F attachment, which the part does not name" },
+            { "8 | Tenor Trombone | slide", "needs an F attachment and a second one, in E" },
+            { "1 | Tenor Trombone (without F attachment) | slide", "without an F attachment" },
             { "5 | Tenor Trombone | slide", "above the 16th partial" },
             { "1 | Tuba in F | valves", "not every tuba player has it (Blatter p. 182)" },
             { "3 | Tuba in F | valves", "no book read lists for this tuba" },
