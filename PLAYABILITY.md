@@ -137,10 +137,10 @@ headless test scores and their checked results are the parity tests.
   struck count (tied continuations do not). Since 2026-11-11 the staves do not decide the hands: every division of
   the moment's struck notes by pitch into a lower (left) and an upper (right) hand is tried, one hand may take them
   all, and the moment is marked only when no division keeps both hands within a 9th; the row names the best
-  division's hand(s) and notes (below, "False alarms from the second sweep"). A staff text L.H. / R.H. / m.s. / m.d.
-  (any case, with or without the dots) gives the chords of the voice it is written in to that hand, from its tick
-  until the next hand text of that voice or a rest longer than a measure (`Pass::handTexts`); those notes stay in
-  that hand in every division (when the hand texts cross by pitch, the staves as shown decide, and moved notes are
+  division's hand(s) and notes (below, "False alarms from the second sweep"). A staff text L.H. / R.H. / m.s. / m.d. / m.g.
+  and the like (`handText`, "False alarms from the 500-score sweep") gives the chords of the voice it is written in to that hand, from its tick
+  until the next hand text of that voice or a rest longer than a measure (`Pass::handTexts`). The notes the text stands
+  at stay in that hand in every division; the later ones are divided freely, as nobody writes where a text ends (when the hand texts cross by pitch, the staves as shown decide, and moved notes are
   also tried on the staff they are written on).
   Rows of kind `pedals`, `harp hand`, `timpani`, `span`; marks as the others. The panel's diagram
   follows the selection: pedal diagram (changes highlighted), drums side by side with range, pitch,
@@ -163,7 +163,7 @@ headless test scores and their checked results are the parity tests.
   fingering the instrument has (a chart gap, a valve it lacks, the tenor's B1–E♭2 when the part says it has no F attachment), unless a book has it
   played (`brassCaution`, dark yellow: "Red rules" below). B5: a slide glissando wider than a
   tritone, with no shared partial or on the pedal partial a warning, never red (2026-12-24). B4: slurred notes whose slide moves with the pitch are "no true legato"
-  in the panel (information). The horn is read as in F whatever its key; trumpets at written pitch.
+  in the panel (information). The horn is read as in F whatever its key; trumpets at written pitch (old keys also on the B♭ trumpet, `brassReadAs`).
   Rows of kind `slide`, `valves`, `glissando`. The panel shows the slide strip (standard filled,
   alternatives outlined, extras faint, the travel from the previous note) or the valve buttons
   (standard large, the horn's F and B♭ sides, alternatives small with labels). Tests `brassRules`,
@@ -717,6 +717,45 @@ softened rule with a case beside it that stays red. Left as they were: everythin
     alternate, Adler prints his trills as tremolos, and Blatter names tremolos too.
   - W3, trumpet written B5-D6 at pp or softer: dark yellow, very hard: almost impossible at the very top (Sevsay p. 120),
     hard (Sevsay p. 102); Blatter p. 161 has soft high entrances played. It replaces D16 / D17 for this rule only; every other red of D16 stays.
+
+## False alarms from the 500-score sweep (2026-12-26)
+
+The sweep (`~/MuseScore/orchestration-checker/research/false-alarm-sweep-all-2026-12.md`) found eight causes that no audit
+had. Tests `sweepHands` … `sweepNames`, one score per cause from `tools/playability/gen_sweep_tests.py`, each with a case that
+stays marked. No limit changed and no number is new.
+
+1. **Hand texts** (`handText`; K1, H2, accordion and organ). Read: R.H. / L.H., right / left hand (English); r.H. / l.H.,
+   rechte / linke Hand (German); m.d. / m.s., (la) mano destra / sinistra (Italian); m.d. / m.g., (la) main droite / gauche
+   (French); with or without dots and spaces, in brackets, or with a remark in small letters after it ("m.g. très en
+   dehors"). The books at hand print only r.h. and l.h. (Kennan & Grantham p. 310, Ligeti's Melodien); the others are the
+   ordinary abbreviations of the words. In K1 and H2 a text binds only the chord it stands at: where it ends is not written,
+   and holding a whole page in one hand made 239 reds in one score once "m.g." was read. Not read: "L. H. Smith", a lone "r" or "L", "destra" alone.
+2. **Cue notes** (`Pass::cueChord`) are left out of the checks of played notes. MuseScore 3 has no cue property. A chord is a
+   cue when every note is small **and** has playback off (what the MusicXML import makes of `<cue/>`), no played note of its
+   staff sounds with it, and the score has another part. Small notes that sound are played: in the 500 scores they are
+   cadenzas, trill endings, ossias and "if needed" doublings. An ossia over the notes it replaces keeps its checks, and so
+   do silent notes of normal size and a score of one part. Known gaps: cues with playback left on (a file saved by
+   MuseScore 3 writes a small sounding note as `<type size="cue">`), cues in a part's own file, a small silent staff.
+   Ledger lines, clefs and the other notation rows still read cues.
+3. **Trumpets in F, E, E♭, D, A** (`brassReadAs`): a note the part's own key has no fingering for is read on the B♭ trumpet,
+   and is red only when that has none either. Sevsay pp. 101-102: the trumpets in B♭ and C replaced the old, larger trumpet in
+   F, which has another range. The panel names the reading ("A3 (B3 on a B-flat trumpet)"). B♭, C and piccolo: as before.
+4. **English horn on the oboe's instrument** (`englishHornName`, `windAt`): the name decides, unless it names an oboe too.
+5. **Rolled chords** (`findRolls`, `rolledNote`): a hand's span counts only the notes struck together, so the notes of a rolled
+   staff are left out one by one. An arpeggio on a hidden copy of the chord counts for the pitches it has, and so does a roll
+   written out: every struck note of the chord is among two or more grace chords before it on its staff.
+6. **Printed dynamics** (`dynamicVelocity`): the sign gives the level, also with words after it; a Dynamic that prints no sign
+   its velocity. This moves bow lengths and every wind level where a file plays a sign at an unusual velocity.
+7. **Organ on a piano's instrument** (`familyOf`): a part of two or more staves named for an organ is an organ, so the feet may
+   take the bass (K1).
+8. **The instrument guessed against the part's name** (`trustedId`, `nameContradicts`): an import without the instrument's
+   sound takes the first instrument with the part's MIDI program. The id is dropped when the name clearly names another
+   instrument or a singer, or the staff is a percussion staff. The long name decides, the part's name when there is none; only the part's first instrument is judged by it
+   (`sweep-change.mscx`), a later one keeps its checks.
+   A name keeps the instrument when it says nothing ("MusicXML Part", "Solo", a role's name), names it too ("Trombone II o
+   Voce"), or is a size it has ("Bass" on a tuba, "Alto" on a flute or viola); voice words count only alone, with numbers
+   ("Tenor II"). Checked on the 500 scores' part names and on MuseScore's own instrument names in every language (26,389
+   pairs; 10 are contradicted, in Estonian, Vietnamese and the like, none in English, French, German, Italian or Spanish).
 
 ## Accordion, A1-A7 (2026-11-13)
 
