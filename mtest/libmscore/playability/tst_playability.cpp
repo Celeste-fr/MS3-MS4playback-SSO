@@ -126,6 +126,7 @@ class TestPlayability : public QObject, public MTest
       void emptiedScore();
       void instrumentChanges();
       void linkedParts();
+      void tuningAfterChange();
       void dump();
       };
 
@@ -4477,6 +4478,28 @@ void TestPlayability::linkedParts()
             "1 | Classical Guitar | guitarLow | impossible | C2" };
       want.sort();
       compare(kindRows(full, kinds), want);
+      delete score;
+      }
+
+// item 5: a tuning text from before the instrument in force does not retune it
+void TestPlayability::tuningAfterChange()
+      {
+      MasterScore* score = readScore(DIR + "audit-tunings.mscx");
+      QVERIFY(score);
+      const PlayabilityResult r = Playability::analyse(score);
+      const QStringList kinds { "stop", "pluckedStrings", "pluckedLow", "guitarLow", "guitarStrings" };
+      QStringList want = {
+            "2 | Mandolin | pluckedStrings | risky | C3 + C#3",
+            "2 | Guitar | guitarLow | risky | D2" };
+      want.sort();
+      compare(kindRows(r, kinds), want);
+      // both open strings of the viola, and of the viola's own scordatura
+      for (int st : { 0, 1 }) {
+            Note* n = noteIn(score, st, 2);
+            QVERIFY(n);
+            for (const Note* x : n->chord()->notes())
+                  QVERIFY(r.marks.value(x, PlayMark::NONE) == PlayMark::OPEN);
+            }
       delete score;
       }
 

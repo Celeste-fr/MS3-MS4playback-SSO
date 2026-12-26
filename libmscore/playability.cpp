@@ -541,15 +541,20 @@ StringInstrument Pass::asLaidOut(StringInstrument si, const QString& name)
       }
 
 // the instrument at a tick with the scordatura in force there (the last scordatura text at or
-// before it, unless that returned to normal tuning)
+// before it, unless that returned to normal tuning; a text from before an instrument change retuned the instrument
+// before it)
 StringInstrument Pass::tunedAt(Part* part, const Fraction& tick, const StaffTexts& tx)
       {
       const StringInstrument& in = instrumentAt(part, tick);
+      if (tx.scord.empty())
+            return in;
+      const Stretch now = stretchAt(part, tick.ticks());
       const ScordaturaText* last = nullptr;
       for (const auto& s : tx.scord) {
             if (s.first > tick.ticks())
                   break;
-            last = &s.second;
+            if (s.first >= now.from)
+                  last = &s.second;
             }
       return (last && in.valid()) ? retune(in, *last) : in;
       }
@@ -5341,9 +5346,12 @@ Pass::GuitarTuning Pass::guitarTuning(Part* part, int tick)
             }
       g.stated = (tabPart && !g.noRed) || base.strings != guitarInstrument().strings;
       g.in = base;
+      const Stretch now = stretchAt(part, tick);
       for (const GuitarTuningText& t : found->second) {
             if (t.tick > tick)
                   break;
+            if (t.tick < now.from)
+                  continue;                     // it tuned the instrument before the change
             if (!t.strings.empty())
                   g.in = retuneGuitarStrings(g.in, t.strings, &base);
             else if (t.scord.reset)
@@ -6416,9 +6424,12 @@ Pass::PluckedTuning Pass::pluckedTuning(Part* part, int tick)
             found = _pluckedTexts.find(part);
             }
       const int n = int(base.strings.size());
+      const Stretch now = stretchAt(part, tick);
       for (const PluckedText& tx : found->second) {
             if (tx.tick > tick)
                   break;
+            if (tx.tick < now.from)
+                  continue;                     // it tuned the instrument before the change
             // a system text or a frame's (S4, the critic's review 2026-12-23: a ukulele's "Tuning: G C E A" subtitle
             // retuned a mandolin): only when it names this instrument or no other fretted kind has this string count
             if (tx.shared && !sharedTuningText(part, kind, n, tx.text, tx.tick))

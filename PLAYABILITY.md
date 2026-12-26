@@ -1028,6 +1028,9 @@ timpani's checks from the change. Before (the audit of 2026-12-24) they read the
   known by its own id and name. An instrument with neither is read as the part.
 - A fifth timpano, a trombone's attachment and a brass instrument's valves are read from the names and texts of every
   stretch with that instrument (one the player comes back to is the same one).
+- A **tuning text** (scordatura, "6=D", "Tuning: ...", an instrument's name) counts from the start of the instrument in
+  force only: a violin's "scord. A E A E" does not retune the viola the player takes up later. A text at the change's
+  own tick is the new instrument's.
 - Pedal settings, drum tunings, runs and held notes start afresh in each stretch. Rows keep the part's first name.
 - An organ part changed to another instrument (or the other way) gets the checks organ parts skip only outside the organ
   (`organRegions`); an organ part changed to a piano keeps its pedal staff for the feet (N1).
