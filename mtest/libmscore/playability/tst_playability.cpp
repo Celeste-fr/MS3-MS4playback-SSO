@@ -116,6 +116,7 @@ class TestPlayability : public QObject, public MTest
       void noDynamic();
       void accordion();
       void redRules();
+      void sweepHands();
       void guitar();
       void museScoreRangeColours();
       void organ();
@@ -4386,6 +4387,30 @@ void TestPlayability::plucked()
       QVERIFY(score);
       r = Playability::analyse(score);
       compare(kindRows(r, kinds), { "1 | Mandolin | pluckedLow | impossible | E3" });
+      }
+
+//---------------------------------------------------------
+//   sweep*: the false-alarm causes of the 500-score sweep of 2026-12-24 (tools/playability/gen_sweep_tests.py lists the
+//   bars), one score per cause, each with a case that stays marked
+//---------------------------------------------------------
+
+// 1: the texts that give notes to a hand
+void TestPlayability::sweepHands()
+      {
+      using namespace Playability;
+      for (const char* t : { "r.h.", "RH", "R. H.", "m.d.", "M.D.", "m. d.", "(m.d.)", "r.H.", "Right hand", "rechte Hand", "mano destra",
+                             "la main droite", "m.d. sempre" })
+            QVERIFY2(handText(t) == 0, t);
+      for (const char* t : { "l.h.", "LH", "m.s.", "m.g.", "m. g.", "[m.g.]", "M.G.", "l.H.", "LEFT HAND", "linke Hand", "la mano sinistra",
+                             "main gauche", "m.g. très en dehors" })
+            QVERIFY2(handText(QString::fromUtf8(t)) == 1, t);
+      for (const char* t : { "", "m.", "D.C.", "m.d.c.", "R. H. Smith", "mg.p", "hand", "dolce", "m.v.", "right" })
+            QVERIFY2(handText(t) == -1, t);
+      MasterScore* score = readScore(DIR + "sweep-hands.mscx");
+      QVERIFY(score);
+      compare(kindRows(Playability::analyse(score), { "span" }), QStringList {
+            "18 | Piano | span | impossible | C2 + C3 + G4 + E5", "19 | Piano | span | impossible | C2 + C3 + G4 + E5" });
+      delete score;
       }
 
 //---------------------------------------------------------

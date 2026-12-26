@@ -444,6 +444,8 @@ constexpr int KEYBOARD_OCTAVE = 12;
 // a keyboard with a grand staff: piano, harpsichord, celesta, clavichord, organ, harmonium,
 // virginal (not accordions); harp, timpani by their MusicXML id, else the name
 bool isKeyboard(const QString& instrumentId, const QString& name);
+// a text that gives notes to a hand: 0 right, 1 left, -1 none (PLAYABILITY.md, K1, lists the forms)
+int handText(const QString& text);
 bool isHarp(const QString& instrumentId, const QString& name);
 bool isTimpani(const QString& instrumentId, const QString& name);
 

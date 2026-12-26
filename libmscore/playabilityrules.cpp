@@ -1921,6 +1921,21 @@ TimpaniPlan planTimpani(const std::vector<TimpaniMoment>& moments, bool fifth)
 //   instrument families
 //---------------------------------------------------------
 
+int handText(const QString& text)
+      {
+      // English R.H. / L.H., right / left hand; German r.H. / l.H., rechte / linke Hand; Italian m.d. / m.s., (la) mano
+      // destra / sinistra; French m.d. / m.g., (la) main droite / gauche. Alone, in brackets, or with a remark in small
+      // letters after it ("m.g. très en dehors"; a capital may be a name: "R. H. Smith")
+      static const QString L = QString::fromUtf8("^[(\\[]?\\s*(?:");
+      static const QString R = QString::fromUtf8(")\\s*[)\\]]?(?:[,:;]?\\s+\\p{Ll}.*|[.:])?$");
+      static const QRegularExpression RIGHT(L + "[rR]\\.?\\s?[hH]\\.?|[mM]\\.?\\s?[dD]\\.?|[rR]ight\\s+[hH]and|RIGHT\\s+HAND|[rR]echte\\s+Hand|"
+                                            "(?:[lL]a\\s+)?[mM]ano\\s+destra|(?:[lL]a\\s+)?[mM]ain\\s+droite" + R);
+      static const QRegularExpression LEFT(L + "[lL]\\.?\\s?[hH]\\.?|[mM]\\.?\\s?[sSgG]\\.?|[lL]eft\\s+[hH]and|LEFT\\s+HAND|[lL]inke\\s+Hand|"
+                                           "(?:[lL]a\\s+)?[mM]ano\\s+sinistra|(?:[lL]a\\s+)?[mM]ain\\s+gauche" + R);
+      const QString t = text.simplified();
+      return RIGHT.match(t).hasMatch() ? 0 : LEFT.match(t).hasMatch() ? 1 : -1;
+      }
+
 bool isKeyboard(const QString& id, const QString& name)
       {
       static const QRegularExpression ID("^keyboard\\.(piano|harpsichord|celesta|clavichord|organ|harmonium|virginal)");

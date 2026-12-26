@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Write the scores of tst_playability::sweep* : the false-alarm causes of the 500-score sweep of 2026-12-24, one small score per
+cause, each with a case that must stay marked (PLAYABILITY.md, "False alarms from the 500-score sweep"). 4/4, quarter = 60, mf at
+the start unless noted. Pitches sound as named. Run: python3 tools/playability/gen_sweep_tests.py
+"""
+import os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, '..', '..', 'mtest', 'libmscore', 'playability')
+TPC = {'C': 14, 'D': 16, 'E': 18, 'F': 13, 'G': 15, 'A': 17, 'B': 19}
+PC = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
+REST = '<Rest><durationType>measure</durationType><duration>4/4</duration></Rest>'
+QUARTER = '<Rest><durationType>quarter</durationType></Rest>'
+HALF = '<Rest><durationType>half</durationType></Rest>'
+
+
+def note(name, inner=''):
+    acc = name.count('#') - name[1:].count('b')
+    octave = int(name[1:].replace('#', '').replace('b', ''))
+    return '<Note>%s<pitch>%d</pitch><tpc>%d</tpc></Note>' % (inner, (octave + 1) * 12 + PC[name[0]] + acc, TPC[name[0]] + 7 * acc)
+
+
+def chord(names, dur='whole', pre='', post='', inner=''):
+    """pre: xml before the notes (small, grace, visible ...), post: after them (arpeggio), inner: in every note"""
+    return '<Chord><durationType>%s</durationType>%s%s%s</Chord>' % (dur, pre, ''.join(note(n, inner) for n in names.split()), post)
+
+
+def text(t):
+    return '<StaffText><text>%s</text></StaffText>' % t
+
+
+def part(name, iid, program, staves, clefs=('G',), chromatic=0, diatonic=0, drums=False, dyn='<Dynamic><subtype>mf</subtype></Dynamic>'):
+    """staves: per staff a list of bars; a bar is xml or (voice 1, voice 2)"""
+    return dict(name=name, iid=iid, program=program, staves=staves, clefs=clefs, chromatic=chromatic, diatonic=diatonic, drums=drums, dyn=dyn)
+
+
+def write(fname, parts):
+    heads, body, sid = [], [], 0
+    bars = max(len(s) for p in parts for s in p['staves'])
+    for p in parts:
+        stype = ('<StaffType group="percussion"><name>perc5Line</name></StaffType>' if p['drums']
+                 else '<StaffType group="pitched"><name>stdNormal</name></StaffType>')
+        heads.append('<Part>%s<trackName>%s</trackName><Instrument><longName>%s</longName><trackName>%s</trackName>'
+                     '<instrumentId>%s</instrumentId>%s%s<Channel><program value="%d"/></Channel></Instrument></Part>'
+                     % (''.join('<Staff id="%d">%s<defaultClef>%s</defaultClef></Staff>' % (i + 1, stype, c)
+                                for i, c in enumerate(p['clefs'])), p['name'], p['name'], p['name'], p['iid'],
+                        '<transposeDiatonic>%d</transposeDiatonic><transposeChromatic>%d</transposeChromatic>'
+                        % (p['diatonic'], p['chromatic']) if p['chromatic'] else '',
+                        '<useDrumset>1</useDrumset>' if p['drums'] else '', p['program']))
+        for c, b in zip(p['clefs'], p['staves']):
+            sid += 1
+            out = []
+            for n in range(bars):
+                v = b[n] if n < len(b) else REST
+                v = v if isinstance(v, tuple) else (v,)
+                pre = ('<Clef><concertClefType>%s</concertClefType><transposingClefType>%s</transposingClefType></Clef>'
+                       '<KeySig><accidental>0</accidental></KeySig><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>%s%s'
+                       % (c, c, '' if sid > 1 else '<Tempo><tempo>1</tempo><followText>1</followText><text><sym>metNoteQuarterUp</sym>'
+                          ' = 60</text></Tempo>', p['dyn'])) if n == 0 else ''
+                out.append('<Measure>%s</Measure>' % ''.join('<voice>%s%s</voice>' % (pre if i == 0 else '', x) for i, x in enumerate(v)))
+            body.append('<Staff id="%d">%s</Staff>\n' % (sid, ''.join(out)))
+    with open(os.path.join(OUT, fname), 'w') as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<museScore version="3.02">\n<programVersion>3.6.2</programVersion>\n'
+                '<Score>\n<Division>480</Division>\n' + ''.join(heads) + '\n' + ''.join(body) + '</Score>\n</museScore>\n')
+    print('wrote', fname)
+
+
+# 1. sweep-hands: each bar gives the lower staff to the right hand, then back by one form of the left hand's text (LEFT) or the
+# upper staff to the left hand, then back by one of the right hand's (RIGHT), before C2 + C3 under G4 + E5: clean. The last two
+# bars stay red: "m.d." with nothing after it, and "L. H. Smith", a name, no hand
+LEFT = ['m.g.', '(m.g.)', 'm. g.', 'MG', 'm.g. très en dehors', 'l.H.', 'linke Hand', 'left hand', 'mano sinistra', 'la main gauche', 'm.s.']
+RIGHT = ['m.d.', 'r.H.', 'rechte Hand', 'Right hand', 'la mano destra', 'main droite']
+
+
+def hands():
+    top, low = [], []
+    for t in LEFT:
+        top.append(QUARTER + chord('G4 E5', 'quarter') + HALF)
+        low.append(text('m.d.') + chord('G3', 'quarter') + text(t) + chord('C2 C3', 'quarter') + HALF)
+    for t in RIGHT:
+        top.append(text('l.h.') + chord('G3', 'quarter') + text(t) + chord('G4 E5', 'quarter') + HALF)
+        low.append(text('l.h.') + QUARTER + chord('C2 C3', 'quarter') + HALF)
+    for t in (None, 'L. H. Smith'):
+        top.append(QUARTER + chord('G4 E5', 'quarter') + HALF)
+        low.append(text('m.d.') + chord('G3', 'quarter') + (text(t) if t else '') + chord('C2 C3', 'quarter') + HALF)
+    write('sweep-hands.mscx', [part('Piano', 'keyboard.piano', 0, [top, low], ('G', 'F'))])
+
+
+hands()

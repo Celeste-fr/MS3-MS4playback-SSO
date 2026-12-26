@@ -1229,7 +1229,7 @@ static bool organSkip(Part* part)
       return organKind("", name + " | " + plainText(part->longName()) + " | " + plainText(part->partName())) != OrganKind::NONE;
       }
 
-// The hand a hand text (L.H., R.H., m.s., m.d.) gives the chords of the voice it is written in: from
+// The hand a hand text (L.H., R.H., m.s., m.d., m.g.: handText) gives the chords of the voice it is written in: from
 // its tick on, until the next hand text of that voice or a rest longer than a measure.
 const std::map<const Chord*, int>& Pass::handTexts(Part* part) const
       {
@@ -1237,18 +1237,14 @@ const std::map<const Chord*, int>& Pass::handTexts(Part* part) const
       if (found != _handTexts.end())
             return found->second;
       std::map<const Chord*, int>& out = _handTexts[part];
-      static const QRegularExpression RH_TEXT("^(?:r\\.?\\s?h\\.?|m\\.?\\s?d\\.?)$", QRegularExpression::CaseInsensitiveOption);
-      static const QRegularExpression LH_TEXT("^(?:l\\.?\\s?h\\.?|m\\.?\\s?s\\.?)$", QRegularExpression::CaseInsensitiveOption);
       std::map<int, std::vector<std::pair<int, int>>> events;     // track -> [tick, hand]
       for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
             for (Element* e : s->annotations()) {
                   if (!e->isStaffText() || e->track() < part->startTrack() || e->track() >= part->endTrack())
                         continue;
-                  QString t = plainText(toTextBase(e)->xmlText()).simplified();
-                  if (RH_TEXT.match(t).hasMatch())
-                        events[e->track()].push_back({ s->tick().ticks(), 0 });
-                  else if (LH_TEXT.match(t).hasMatch())
-                        events[e->track()].push_back({ s->tick().ticks(), 1 });
+                  const int hand = handText(plainText(toTextBase(e)->xmlText()));
+                  if (hand >= 0)
+                        events[e->track()].push_back({ s->tick().ticks(), hand });
                   }
       for (const auto& ev : events) {
             size_t next = 0;
@@ -5714,7 +5710,6 @@ Pass::OrganPart Pass::organPart(Part* part)
       // the part, whichever staff it is attached to: on an upper staff it would put the soprano on the feet
       const int lowestTrack0 = part->staff(nst - 1)->idx() * VOICES;
       auto lowestTrack = [&](int track) { return lowestTrack0 + track % VOICES; };
-      static const QRegularExpression HAND_TEXT("^(?:[rl]\\.?\\s?h\\.?|m\\.?\\s?[ds]\\.?)$", QRegularExpression::CaseInsensitiveOption);
       std::map<int, std::vector<std::pair<int, int>>> events;     // track -> [tick, 1 feet / 0 hands]
       bool feetText = false;
       for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest)) {
@@ -5729,7 +5724,7 @@ Pass::OrganPart Pass::organPart(Part* part)
                         op.manualiterAt.changes.push_back({ tick, 0 });
                         feetText = true;
                         }
-                  else if (k < 0 || HAND_TEXT.match(t).hasMatch()) {
+                  else if (k < 0 || handText(t) >= 0) {
                         events[k < 0 ? lowestTrack(e->track()) : e->track()].push_back({ tick, 0 });
                         if (k == -2)
                               op.manualiterAt.changes.push_back({ tick, 1 });
