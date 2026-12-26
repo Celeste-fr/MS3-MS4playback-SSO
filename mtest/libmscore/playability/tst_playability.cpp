@@ -1424,7 +1424,7 @@ void TestPlayability::windDynRules()
       // the owner, 2026-12-26: the trumpet's high pp is dark yellow; the other D16 reds stay
       r = windRule("B1-TPT-HIGH");
       QVERIFY(r && r->lo == 83 && r->hi == 86 && r->kind == WindDynKind::WARNING && QString(r->text).contains("very hard")
-              && QString(r->text).contains("Sevsay pp. 102, 120") && QString(r->text).contains("Blatter p. 161"));
+              && QString(r->text).contains("almost impossible at the very top (Sevsay p. 120), hard (Sevsay p. 102)") && QString(r->text).contains("Blatter p. 161"));
       QVERIFY(windRule("W2-OB-LOW-B")->kind == WindDynKind::RED);
       r = windRule("B1-TPT-LOW");
       QVERIFY(r && r->lo == 54 && r->hi == 59 && r->written && r->instruments.size() == 3);
@@ -2917,6 +2917,11 @@ void TestPlayability::redRules()
             QString::fromUtf8("5 | Euphonium | valves | risky | B0"),
             QString::fromUtf8("3 | Solo Contrabass | stop | impossible | C1 (—) + Eb1 (—)"),
             QString::fromUtf8("4 | Solo Contrabass | harmonic | impossible | Ab2 (—)"),
+            QString::fromUtf8("5 | Solo Contrabass | harmonic | impossible | stop Db1 + touch Ab1 → sounds Ab2"),
+            QString::fromUtf8("6 | Solo Contrabass | harmonic | impossible | stop F1 + touch C2 → sounds C3"),
+            QString::fromUtf8("7 | Solo Contrabass | harmonic | risky | open C1, touch G1 (IV) partial 3 → sounds G2"),
+            QString::fromUtf8("8 | Solo Contrabass | harmonic | risky | open C1, touch F1 (IV) partial 4 → sounds C3"),
+            QString::fromUtf8("9 | Solo Contrabass | harmonic | risky | stop D4 + touch A4 → sounds A5"),
             QString::fromUtf8("5 | Solo Violin (open G) | harmonic | risky | Eb5 (—)"),
             QString::fromUtf8("6 | Solo Violin (open G) | harmonic | risky | open G3, touch E4 (IV) partial 5 → sounds B5"),
             QString::fromUtf8("1 | Tenor Trombone 2 | slide | risky | C2"),
@@ -3043,7 +3048,13 @@ void TestPlayability::redRules()
             { "4 | Euphonium | valves", "Sevsay p. 110 likens the euphonium's range to the bass trombone's" },
             { "5 | Euphonium | valves", "no book read lists it" },
             { "3 | Solo Contrabass | stop", "2 notes below E1 need the same string" },
-            { "4 | Solo Contrabass | harmonic", "only an octave touched above the stop would, 12 st" },
+            { "4 | Solo Contrabass | harmonic", "only a 5th (7 st) or an octave (12 st) touched above the stop would" },
+            { "4 | Solo Contrabass | harmonic", "even on a bass with an extension down to C" },
+            { "5 | Solo Contrabass | harmonic", "touch 5th, 7 st: the hand reaches 2.1 there" },
+            { "6 | Solo Contrabass | harmonic", "touch 5th, 7 st: the hand reaches 2.1 there" },
+            { "7 | Solo Contrabass | harmonic", "needs a bass with an extension down to C" },
+            { "8 | Solo Contrabass | harmonic", "needs a bass with an extension down to C" },
+            { "9 | Solo Contrabass | harmonic", "use natural only" },
             { "5 | Solo Violin (open G) | harmonic", "touched a 5th above the stop" } };
       for (const auto& w : WHY) {
             bool found = false;

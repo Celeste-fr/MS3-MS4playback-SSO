@@ -668,7 +668,7 @@ softened rule with a case beside it that stays red. Left as they were: everythin
   partial: the table's top, 10, is only where our table ends.
 - **Octave touch**: Sevsay p. 55 has it only far up the string; the reach is `reachAt`, the table the stops use (12
   semitones needed). No new number. A circle that only a 5th touched above the stop gives (7 semitones) is tested the same
-  way on the bass alone (Sevsay pp. 55-56: high positions, where the hand reaches). On the other strings it stays dark yellow
+  way on the bass alone, and so is the same touch written out as stop + diamond (Sevsay pp. 55-56: high positions, where the hand reaches). On the other strings it stays dark yellow
   without the test: a light touch reaches a 5th even low on the string (Sevsay p. 56), and Adler p. 58 Ex. 3-15 prints A3 + E4 on
   the violin, which `reachAt` (two stopped notes) would call out of reach.
 - **Harp** (`harpResolve`, `harpRespell`; kind `harpSpelling`): Adler p. 90 Ex 4-1's lowest note is C♭1, the pitch B0.
@@ -715,8 +715,8 @@ softened rule with a case beside it that stays red. Left as they were: everythin
     difficult) and Blatter p. 119 (impossible), `W5-BSN-LOW-KG` the other trills below F2, `W5-BSN-LOW` and `W5-BSN-FLATS`
     what only Blatter lists. A tremolo on the notes of a listed pair counts with the trill, D♭2-E♭2 included: the same two notes
     alternate, Adler prints his trills as tremolos, and Blatter names tremolos too.
-  - W3, trumpet written B5-D6 at pp or softer: dark yellow, very hard (Sevsay pp. 102, 120; Blatter p. 161 has soft high
-    entrances played). It replaces D16 / D17 for this rule only; every other red of D16 stays.
+  - W3, trumpet written B5-D6 at pp or softer: dark yellow, very hard: almost impossible at the very top (Sevsay p. 120),
+    hard (Sevsay p. 102); Blatter p. 161 has soft high entrances played. It replaces D16 / D17 for this rule only; every other red of D16 stays.
 
 ## Accordion, A1-A7 (2026-11-13)
 

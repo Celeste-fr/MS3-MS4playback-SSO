@@ -68,7 +68,7 @@ inline const std::vector<WindDynRule>& windDynRules()
           "horn D5-F5 (written A5-C6) is hard to play pp or softer (solo and section); doubling the line in unison within the section helps",
           "Sevsay p. 97; Kennan & Grantham p. 129; doubling: Blatter p. 151, Kennan & Grantham p. 132", false, false },
         { "B1-TPT-HIGH", { "trumpet", "bb-trumpet", "c-trumpet" }, true, 83, 86, WindLevel::SOFT, WindDynKind::WARNING,
-          "trumpet written B5-D6 is very hard to play pp or softer (solo and section) (Sevsay pp. 102, 120); soft entrances up there are hard but possible (Blatter p. 161)",
+          "trumpet written B5-D6 is very hard to play pp or softer (solo and section): almost impossible at the very top (Sevsay p. 120), hard (Sevsay p. 102); soft entrances up there are hard but possible (Blatter p. 161)",
           "band Adler p. 332", false, false },
         { "B1-TPT-LOW", { "trumpet", "bb-trumpet", "c-trumpet" }, true, 54, 59, WindLevel::SOFT, WindDynKind::WARNING,
           "trumpet written F#3-B3 is hard to play pp or softer (solo and section)",

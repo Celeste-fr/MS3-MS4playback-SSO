@@ -56,8 +56,8 @@ RULES = [
          source='Sevsay p. 97; Kennan & Grantham p. 129; doubling: Blatter p. 151, Kennan & Grantham p. 132'),
     dict(id='B1-TPT-HIGH', instruments=TRUMPETS, pitch='written', lo='B5', hi='D6', level='soft', kind='warning',
          # dark yellow since 2026-12-26 (the owner; replaces D16 / D17 for this rule only: the other D16 reds stay)
-         text='trumpet written B5-D6 is very hard to play pp or softer (solo and section) (Sevsay pp. 102, 120); '
-              'soft entrances up there are hard but possible (Blatter p. 161)',
+         text='trumpet written B5-D6 is very hard to play pp or softer (solo and section): almost impossible at the very top '
+              '(Sevsay p. 120), hard (Sevsay p. 102); soft entrances up there are hard but possible (Blatter p. 161)',
          source='band Adler p. 332'),
     dict(id='B1-TPT-LOW', instruments=TRUMPETS, pitch='written', lo='F#3', hi='B3', level='soft', kind='warning',
          text='trumpet written F#3-B3 is hard to play pp or softer (solo and section)', source='Adler p. 332; Sevsay p. 102'),

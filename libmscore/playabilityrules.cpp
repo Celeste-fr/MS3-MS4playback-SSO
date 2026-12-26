@@ -846,6 +846,10 @@ static HarmOne artificial(const StringInstrument& in, int stopped, int touched, 
       if (tn == TOUCH_NAME.end() || !partial)
             return { HarmonicVerdict::IMPOSSIBLE, HarmInfo(), QString("touch %1 st is not a harmonic").arg(iv) };
       HarmInfo info { true, -1, partial, stopped + lookupMap(SOUNDS, partial) };
+      if (in.name == "Double bass" && iv == FIFTH_TOUCH && touchReach(in, stopped) < FIFTH_TOUCH)      // as the circle's (circleOtherwise)
+            return { HarmonicVerdict::IMPOSSIBLE, info, stopped < in.strings.back() ? QString("below the lowest string")
+                     : QString("touch 5th, 7 st: the hand reaches %1 there (on the bass only in high positions, Sevsay p. 55)")
+                       .arg(fmtReach(touchReach(in, stopped))) };
       if (in.name == "Double bass")
             return { HarmonicVerdict::RISKY, info, "artificial harmonic on the bass " + DASH + " use natural only" };
       if (riskyTouch(iv))
@@ -1081,12 +1085,26 @@ static HarmonicResult classifyOn(const StringInstrument& in, const std::vector<H
 HarmonicResult classifyHarmonic(const StringInstrument& in, const std::vector<HarmonicNote>& written, const Spelling& sp)
       {
       HarmonicResult res = classifyOn(in, written, sp);
-      if (res.verdict != HarmonicVerdict::IMPOSSIBLE)
+      // a note under the lowest string may be another bass's open string (C1 + diamond F1): then only its own harmonic is wanted
+      bool below = false;
+      for (const HarmonicNote& n : written)
+            below |= !n.diamond && !n.circle && !in.strings.empty() && n.pitch < in.strings.back();
+      if (res.verdict != HarmonicVerdict::IMPOSSIBLE && !(below && res.verdict == HarmonicVerdict::RISKY))
             return res;
+      const bool impossible = res.verdict == HarmonicVerdict::IMPOSSIBLE;
+      bool named = false;
       for (const BassSetup& b : bassSetups(in)) {
             HarmonicResult r = classifyOn(b.in, written, sp);
-            if (!r.harmonic || r.verdict == HarmonicVerdict::IMPOSSIBLE)
+            if (!r.harmonic || (!impossible && r.verdict != HarmonicVerdict::OK))
                   continue;
+            if (r.verdict == HarmonicVerdict::IMPOSSIBLE) {
+                  // its lower string makes a 5th touch possible by pitch: name the reach there, not only this bass's reason
+                  if (!named && r.reason.contains("7 st") && !res.reason.contains("7 st")) {
+                        res.reason = r.reason + ", even on " + b.needs;
+                        named = true;
+                        }
+                  continue;
+                  }
             r.verdict = HarmonicVerdict::RISKY;
             r.reason = (r.reason.isEmpty() ? QString() : r.reason + "; ") + "needs " + b.needs;
             return r;

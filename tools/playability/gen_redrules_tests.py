@@ -18,6 +18,8 @@ Contrabasses  1 diamond F3 (partial 9 of G at 4/9) -   2 circle A5 (partial 9 of
               9 D1 + diamond G1 W   10 diamond G1 (partial 6 of the E string, a section) W
 Solo Contrabass 1 E1 + F1 (a fifth string, a wide stretch) W   2 diamond G1 (as above, a soloist) -
               3 C1 + Eb1 (both need the one low string) R   4 circle Ab2 (a 5th touched above Db1, out of reach) R
+              5 Db1 + diamond Ab1 (the same written out) R   6 F1 + diamond C2 (also a 5th, out of reach) R
+              7 C1 + diamond G1, 8 C1 + diamond F1 (an open C string's partials 3 and 4) W   9 D4 + diamond A4 (a 5th in reach) W
 Harp          1 F##4 N   2 B0 N, and the C1 string retuned by hand W   3 Cb4 + C5 N   4 G4 Ab4 A4 R
               5 five notes on the upper staff, the left hand free -   6 five over four R   7 A0 R
               8 C#4 held, a quarter D4 with it, then B4 + C5 R    9 the same with E4: C#4 struck as Db4 N
@@ -153,7 +155,8 @@ add('Piccolo Trumpet', 'brass.trumpet.piccolo', 56, {1: chord('E3')})
 FH = dict(semis=7, fifths=1)
 add('Horn in F', 'brass.french-horn', 60, {1: chord('B1', **FH), 2: chord('F1', **FH), 3: chord('Bb1', **FH)}, chromatic=-7, diatonic=-4)
 add('Violins', 'strings.violin', 40, {1: chord('*B7'), 2: chord('E7', circle=True)})
-add('Solo Contrabass', 'strings.contrabass', 43, {1: chord('E1 F1'), 2: chord('*G1'), 3: chord('C1 Eb1'), 4: chord('Ab2', circle=True)}, ('F',))
+add('Solo Contrabass', 'strings.contrabass', 43, {1: chord('E1 F1'), 2: chord('*G1'), 3: chord('C1 Eb1'), 4: chord('Ab2', circle=True), 5: chord('Db1 *Ab1'),
+    6: chord('F1 *C2'), 7: chord('C1 *G1'), 8: chord('C1 *F1'), 9: chord('D4 *A4')}, ('F',))
 add('Euphonium', 'brass.euphonium', 58, {1: chord('E1'), 2: chord('Eb1'), 3: chord('Bb0'), 4: chord('C1'), 5: chord('B0')}, ('F',))
 add('Tenor Trombone (without F attachment)', 'brass.trombone.tenor', 57, {1: chord('C2'), 2: chord('B1')}, ('F',))
 add('Tenor Trombone (with F attachment)', 'brass.trombone.tenor', 57, {1: chord('B1'), 2: chord('C2')}, ('F',))
