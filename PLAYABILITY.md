@@ -925,6 +925,14 @@ timpani's checks from the change. Before (the audit of 2026-12-24) they read the
 - An organ part changed to another instrument (or the other way) gets the checks organ parts skip only outside the organ
   (`organRegions`); an organ part changed to a piano keeps its pedal staff for the feet (N1).
 
+## Linked parts (2026-12-24)
+
+A part's own score is checked by its own layout and gives the full score's rows for its staves. What a check asks of the
+**other** parts it asks of the full score (`contextParts`, `Part::masterPart`), never of the excerpt, which holds one
+part: whether this is an orchestra (a "Violin I" is a section there, `orchestraLayout`), the organ before a split pedal
+part and the pedal part after an organ, a guitar's TAB partner and its tuning (the TAB half stays unchecked in its own
+part too, its notation half carries the rows), a mandolin orchestra, whose tuning a system text gives.
+
 ## MuseScore's range colours (2026-12-22)
 
 The owner: "you are working with the source code. just remove MS's own range colors where it conflicts with ours";

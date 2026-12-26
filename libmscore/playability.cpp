@@ -238,6 +238,13 @@ static std::vector<Stretch> stretches(const Part* part)
       return out;
       }
 
+// Where a check looks at the other parts (an orchestra, the organ before a pedal part, a guitar's TAB partner, a mandolin
+// orchestra, whose tuning text it is), it looks at the full score's: a linked part alone gives the full score's verdict
+static const QList<Part*>& contextParts(const Score* score)
+      {
+      return score->masterScore()->parts();
+      }
+
 static Stretch stretchAt(const Part* part, int tick)
       {
       const Fraction t = Fraction::fromTicks(std::max(tick, 0));
@@ -508,7 +515,7 @@ bool Pass::orchestraLayout()
       if (_orchestra >= 0)
             return _orchestra;
       _orchestra = 0;
-      for (Part* p : _score->parts()) {
+      for (Part* p : contextParts(_score)) {
             for (const auto& i : *p->instruments()) {
                   const Instrument* in = i.second;
                   const QString id = in->instrumentId();
@@ -1258,8 +1265,8 @@ static Family familyOf(Part* part, int tick)
             return Family::ORGAN;
       // a one-staff pedal part right after an organ part ("Organ" + "Pedal")
       if (part->nstaves() == 1 && organPedalName(names)) {
-            const QList<Part*>& parts = part->score()->parts();
-            const int idx = parts.indexOf(part);
+            const QList<Part*>& parts = contextParts(part->score());
+            const int idx = parts.indexOf(part->masterPart());
             if (idx > 0 && familyOf(parts[idx - 1], 0) == Family::ORGAN)
                   return Family::ORGAN;
             }
@@ -5185,20 +5192,21 @@ Part* Pass::guitarTabPartner(Part* part)
       Part* found = nullptr;
       const int strings = expectedStrings(part, 0);
       if (!allTab(part)) {
-            const QList<Part*>& parts = _score->parts();
-            const int idx = parts.indexOf(part);
+            const QList<Part*>& parts = contextParts(_score);
+            const Part* self = part->masterPart();
+            const int idx = parts.indexOf(part->masterPart());
             const QString name = plainText(part->partName()).simplified();
             const QString lname = plainText(part->longName()).simplified();
             const QString id = part->instrument()->instrumentId();
             for (int pass = 0; pass < 2 && !found; ++pass)
                   for (int i = 0; i < parts.size() && !found; ++i) {
                         Part* q = parts[i];
-                        if (q == part || !allTab(q) || q->instrument()->stringData()->stringList().size() != strings)
+                        if (q == self || !allTab(q) || q->instrument()->stringData()->stringList().size() != strings)
                               continue;
                         const bool same = pass == 0
                                           ? ((!name.isEmpty() && plainText(q->partName()).simplified() == name)
                                              || (!lname.isEmpty() && plainText(q->longName()).simplified() == lname))
-                                          : (i == idx + 1 && !id.isEmpty() && q->instrument()->instrumentId() == id);
+                                          : (idx >= 0 && i == idx + 1 && !id.isEmpty() && q->instrument()->instrumentId() == id);
                         if (same)
                               found = q;
                         }
@@ -5211,8 +5219,9 @@ bool Pass::pairedTab(Part* part)
       {
       if (!allTab(part))
             return false;
-      for (Part* p : _score->parts())
-            if (p != part && guitarTabPartner(p) == part && (familyOf(p, 0) == Family::GUITAR || familyOf(p, 0) == Family::FRETTED))
+      const Part* self = part->masterPart();
+      for (Part* p : contextParts(_score))
+            if (p != self && guitarTabPartner(p) == self && (familyOf(p, 0) == Family::GUITAR || familyOf(p, 0) == Family::FRETTED))
                   return true;
       return false;
       }
@@ -5597,8 +5606,8 @@ Pass::OrganPart Pass::organPart(Part* part)
                   op.lowestManual = si;
       const bool hasPedalStaff = op.pedalPart || nst >= 3;
       // a split pedal part right after this one
-      const QList<Part*>& parts = _score->parts();
-      const int idx = parts.indexOf(part);
+      const QList<Part*>& parts = contextParts(_score);
+      const int idx = parts.indexOf(part->masterPart());
       bool pedalAfter = false;
       if (!op.pedalPart && idx >= 0 && idx + 1 < parts.size()) {
             Part* next = parts[idx + 1];
@@ -6042,7 +6051,8 @@ bool Pass::sharedTuningText(Part* self, Fretted kind, int strings, const QString
             return true;
       static const QRegularExpression NUMBERED(QString::fromUtf8("[0-9\u2460-\u2468\u2776-\u277E\u278A-\u2792]\\s*="));
       const bool numbered = NUMBERED.match(text).hasMatch();
-      for (Part* p : _score->parts()) {
+      self = self->masterPart();
+      for (Part* p : contextParts(_score)) {
             if (pairedTab(p))
                   continue;
             const Family f = familyOf(p, tick);
@@ -6068,7 +6078,7 @@ bool Pass::mandolinOrchestra()
       if (_mandolinOrchestra < 0) {
             int mandolins = 0;
             bool family = false;
-            for (Part* p : _score->parts()) {
+            for (Part* p : contextParts(_score)) {
                   if (pairedTab(p))
                         continue;           // a TAB partner staff is the same player
                   bool mandolin = false;

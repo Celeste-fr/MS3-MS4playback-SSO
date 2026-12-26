@@ -23,6 +23,7 @@
 
 #include "libmscore/accidental.h"
 #include "libmscore/chord.h"
+#include "libmscore/excerpt.h"
 #include "libmscore/instrument.h"
 #include "libmscore/measure.h"
 #include "libmscore/mscore.h"
@@ -40,6 +41,7 @@
 #include "libmscore/segment.h"
 #include "libmscore/select.h"
 #include "libmscore/staff.h"
+#include "libmscore/undo.h"
 #include "mtest/testutils.h"
 
 #define DIR QString("libmscore/playability/")
@@ -122,6 +124,7 @@ class TestPlayability : public QObject, public MTest
       void continuousView();
       void emptiedScore();
       void instrumentChanges();
+      void linkedParts();
       void dump();
       };
 
@@ -4147,6 +4150,50 @@ void TestPlayability::instrumentChanges()
       QCOMPARE(info("Trombone", 1).brass.instrument, brassName(Brass::TENOR_TROMBONE));
       QCOMPARE(info("Trombone", 2).brass.instrument, brassName(Brass::BASS_TROMBONE));
       QVERIFY(info("Tuba", 2).kind == ChordInfo::Kind::NONE);
+      delete score;
+      }
+
+// item 3: an excerpt's rows are the full score's rows for its staves
+void TestPlayability::linkedParts()
+      {
+      MasterScore* score = readScore(DIR + "audit-parts.mscx");
+      QVERIFY(score);
+      const PlayabilityResult full = Playability::analyse(score);
+      auto line = [](const PlayabilityRow& row) {
+            return QString("%1 | %2 | %3 | %4 | %5 | %6").arg(row.bar).arg(row.staff, row.kind, row.verdict, row.notes, row.reason); };
+      int rowsSeen = 0;
+      const QList<Part*> parts = score->parts();
+      for (Part* part : parts) {
+            QStringList want, got;
+            for (const PlayabilityRow& row : full.rows)
+                  if (row.track >= part->startTrack() && row.track < part->endTrack())
+                        want << line(row);
+            Score* ps = new Score(score);
+            Excerpt* ex = new Excerpt(score);
+            ex->setPartScore(ps);
+            ex->setParts({ part });
+            ex->setTitle(part->partName());
+            score->startCmd();
+            score->undo(new AddExcerpt(ex));          // first, as the app does: createExcerpt adds a title frame to every score
+            Excerpt::createExcerpt(ex);
+            score->endCmd();
+            for (const PlayabilityRow& row : Playability::analyse(ps).rows)
+                  got << line(row);
+            want.sort();
+            got.sort();
+            compare(got, want);
+            rowsSeen += want.size();
+            }
+      QVERIFY(rowsSeen >= 5);
+      // the rows the context decides
+      const QStringList kinds { "stop", "organLow", "valves", "pluckedNotes", "guitarLow" };
+      QStringList want = {
+            QString("1 | Violin I | stop | outOfReach | G3 (IV) + A3 (") + QChar(0x2014) + ")",
+            "1 | Pedal | organLow | risky | B0 (written)",
+            "1 | Mandolin I | pluckedNotes | risky | G3 + D4 + A4 + E5 + B5",
+            "1 | Classical Guitar | guitarLow | impossible | C2" };
+      want.sort();
+      compare(kindRows(full, kinds), want);
       delete score;
       }
 
