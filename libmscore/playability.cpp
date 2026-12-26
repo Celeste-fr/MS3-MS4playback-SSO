@@ -3595,8 +3595,10 @@ void Pass::checkTempoMarks()
                            "\"Tempo I\" with no metronome mark: give the metronome mark where it first returns (solo and section) (Gould p. 184)",
                            "\"" + plainText(xml).simplified() + "\"");
                   }
-      if (!tempo)
-            chordRow(firstMeasure->first(SegmentType::ChordRest), 0, staffNameOf(0), "tempo",
+      // the first measure of a damaged file may have no chord or rest segment: the first one there is
+      Segment* start = _score->firstSegment(SegmentType::ChordRest);
+      if (!tempo && start)
+            chordRow(start, 0, staffNameOf(0), "tempo",
                      "no tempo marking at the start: mark it above the top staff (solo and section) "
                      "(Kennan & Grantham pp. 223, 370; Adler p. 758; Blatter p. 22)", "no tempo");
       }

@@ -130,6 +130,7 @@ class TestPlayability : public QObject, public MTest
       void concertPitchClefs();
       void capo();
       void entranceUnknownTransposition();
+      void emptyFirstMeasure();
       void dump();
       };
 
@@ -4566,6 +4567,18 @@ void TestPlayability::entranceUnknownTransposition()
       want.sort();
       compare(kindRows(Playability::analyse(score), { "entrance", "leap" }), want);
       delete score;
+      }
+
+// nit: a first measure with no chord or rest segment (a damaged file) and no tempo mark
+void TestPlayability::emptyFirstMeasure()
+      {
+      MasterScore* score = readScore(DIR + "test-strings.mscx");
+      QVERIFY(score);
+      Measure* m = score->firstMeasure();
+      while (Segment* s = m->first(SegmentType::ChordRest))
+            m->segments().remove(s);
+      QVERIFY(!m->first(SegmentType::ChordRest));
+      QCOMPARE(kindRows(Playability::analyse(score), { "tempo" }).size(), 1);
       }
 
 //---------------------------------------------------------
