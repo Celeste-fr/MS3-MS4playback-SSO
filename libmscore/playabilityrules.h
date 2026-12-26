@@ -746,7 +746,7 @@ MandolinReach mandolinReach(const StringInstrument& in, const std::vector<int>& 
 //---------------------------------------------------------
 //   Range bands for MuseScore's range colours (the owner, 2026-12-22: "just remove MS's own range colors where it
 //   conflicts with ours"). One place for every band the organ and plucked checks use; checkOrgan / checkPlucked set
-//   PlayabilityResult::rangeInside from these, only while the part's first instrument is in force. lo / hi: the first
+//   PlayabilityResult::rangeInside from these, those of the instrument in force. lo / hi: the first
 //   and last pitch inside, inclusive; -1 = no limit of ours on that side (MuseScore's colour stays). written: the band
 //   is on the key (pitch() less the octave clef's sign, ottava left out), else on the sound (ppitch()). checkOrgan /
 //   checkPlucked use exactly these limits (O1, O2, O4, P3, P4).

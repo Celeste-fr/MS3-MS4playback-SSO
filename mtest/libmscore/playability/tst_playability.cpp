@@ -122,6 +122,7 @@ class TestPlayability : public QObject, public MTest
       void plucked();
       void continuousView();
       void emptiedScore();
+      void instrumentChanges();
       void dump();
       };
 
@@ -4320,7 +4321,7 @@ void TestPlayability::plucked()
             if (row.contains("| Mandolin C |"))
                   mcRows << row;
       compare(mcRows, { "1 | Mandolin C | pluckedLow | risky | D3" });
-      QCOMPARE(int(r.rangeInside.value(mcAfter, 0)), 0);
+      QCOMPARE(int(r.rangeInside.value(mcAfter, 0)), int(RANGE_LOW_INSIDE));
       delete score;
 
       // N4: a system string-number text ("③=F#") retunes the mandolin only when it is the score's one fretted part
@@ -4382,6 +4383,54 @@ void TestPlayability::emptiedScore()
             QVERIFY(!s2->playability() || (s2->playability()->rows.empty() && s2->playability()->marks.isEmpty()));
             }
       Playability::enabled = was;
+      }
+
+// item 2: every check reads the instrument in force
+void TestPlayability::instrumentChanges()
+      {
+      using namespace Playability;
+      MasterScore* score = readScore(DIR + "audit-change.mscx");
+      QVERIFY(score);
+      PlayabilityResult r = Playability::analyse(score);
+      // the families' kinds: everything but the generic rows
+      QStringList kinds;
+      for (const PlayabilityRow& row : r.rows)
+            if (!kinds.contains(row.kind) && !QStringList({ "clef", "ledger", "tempo", "firstDynamic", "dynamic", "register", "clarinetKey" }).contains(row.kind))
+                  kinds << row.kind;
+      QStringList want = {
+            "3 | Timpani | malletChord | risky | C4 + E4 + G4 + C5 + E5",
+            "2 | Piano | malletChord | risky | C2 + C4 + C6",
+            "2 | Trumpet O | organLow | risky | B1 (written)",
+            "2 | Glockenspiel | timpani | risky | C5",
+            "2 | Flute | valves | impossible | F3",
+            "2 | Violin | harpSpelling | notation | F4 + F#4",
+            "2 | Guitar U | pluckedNotes | impossible | C4 + E4 + G4 + A4 + C5",
+            "2 | Flute G | guitarLow | risky | D2",
+            "2 | Violin B | chimes | risky | C4 + E4 + G4",
+            "2 | Flute S | choirRange | risky | C7",
+            "2 | Flute S | tessitura | risky | C7",
+            "2 | Organ | valves | impossible | F3",
+            "3 | Timpani R | timpani | risky | C5" };
+      want.sort();
+      compare(kindRows(r, kinds), want);
+      for (const PlayabilityRow& row : r.rows)
+            QVERIFY2(!row.reason.startsWith("horn in bass clef"), qPrintable(row.reason));
+      // the panel reads the same instrument
+      auto info = [&](const QString& staff, int bar) {
+            for (int st = 0; st < score->nstaves(); ++st)
+                  if (score->staff(st)->part()->longName() == staff)
+                        if (Note* n = noteIn(score, st, bar))
+                              return Playability::inspect(n->chord());
+            return ChordInfo();
+            };
+      QVERIFY(info("Harp", 1).kind == ChordInfo::Kind::HARP);
+      QVERIFY(info("Harp", 2).kind != ChordInfo::Kind::HARP);
+      QVERIFY(info("Violin", 2).kind == ChordInfo::Kind::HARP);
+      QVERIFY(info("Glockenspiel", 2).kind == ChordInfo::Kind::TIMPANI);
+      QCOMPARE(info("Trombone", 1).brass.instrument, brassName(Brass::TENOR_TROMBONE));
+      QCOMPARE(info("Trombone", 2).brass.instrument, brassName(Brass::BASS_TROMBONE));
+      QVERIFY(info("Tuba", 2).kind == ChordInfo::Kind::NONE);
+      delete score;
       }
 
 //---------------------------------------------------------
