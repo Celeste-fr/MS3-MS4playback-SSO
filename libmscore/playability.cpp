@@ -140,6 +140,7 @@ struct PartNote {
       bool attack;                  // not tied from before
       int own;                      // the staff it is written on (a hand text, L.H. / R.H., sets both)
       bool pinned;                  // a hand text gives it to that hand (K1 keeps it there)
+      bool rolled { false };        // struck one after another without an arpeggio sign on its staff's shown chords (partMoments)
       };
 
 struct PartMoment {
@@ -1312,9 +1313,50 @@ const std::map<const Chord*, int>& Pass::handTexts(Part* part) const
       return out;
       }
 
+// A roll partMoments finds beside the arpeggio signs of the shown chords (arpeggioOver), note by note: the sign on a hidden
+// copy of the chord (all its notes invisible, there for playback), or the roll written out: every struck note of the chord
+// is also one of the grace notes before it on its staff, which are two or more grace chords (with ties, when both are in one
+// voice, the main notes are not struck at all)
+static void findRolls(std::map<std::pair<int, int>, PartMoment>& byKey, const std::vector<std::pair<int, const Chord*>>& hiddenRolls, int firstStaff)
+      {
+      for (const auto& h : hiddenRolls) {
+            auto m = byKey.find({ h.first, 0 });
+            if (m == byKey.end())
+                  continue;
+            const int from = h.second->vStaffIdx() - firstStaff, to = from + std::max(1, h.second->arpeggio()->span());
+            for (PartNote& pn : m->second.notes)
+                  if (pn.hand >= from && pn.hand < to)
+                        for (const Note* n : h.second->notes())
+                              pn.rolled |= n->ppitch() == pn.note->ppitch();
+            }
+      for (auto& m : byKey) {
+            if (m.first.second != 0)
+                  continue;
+            std::map<std::pair<int, int>, const Chord*> before;         // staff, pitch -> its grace chord
+            for (auto g = byKey.lower_bound({ m.first.first, std::numeric_limits<int>::min() }); g != byKey.end() && g->first < m.first; ++g)
+                  for (const PartNote& pn : g->second.notes)
+                        before[{ pn.own, pn.note->ppitch() }] = pn.chord;
+            if (before.empty())
+                  continue;
+            std::map<const Chord*, std::pair<bool, std::set<const Chord*>>> written;      // chord -> not all there, its grace chords
+            for (const PartNote& pn : m.second.notes)
+                  if (pn.attack) {
+                        auto g = before.find({ pn.own, pn.note->ppitch() });
+                        if (g == before.end())
+                              written[pn.chord].first = true;
+                        else
+                              written[pn.chord].second.insert(g->second);
+                        }
+            for (PartNote& pn : m.second.notes)
+                  if (pn.attack && !written[pn.chord].first && written[pn.chord].second.size() >= 2)
+                        pn.rolled = true;
+            }
+      }
+
 std::vector<PartMoment> Pass::partMoments(Part* part)
       {
       std::map<std::pair<int, int>, PartMoment> byKey;
+      std::vector<std::pair<int, const Chord*>> hiddenRolls;        // tick, a chord of hidden notes with an arpeggio
       int first = part->staff(0)->idx();
       const std::map<const Chord*, int>& texts = handTexts(part);
       for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest)) {
@@ -1327,6 +1369,8 @@ std::vector<PartMoment> Pass::partMoments(Part* part)
                         continue;
                   int tick = c->tick().ticks();
                   int hand = c->vStaffIdx() - first, own = c->staffIdx() - first;
+                  if (c->arpeggio() && visibleNotes(c).empty())
+                        hiddenRolls.push_back({ tick, c });
                   auto text = texts.find(c);
                   if (text != texts.end())
                         hand = own = text->second;
@@ -1351,6 +1395,7 @@ std::vector<PartMoment> Pass::partMoments(Part* part)
                   add(c, -1, 0, -1);
                   }
             }
+      findRolls(byKey, hiddenRolls, first);
       std::vector<PartMoment> out;
       for (auto& m : byKey)
             out.push_back(m.second);
@@ -4183,7 +4228,20 @@ static bool arpeggioOver(const PartMoment& m, int hand)
             if (from <= hand && hand < from + std::max(1, a->span()))
                   return true;
             }
-      return false;
+      bool rolled = false;                // or every note struck there rolled another way (findRolls)
+      for (const PartNote& n : m.notes)
+            if (n.attack && n.hand == hand) {
+                  if (!n.rolled)
+                        return false;
+                  rolled = true;
+                  }
+      return rolled;
+      }
+
+// a note of a rolled chord: it is not struck at the same moment as the rest
+static bool rolledNote(const PartMoment& m, const PartNote& pn)
+      {
+      return pn.rolled || arpeggioOver(m, pn.hand);
       }
 
 static QString handName(int hand)
@@ -4651,7 +4709,7 @@ static std::vector<HandSpan> overspans(const PartMoment& m, bool own)
             HandSpan h { hand, {}, 0 };
             int lo = 1000, hi = -1000;
             for (const PartNote& pn : m.notes)
-                  if (pn.attack && (own ? pn.own : pn.hand) == hand) {
+                  if (pn.attack && (own ? pn.own : pn.hand) == hand && !rolledNote(m, pn)) {
                         h.notes.push_back(&pn);
                         lo = std::min(lo, pn.note->ppitch());
                         hi = std::max(hi, pn.note->ppitch());
@@ -4677,15 +4735,11 @@ static HandSplit splitAt(const PartMoment& m, const std::vector<const PartNote*>
       for (int hand = 0; hand < 2; ++hand) {
             HandSpan h { hand, {}, 0 };
             for (size_t i = hand == 1 ? 0 : cut; i < (hand == 1 ? cut : struck.size()); ++i)
-                  h.notes.push_back(struck[i]);
+                  if (!rolledNote(m, *struck[i]))   // a hand may roll its staff's chord and strike notes of the other's
+                        h.notes.push_back(struck[i]);
             if (h.notes.size() < 2)
                   continue;
             h.span = h.notes.back()->note->ppitch() - h.notes.front()->note->ppitch();
-            bool arp = true;                        // every staff the hand's notes are shown on arpeggiated
-            for (const PartNote* pn : h.notes)
-                  arp &= arpeggioOver(m, pn->hand);
-            if (arp)
-                  continue;
             out.worst = std::max(out.worst, h.span);
             if (h.span > KEYBOARD_NINTH)
                   out.over.push_back(h);

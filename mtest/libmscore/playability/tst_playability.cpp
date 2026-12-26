@@ -120,6 +120,7 @@ class TestPlayability : public QObject, public MTest
       void sweepCue();
       void sweepTrumpets();
       void sweepEnglishHorn();
+      void sweepRolls();
       void guitar();
       void museScoreRangeColours();
       void organ();
@@ -4484,6 +4485,23 @@ void TestPlayability::sweepEnglishHorn()
             "1 | Oboe II (anche Corno Inglese) | dynamic | impossible | D4", "1 | Oboe | dynamic | impossible | D4" });
       QCOMPARE(windAt(score->parts()[0], 0), QString("english-horn"));
       QCOMPARE(windAt(score->parts()[4], 0), QString("oboe"));
+      delete score;
+      }
+
+// 5: a chord rolled by a sign on another voice or on a hidden copy, or written out in grace notes
+void TestPlayability::sweepRolls()
+      {
+      using namespace Playability;
+      MasterScore* score = readScore(DIR + "sweep-rolls.mscx");
+      QVERIFY(score);
+      std::map<int, QString> red;
+      for (const PlayabilityRow& row : Playability::analyse(score).rows)
+            if (row.kind == "span")
+                  red[row.bar] = row.verdict;
+      QStringList got;
+      for (const auto& r : red)
+            got << QString("%1 %2").arg(r.first).arg(r.second);
+      compare(got, QStringList { "1 impossible", "4 impossible", "5 impossible", "7 impossible" });
       delete score;
       }
 

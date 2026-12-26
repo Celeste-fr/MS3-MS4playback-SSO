@@ -127,7 +127,29 @@ def englishhorn():
                         ('Oboe', 0, 0), ('Oboe II (anche Corno Inglese)', 0, 0))])
 
 
+# 5. sweep-rolls, a piano: 17 semitones in one hand, with no better way to share the chord. 1 as struck: red   2 a hidden copy in
+# voice 2 carries the arpeggio: clean   3 the grace notes C3 G3 F4 in voice 1, the chord in voice 2: clean   4 one grace chord of the
+# same notes: red (nothing rolled)   5 grace notes on two of the three notes: red   6 the upper staff's lower notes rolled in voice 2,
+# two notes of the right hand on the lower staff: clean   7 the same not rolled: red
+HIDDEN = '<visible>0</visible>'
+ROLL = '<Arpeggio><subtype>0</subtype></Arpeggio>'
+
+
+def rolls():
+    grace = ''.join(chord(n, '32nd', pre='<grace32/>') for n in ('C3', 'G3', 'F4'))
+    hi, wide = 'E5 G5 C6 E6', 'C3 G3 F4'
+    top = [chord('Ab4 Db5 F5 Ab5 Db6'), (chord('Ab4 Db5 F5 Ab5 Db6'), chord('Ab4 Db5 F5 Ab5 Db6', inner=HIDDEN, post=ROLL)),
+           chord(hi), chord(hi), chord(hi), (chord('B4 D5'), chord('D4 F#4 A4', post=ROLL)), (chord('B4 D5'), chord('D4 F#4 A4'))]
+    low = [chord('Db3 Ab3 Db4'), chord('Db3 Ab3 Db4'), (grace + chord('E5', '16th') + '<Rest><durationType>16th</durationType></Rest>'
+           '<Rest><durationType>eighth</durationType></Rest>' + QUARTER + HALF, chord(wide)),
+           (chord(wide, '32nd', pre='<grace32/>') + chord(wide)),
+           (chord('C3', '32nd', pre='<grace32/>') + chord('G3', '32nd', pre='<grace32/>') + chord(wide)),
+           (chord('A3 B3'), chord('D2 A2 D3')), (chord('A3 B3'), chord('D2 A2 D3'))]
+    write('sweep-rolls.mscx', [part('Piano', 'keyboard.piano', 0, [top, low], ('G', 'F'))])
+
+
 hands()
 cue()
 trumpets()
 englishhorn()
+rolls()
