@@ -785,9 +785,9 @@ is marked *derived*). Code: `Pass::checkGuitar`, `Pass::guitarTuning`; limits an
   whatever the id (General MIDI's Distortion / Overdriven Guitar, lead, rhythm, jazz, clean: MuseScore fills a missing id
   from the name or the MIDI program, so such a part may carry the nylon-string guitar's id; an acoustic part named
   "Rhythm Guitar" is therefore not checked, a lost check, not a false alarm), 7- and 11-string, soprano, alto, baritone,
-  contra and terz guitars, cavaquinho; a String Data of other than six strings. The family is decided by the part's first
-  instrument; after an **instrument change** to an instrument that is not a guitar the checks stop until a guitar comes
-  back (a part that starts as an electric guitar and changes to a guitar is not checked: limitation). Only struck notes
+  contra and terz guitars, cavaquinho; a String Data of other than six strings. The family is that of the
+  instrument in force (Instrument changes, below): after an **instrument change** to an instrument that is not a guitar
+  the checks stop until a guitar comes back, and a part that changes to a guitar is checked from there. Only struck notes
   raise red; hidden notes are not played. **Parts with no instrument word** ("Untitled", "Track 1", "Piste 1": about
   44 of the 400 GAPS files and 2 of the sweep's 24 scores) are not checked: MuseScore guesses their id from the program
   (a piano's for none), and reading any six-string part as a guitar would also take in lutes and bouzoukis. A lost check,
@@ -907,6 +907,24 @@ Soundslice exports, pfsynth, one MuseScore 2 TAB) plus 380 more GAPS files. No r
 222 of 231 dark-yellow rows were false, from four causes now fixed (TAB pairs, run-together tuning letters, G4 at 19
 frets, held open strings in G5); guitarHeld became notation, detection gained "Violão" and "Steel Guitar".
 
+## Instrument changes (2026-12-24)
+
+Every check judges a note by the instrument in force at its tick. `Stretch` (playability.cpp) is the run of ticks one
+instrument of a part is in force; `stretches(part)` lists them, `familyOf`, `partIdName` and `partNames` take a tick. The
+checks chosen by an instrument (a family's, chimes, mallets, timpani glissandos, voices, brass trills) run **once per
+stretch**: what they walk (`Pass::_span`, `firstCR` / `nextCR`, `partMoments`, `techTexts`) ends at the change, so
+Timpani changed to Marimba is checked as timpani, then as a marimba, and Glockenspiel changed to Timpani gets the
+timpani's checks from the change. Before (the audit of 2026-12-24) they read the part's first instrument throughout.
+- A change to the **same** instrument (id, long name, strings, transposition: a change of sound, or a change text left as
+  it was dropped) starts no new stretch.
+- The part's names (`partName`, the first instrument's long name) count only for the first instrument; a later one is
+  known by its own id and name. An instrument with neither is read as the part.
+- A fifth timpano, a trombone's attachment and a brass instrument's valves are read from the names and texts of every
+  stretch with that instrument (one the player comes back to is the same one).
+- Pedal settings, drum tunings, runs and held notes start afresh in each stretch. Rows keep the part's first name.
+- An organ part changed to another instrument (or the other way) gets the checks organ parts skip only outside the organ
+  (`organRegions`); an organ part changed to a piano keeps its pedal staff for the feet (N1).
+
 ## MuseScore's range colours (2026-12-22)
 
 The owner: "you are working with the source code. just remove MS's own range colors where it conflicts with ours";
@@ -929,10 +947,8 @@ range, a single bowed note below the lowest string: the checker marks neither). 
 result beside the score (`PlayabilityResult::rangeInside`, per
 note the ends it lies inside), nothing is written to the file.
 
-**Covered** (the limits the checker uses). Woodwinds / brass and the bowed strings read the instrument in force at the
-chord, so an instrument change counts; choir, guitar, accordion, timpani, harp, organ and the plucked instruments take
-their family from the part's first instrument (as their checks do), so their limits apply only while that instrument is
-in force (a harp part changed to celesta has no harp limits after the change):
+**Covered** (the limits the checker uses), always those of the instrument in force at the note, as the checks (a harp
+part changed to celesta has no harp limits after the change; a flute part changed to timpani has the timpani's):
 
 | Family | Low end | High end | Limit |
 |---|---|---|---|
@@ -1104,8 +1120,8 @@ expected rows).
   moment, the duty chord's lowest note is only a K1 candidate, and the lower staff's lowest notes are candidates too
   (the sweep: exports put "Ped." on the staff's first voice while the pedal line is another voice). "manualiter" holds
   until the next "Ped." / "pedaliter" (critic S3: one at the start used to rule out every later "Ped.").
-- **The organ in force** (critic S5): O1-O6, feet duty and the feet candidates only while the part's first instrument,
-  or another organ (not electronic, not a harmonium), is in force. After an instrument change to a piano or an electronic organ the pedal staff
+- **The organ in force** (critic S5): O1-O6, feet duty and the feet candidates only while an organ (not electronic, not a
+  harmonium) is in force. After an instrument change from an organ to a piano or an electronic organ the pedal staff
   still leaves the hands, by role (critic N1: a 3-staff organ changed to a rotary organ gave red with the pedal's C2 in
   the left hand).
 - **A split pedal part with another id** (critic S1: "Pedal" exported with a tuba id got the tuba's red; N7: a part
