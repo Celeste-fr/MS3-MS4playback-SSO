@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Write the fixtures for the whole-checker audit of 2026-12-24 (tst_playability: instrumentChanges, linkedParts,
-tuningAfterChange, concertPitchClefs, capo, entranceUnknownTransposition). 4/4, quarter = 60, every part starts with mf.
+tuningAfterChange, concertPitchClefs, capo, entranceUnknownTransposition, redRulesAfterChange). 4/4, quarter = 60, every part starts with mf.
 Pitches are SOUNDING as MuseScore stores them (under a capo: without the capo, which Note::ppitch adds).
-R = red row, Y = dark yellow row.
+R = red row, Y = dark yellow row, T = teal row.
 
 audit-change.mscx: each part changes instrument at bar 2 ("A > B"); the part keeps its first name in the rows.
  The first instrument's checks end at the change:
@@ -19,15 +19,15 @@ audit-change.mscx: each part changes instrument at bar 2 ("A > B"); the part kee
   Piano > Marimba (2 staves) 1 C4   2 C2 C4 C6 (Y mallet span, no K1 red)
   Trumpet O > Pipe Organ     1 C5   2 B1 (Y below the organ's lowest key; no trumpet red)
  The second instrument's checks begin at the change:
-  Glockenspiel > Timpani     1 C6   2 C5 R (outside every drum)
+  Glockenspiel > Timpani     1 C6   2 C5 Y (above the piccolo timpano)
   Flute > Trumpet            1 C5   2 F3 R (no fingering: between the pedal tones and F#3)
-  Violin > Harp              1 A4   2 F4 F#4 R (one pedal)
+  Violin > Harp              1 A4   2 F4 F#4 T (one pedal; a respelling gives each a string)
   Guitar U > Ukulele         1 E3   2 C4 E4 G4 A4 C5 R (four strings)
   Flute G > Guitar           1 C5   2 D2 Y (below the lowest string)
   Violin B > Tubular Bells   1 A4   2 C4 E4 G4 Y (more than two chimes)
   Flute S > Sopranos         1 C5   2 C7 Y (chorus range)
   Organ > Trumpet            1 C4   2 F3 R (no fingering: between the pedal tones and F#3)
-  Timpani R > Marimba > Timpani  1 D3   2 C5   3 C5 R
+  Timpani R > Marimba > Timpani  1 D3   2 C5   3 C5 Y
 
 audit-parts.mscx (item 3; a score whose excerpts must give the full score's rows)
   Flute; Violin I (strings.violin: a section in an orchestra) 1 G3 A3 Y; Organ (2 staves) and Pedal (a tuba's id)
@@ -49,13 +49,15 @@ audit-clefs.mscx (item 6)
 audit-capo.mscx (item 7): Staff Text Properties > Capo at fret 1 (guitar), 2 (mandolin), 5 (Guitar 5)
   Guitar    1 E5 diamond (fret 12 of string I)   2 E2 B2 E3 G#3 B3 E4 (the E shape)   3 Eb2 Y guitarLow
             4 B5 (sounds C6, fret 20)   5 C6 (sounds C#6) Y guitarHigh
-  Guitar 5  1 E2 F2 R (both on string VI: nothing is left below the capo)
+  Guitar 5  1 E2 F2 Y (both on string VI: nothing is left below the capo; no tuning stated)
   Mandolin  1 G3 D4 A4 E5   2 F#3 Y pluckedLow   3 G#6 (sounds A#6) Y pluckedHigh   4 G6 (sounds A6)
 
 audit-entrance.mscx (item 8)
   Trumpet (brass.trumpet, no transposition: a MusicXML import)   1 G5 clean (what the player reads is unknown)
                                                                  2 C4 slurred to Db5 Y (a leap needs no written pitch)
   Trumpet in Bb (the same id, -2)                                1 G5 Y (written A5)
+
+audit-redrules.mscx: the red-rules cases as parts and after a change (the list is in the code below)
 Run: python3 tools/playability/gen_audit_tests.py
 """
 import os
@@ -246,3 +248,19 @@ LEAP = raw('half', note('C4'), pre=SLUR) + raw('half', note('Db5'), pre=SLUR_END
 f.part('Trumpet', ('brass.trumpet', 'G', 56), [[whole('G5'), LEAP]])
 f.part('Trumpet in Bb', ('brass.trumpet', 'G', 56, (-1, -2)), [[whole('G5')]])
 f.write('audit-entrance.mscx')
+
+# the red-rules checks (2026-12-24) after an instrument change: each case twice, "X" as a part of its own and "X 2" after a
+# change, which must read the same in bar 2 (test redRulesAfterChange)
+PICCOLO = ('brass.trumpet.piccolo', 'G', 56)
+INSTR['Contrabass'] = ('strings.contrabass', 'F8vb', 43, None, [28, 33, 38, 43])
+f = File(2)
+NO_F = text('without F attachment')
+for name, inst, bar in (('Trombone', 'Trombone', NO_F + whole('B1')), ('Trombone F', 'Trombone', whole('B1')),
+                        ('Eb Tuba', 'Tuba', whole('A0')), ('Contrabass', 'Contrabass', whole('D1 A1')),
+                        ('Harp', 'Harp', whole('F4 F#4')), ('Timpani', 'Timpani', whole('C4')),
+                        ('Guitar', 'Guitar', text('Tuning: E A D G B E') + whole('E2 F2')), ('Trumpet', 'Trumpet', whole('F3'))):
+    f.part(name, inst, [[None, bar]])
+    f.part(name + ' 2', 'Flute', [[whole('C5'), change(inst, name) + clef(INSTR[inst][1]) + bar]])
+# the piccolo trumpet's four valves are not the trumpet's
+f.part('Trumpet 3', PICCOLO, [[text('4 valves') + whole('C5'), change('Trumpet') + whole('F3')]])
+f.write('audit-redrules.mscx')

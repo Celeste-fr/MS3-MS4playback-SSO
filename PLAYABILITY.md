@@ -1043,6 +1043,8 @@ timpani's checks from the change. Before (the audit of 2026-12-24) they read the
 - A **tuning text** (scordatura, "6=D", "Tuning: ...", an instrument's name) counts from the start of the instrument in
   force only: a violin's "scord. A E A E" does not retune the viola the player takes up later. A text at the change's
   own tick is the new instrument's.
+- The valves and attachments a text names belong to one kind of instrument: a piccolo trumpet's "4 valves" do not count
+  for the trumpet the player takes up later. Test `redRulesAfterChange`: each red-rules case as a part and after a change.
 - Pedal settings, drum tunings, runs and held notes start afresh in each stretch. Rows keep the part's first name.
 - An organ part changed to another instrument (or the other way) gets the checks organ parts skip only outside the organ
   (`organRegions`); an organ part changed to a piano keeps its pedal staff for the feet (N1).

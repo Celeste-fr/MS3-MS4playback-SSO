@@ -132,6 +132,7 @@ class TestPlayability : public QObject, public MTest
       void capo();
       void entranceUnknownTransposition();
       void emptyFirstMeasure();
+      void redRulesAfterChange();
       void dump();
       };
 
@@ -4445,45 +4446,51 @@ void TestPlayability::instrumentChanges()
 // item 3: an excerpt's rows are the full score's rows for its staves
 void TestPlayability::linkedParts()
       {
-      MasterScore* score = readScore(DIR + "audit-parts.mscx");
-      QVERIFY(score);
-      const PlayabilityResult full = Playability::analyse(score);
-      auto line = [](const PlayabilityRow& row) {
-            return QString("%1 | %2 | %3 | %4 | %5 | %6").arg(row.bar).arg(row.staff, row.kind, row.verdict, row.notes, row.reason); };
-      int rowsSeen = 0;
-      const QList<Part*> parts = score->parts();
-      for (Part* part : parts) {
-            QStringList want, got;
-            for (const PlayabilityRow& row : full.rows)
-                  if (row.track >= part->startTrack() && row.track < part->endTrack())
-                        want << line(row);
-            Score* ps = new Score(score);
-            Excerpt* ex = new Excerpt(score);
-            ex->setPartScore(ps);
-            ex->setParts({ part });
-            ex->setTitle(part->partName());
-            score->startCmd();
-            score->undo(new AddExcerpt(ex));          // first, as the app does: createExcerpt adds a title frame to every score
-            Excerpt::createExcerpt(ex);
-            score->endCmd();
-            for (const PlayabilityRow& row : Playability::analyse(ps).rows)
-                  got << line(row);
+      for (const char* file : { "audit-redrules.mscx", "audit-parts.mscx" }) {
+            MasterScore* score = readScore(DIR + file);
+            QVERIFY(score);
+            const PlayabilityResult full = Playability::analyse(score);
+            auto line = [](const PlayabilityRow& row) {
+                  return QString("%1 | %2 | %3 | %4 | %5 | %6").arg(row.bar).arg(row.staff, row.kind, row.verdict, row.notes, row.reason); };
+            int rowsSeen = 0;
+            const QList<Part*> parts = score->parts();
+            for (Part* part : parts) {
+                  QStringList want, got;
+                  for (const PlayabilityRow& row : full.rows)
+                        if (row.track >= part->startTrack() && row.track < part->endTrack())
+                              want << line(row);
+                  Score* ps = new Score(score);
+                  Excerpt* ex = new Excerpt(score);
+                  ex->setPartScore(ps);
+                  ex->setParts({ part });
+                  ex->setTitle(part->partName());
+                  score->startCmd();
+                  score->undo(new AddExcerpt(ex));          // first, as the app does: createExcerpt adds a title frame to every score
+                  Excerpt::createExcerpt(ex);
+                  score->endCmd();
+                  for (const PlayabilityRow& row : Playability::analyse(ps).rows)
+                        got << line(row);
+                  want.sort();
+                  got.sort();
+                  compare(got, want);
+                  rowsSeen += want.size();
+                  }
+            QVERIFY(rowsSeen >= 5);
+            if (QString(file) != "audit-parts.mscx") {
+                  delete score;
+                  continue;
+                  }
+            // the rows the context decides
+            const QStringList kinds { "stop", "organLow", "valves", "pluckedNotes", "guitarLow" };
+            QStringList want = {
+                  QString("1 | Violin I | stop | outOfReach | G3 (IV) + A3 (") + QChar(0x2014) + ")",
+                  "1 | Pedal | organLow | risky | B0 (written)",
+                  "1 | Mandolin I | pluckedNotes | risky | G3 + D4 + A4 + E5 + B5",
+                  "1 | Classical Guitar | guitarLow | impossible | C2" };
             want.sort();
-            got.sort();
-            compare(got, want);
-            rowsSeen += want.size();
+            compare(kindRows(full, kinds), want);
+            delete score;
             }
-      QVERIFY(rowsSeen >= 5);
-      // the rows the context decides
-      const QStringList kinds { "stop", "organLow", "valves", "pluckedNotes", "guitarLow" };
-      QStringList want = {
-            QString("1 | Violin I | stop | outOfReach | G3 (IV) + A3 (") + QChar(0x2014) + ")",
-            "1 | Pedal | organLow | risky | B0 (written)",
-            "1 | Mandolin I | pluckedNotes | risky | G3 + D4 + A4 + E5 + B5",
-            "1 | Classical Guitar | guitarLow | impossible | C2" };
-      want.sort();
-      compare(kindRows(full, kinds), want);
-      delete score;
       }
 
 // item 5: a tuning text from before the instrument in force does not retune it
@@ -4580,6 +4587,50 @@ void TestPlayability::emptyFirstMeasure()
             m->segments().remove(s);
       QVERIFY(!m->first(SegmentType::ChordRest));
       QCOMPARE(kindRows(Playability::analyse(score), { "tempo" }).size(), 1);
+      }
+
+// the red-rules checks after an instrument change: "X 2" (a flute part changed to X in bar 2) reads as the part "X", in the
+// full score and in its own part
+void TestPlayability::redRulesAfterChange()
+      {
+      MasterScore* score = readScore(DIR + "audit-redrules.mscx");
+      QVERIFY(score);
+      const PlayabilityResult r = Playability::analyse(score);
+      std::map<QString, QStringList> rows;
+      std::map<QString, std::vector<std::pair<int, int>>> marks;
+      for (Part* part : score->parts()) {
+            const QString name = part->partName();
+            for (const PlayabilityRow& row : r.rows)
+                  if (row.track >= part->startTrack() && row.track < part->endTrack() && row.bar == 2)
+                        rows[name] << QStringList({ row.kind, row.verdict, row.notes, row.reason }).join(" | ");
+            rows[name].sort();
+            Note* n = noteIn(score, part->startTrack() / VOICES, 2);
+            QVERIFY(n);
+            for (const Note* x : n->chord()->notes())
+                  marks[name].push_back({ int(r.marks.value(x, PlayMark::NONE)), int(r.rangeInside.value(x, 0)) });
+            }
+      auto has = [&](const QString& name, const QString& start) {
+            for (const QString& row : rows[name])
+                  if (row.startsWith(start))
+                        return true;
+            qWarning("%s: no %s in %s", qPrintable(name), qPrintable(start), qPrintable(rows[name].join("; ")));
+            return false;
+            };
+      // the plain parts: the verdicts of red-rules
+      QVERIFY(has("Trombone", "slide | impossible"));
+      QVERIFY(has("Trombone F", "slide | risky"));
+      QVERIFY(marks["Eb Tuba"][0].second & Playability::RANGE_LOW_INSIDE);
+      QVERIFY(has("Contrabass", "stop | outOfReach"));
+      QVERIFY(has("Harp", "harpSpelling | notation"));
+      QVERIFY(has("Timpani", "timpani | risky"));
+      QVERIFY(has("Guitar", "guitarStrings | impossible"));
+      QVERIFY(has("Trumpet", "valves | impossible"));
+      for (const char* name : { "Trombone", "Trombone F", "Eb Tuba", "Contrabass", "Harp", "Timpani", "Guitar", "Trumpet" }) {
+            compare(rows[QString(name) + " 2"], rows[name]);
+            QVERIFY2(marks[QString(name) + " 2"] == marks[name], name);
+            }
+      compare(rows["Trumpet 3"], rows["Trumpet"]);
+      delete score;
       }
 
 //---------------------------------------------------------
