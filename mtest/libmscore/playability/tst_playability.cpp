@@ -121,6 +121,7 @@ class TestPlayability : public QObject, public MTest
       void sweepTrumpets();
       void sweepEnglishHorn();
       void sweepRolls();
+      void sweepDynamics();
       void guitar();
       void museScoreRangeColours();
       void organ();
@@ -4502,6 +4503,28 @@ void TestPlayability::sweepRolls()
       for (const auto& r : red)
             got << QString("%1 %2").arg(r.first).arg(r.second);
       compare(got, QStringList { "1 impossible", "4 impossible", "5 impossible", "7 impossible" });
+      delete score;
+      }
+
+// 6: the printed dynamic is the level, not the velocity it plays at
+void TestPlayability::sweepDynamics()
+      {
+      using namespace Playability;
+      QCOMPARE(dynamicVelocity("p", 38, 0), 49);
+      QCOMPARE(dynamicVelocity("pp", 60, 0), 33);
+      QCOMPARE(dynamicVelocity("p dolce", 38, 0), 49);
+      QCOMPARE(dynamicVelocity("sempre pp", 60, 0), 33);
+      QCOMPARE(dynamicVelocity("p dolce", -1, 0), -1);             // a staff text, no Dynamic: as before
+      QCOMPARE(dynamicVelocity("quasi niente", 20, 0), 20);
+      QCOMPARE(dynamicVelocity(QString::fromUtf8("più p"), 38, 0), 38);     // softer than p: the velocity
+      QCOMPARE(dynamicVelocity("poco f", 80, 0), 80);
+      QCOMPARE(dynamicVelocity("fp", 96, -47), 49);
+      QCOMPARE(dynamicVelocity("sfz", 112, -18), -1);
+      MasterScore* score = readScore(DIR + "sweep-dynamics.mscx");
+      QVERIFY(score);
+      compare(kindRows(Playability::analyse(score), { "dynamic" }), QStringList {
+            "1 | Oboe | dynamic | risky | D4", "2 | Oboe | dynamic | impossible | D4", "3 | Oboe | dynamic | risky | D4",
+            "4 | Oboe | dynamic | impossible | D4" });
       delete score;
       }
 

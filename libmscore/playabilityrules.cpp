@@ -1241,12 +1241,16 @@ int dynamicVelocity(const QString& text, int elVelocity, int elChange)
       bool letters = LETTERS.match(t).hasMatch();
       if (letters && !t.endsWith('p') && ACCENT.match(t).hasMatch())
             return -1;
-      if (elVelocity > 0)
-            return elVelocity + elChange;
       if (letters) {
             auto i = DYN_VELOCITY.find(t);
             if (i != DYN_VELOCITY.end())
                   return i->second;
+            }
+      if (elVelocity > 0) {
+            // a Dynamic with words after its sign, or after "sempre" / "subito"
+            static const QRegularExpression SIGN("^\\s*(?:(?:sempre|sub(?:ito|\\.)?)\\s+)?([pmfs]+)(?=[\\s,.;(]|$)");
+            auto i = DYN_VELOCITY.find(SIGN.match(text.toLower()).captured(1));
+            return i != DYN_VELOCITY.end() ? i->second : elVelocity + elChange;
             }
       return -1;
       }

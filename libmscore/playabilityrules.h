@@ -250,7 +250,8 @@ constexpr int NO_DYNAMIC_VELOCITY = 64;
 // Dynamics as MuseScore's velocities (verified on 3.6.2): pp 33, p 49, mf 80, f 96, ff 112 …; a
 // dynamic that changes after its attack settles at velocity + change (fp 49, sfp 65). Accents (sf,
 // sfz, fz, rf, the lone letters) are not a level: -1, as is a text that is no dynamic.
-// elVelocity / elChange: a Dynamic's own values, or -1 / 0 for other texts.
+// elVelocity / elChange: a Dynamic's own values, or -1 / 0 for other texts. The printed dynamic decides ("p", "p dolce", "sempre pp"),
+// whatever velocity it plays at (an import's p at 38 would count as pp); the velocity only for a Dynamic that prints none.
 int dynamicVelocity(const QString& text, int elVelocity, int elChange);
 // f or louder: settled velocity 89 and up (Wagner p. 35: mf counts with the softer dynamics)
 bool isLoud(double velocity);

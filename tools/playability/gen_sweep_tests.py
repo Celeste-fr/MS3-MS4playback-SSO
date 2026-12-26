@@ -148,8 +148,19 @@ def rolls():
     write('sweep-rolls.mscx', [part('Piano', 'keyboard.piano', 0, [top, low], ('G', 'F'))])
 
 
+# 6. sweep-dynamics, an oboe's D4: 1 p played at 38 (the pp tier's velocities): dark yellow   2 pp at 60: red   3 "p dolce" at 38: dark
+# yellow   4 a dynamic with words only, at 38: red, by its velocity
+def dynamics():
+    def dyn(kind, velocity, words=''):
+        return '<Dynamic><subtype>%s</subtype><velocity>%d</velocity>%s</Dynamic>' % (kind, velocity, '<text>%s</text>' % words if words else '')
+    write('sweep-dynamics.mscx', [part('Oboe', 'wind.reed.oboe', 68, [[
+        dyn('p', 38) + chord('D4'), dyn('pp', 60) + chord('D4'), dyn('p', 38, '<sym>dynamicPiano</sym> dolce') + chord('D4'),
+        dyn('other-dynamics', 38, 'quasi niente') + chord('D4')]], dyn='')])
+
+
 hands()
 cue()
 trumpets()
 englishhorn()
 rolls()
+dynamics()
