@@ -6985,9 +6985,15 @@ BrassPart Pass::brassPart(Part* part) const
       return bp;
       }
 
+// the transposition the lists read a note with (brassReadAs)
+static int readAs(const BrassPart& bp, const Note* n)
+      {
+      return brassReadAs(bp.type, bp.piccolo, bp.valves, n->ppitch(), n->part()->instrument(n->tick())->transpose().chromatic);
+      }
+
 std::vector<BrassEntry> Pass::noteEntries(const BrassPart& bp, const Note* n) const
       {
-      int tc = n->part()->instrument(n->tick())->transpose().chromatic;
+      int tc = readAs(bp, n);
       return brassEntries(bp.type, bp.attachments, bp.valves, brassChartPitch(bp.type, n->ppitch(), tc));
       }
 
@@ -7003,9 +7009,11 @@ static int standardEntry(const std::vector<BrassEntry>& es)
 static QString chartNoteName(const BrassPart& bp, const Note* n)
       {
       QString nm = tpcName(n->tpc1(), n->ppitch());
-      int tc = n->part()->instrument(n->tick())->transpose().chromatic;
+      int tc = readAs(bp, n);
       int w = brassChartPitch(bp.type, n->ppitch(), tc);
-      if (w != n->ppitch())
+      if (tc != n->part()->instrument(n->tick())->transpose().chromatic)
+            nm += " (" + plainName(w) + " on a B-flat trumpet)";
+      else if (w != n->ppitch())
             nm += " (written " + plainName(w) + ")";
       return nm;
       }
@@ -7039,7 +7047,7 @@ void Pass::checkBrass(Part* part, const QString& staffName)
                   if (!pn.attack)
                         continue;
                   QString nm = chartNoteName(bp, pn.note);
-                  const int tc = part->instrument(pn.note->tick())->transpose().chromatic;
+                  const int tc = readAs(bp, pn.note);
                   const QString caution = brassCaution(bp.type, bp.piccolo, bp.valvesStated, brassChartPitch(bp.type, pn.note->ppitch(), tc), es,
                                                        bp.noAttachment);
                   if (!caution.isEmpty())
@@ -7145,7 +7153,7 @@ ChordInfo Pass::inspectBrass(Chord* chord)
             }
       QString t = b.note + dash + b.instrument + ": " + (list.isEmpty() ? QString("none") : list.join(", "));
       const QString caution = brassCaution(bp.type, bp.piccolo, bp.valvesStated,
-                                           brassChartPitch(bp.type, n->ppitch(), part->instrument(n->tick())->transpose().chromatic), es, bp.noAttachment);
+                                           brassChartPitch(bp.type, n->ppitch(), readAs(bp, n)), es, bp.noAttachment);
       b.caution = !caution.isEmpty();
       if (b.caution)
             t += dash + caution;

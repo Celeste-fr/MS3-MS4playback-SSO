@@ -118,6 +118,7 @@ class TestPlayability : public QObject, public MTest
       void redRules();
       void sweepHands();
       void sweepCue();
+      void sweepTrumpets();
       void guitar();
       void museScoreRangeColours();
       void organ();
@@ -4440,6 +4441,30 @@ void TestPlayability::sweepCue()
       score = readScore(DIR + "sweep-cue-solo.mscx");
       QVERIFY(score);
       QVERIFY(kindRows(Playability::analyse(score), { "timpani" }).contains("1 | Timpani | timpani | impossible | B1"));
+      delete score;
+      }
+
+// 3: a trumpet part in F, D, E flat: a note is red only when no B flat trumpet has it either
+void TestPlayability::sweepTrumpets()
+      {
+      using namespace Playability;
+      QCOMPARE(brassReadAs(Brass::TRUMPET, false, 3, 57, 5), TRUMPET_BFLAT);      // A3 on the trumpet in F: written E3
+      QCOMPARE(brassReadAs(Brass::TRUMPET, false, 3, 72, 5), 5);
+      QCOMPARE(brassReadAs(Brass::TRUMPET, false, 3, 38, 5), 5);                  // D2: on neither
+      QCOMPARE(brassReadAs(Brass::TRUMPET, false, 3, 53, 0), 0);                  // the C trumpet's own chart
+      QCOMPARE(brassReadAs(Brass::TRUMPET, true, 4, 52, 10), 10);                 // the piccolo's
+      QCOMPARE(brassReadAs(Brass::TENOR_TROMBONE, false, 0, 40, 0), 0);
+      MasterScore* score = readScore(DIR + "sweep-trumpets.mscx");
+      QVERIFY(score);
+      compare(kindRows(Playability::analyse(score), { "valves" }), QStringList {
+            "3 | 2 Trompetten (in D) | valves | impossible | Eb3",
+            "3 | Trompete 1 in F | valves | impossible | D2",
+            "3 | Trumpet in A | valves | impossible | D3",
+            "3 | Trumpet in Bb | valves | impossible | Eb3",
+            "3 | Trumpet in C | valves | impossible | F3",
+            "3 | Trumpet in Eb | valves | impossible | D2" });
+      const QString text = Playability::inspect(chordAt(score, 0)).text;
+      QVERIFY2(text.contains("A3 (B3 on a B-flat trumpet)"), qPrintable(text));
       delete score;
       }
 

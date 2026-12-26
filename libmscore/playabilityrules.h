@@ -843,6 +843,12 @@ std::vector<BrassEntry> valveEntries(Brass b, int valves, int pitch);
 std::vector<BrassEntry> brassEntries(Brass b, int attachments, int valves, int pitch);
 // the pitch the lists are read at
 int brassChartPitch(Brass b, int sounding, int transposeChromatic);
+constexpr int TRUMPET_BFLAT = -2;                   // written to sounding
+// the transposition a trumpet part's note is read with: the part's own (written pitch on a trumpet of its key), or the B-flat
+// trumpet's (-2) for a trumpet in F, E, E♭, D, A, ... when only that has a fingering: parts for the old keys are played on
+// today's B-flat trumpet, and their own large trumpets reach lower than the chart (Sevsay pp. 101-102). In C and B-flat, the
+// piccolo and other brass: the part's own
+int brassReadAs(Brass b, bool piccolo, int valves, int sounding, int transposeChromatic);
 QString slidePositionName(int side, int position, bool raised);
 QString fingeringName(int mask);
 // B6 dark yellow: why a note the lists have no standard entry for (or only a deep pedal) is still played, by a book:

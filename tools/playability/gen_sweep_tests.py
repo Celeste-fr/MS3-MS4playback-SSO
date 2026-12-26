@@ -103,5 +103,21 @@ def cue():
     write('sweep-cue-solo.mscx', [timpani])
 
 
+# 3. sweep-trumpets: per part, the sounding notes of bars 1-4. F, D, E flat and E: the first two are below the written F#3 of their
+# own key but on the B flat trumpet: clean; the third is on neither (below both, or between its F#3 and
+# the pedal tones): red. In B flat and in C the written F#3 stays the limit
+def trumpets():
+    def one(name, iid, chromatic, diatonic, notes):
+        return part(name, iid, 56, [[chord(n) for n in notes.split()]], chromatic=chromatic, diatonic=diatonic)
+    write('sweep-trumpets.mscx', [
+        one('Trompete 1 in F', 'brass.cornet.soprano', 5, 3, 'A3 E3 D2 C5'),
+        one('2 Trompetten (in D)', 'brass.trumpet.d', 2, 1, 'G3 E3 Eb3 C5'),
+        one('Trumpet in Eb', 'brass.trumpet', 3, 2, 'G#3 F3 D2 C5'),
+        one('Trumpet in A', 'brass.trumpet', -3, -2, 'E3 Eb3 D3 C5'),
+        one('Trumpet in Bb', 'brass.trumpet.bflat', -2, -1, 'E3 F3 Eb3 C5'),
+        one('Trumpet in C', 'brass.trumpet.c', 0, 0, 'F#3 G3 F3 C5')])
+
+
 hands()
 cue()
+trumpets()

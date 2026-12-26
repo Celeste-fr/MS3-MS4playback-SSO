@@ -2257,6 +2257,19 @@ int brassChartPitch(Brass b, int sounding, int transposeChromatic)
       return sounding;
       }
 
+int brassReadAs(Brass b, bool piccolo, int valves, int sounding, int transposeChromatic)
+      {
+      if (b != Brass::TRUMPET || piccolo || transposeChromatic == 0 || transposeChromatic == TRUMPET_BFLAT)
+            return transposeChromatic;
+      auto plays = [&](int tc) {
+            for (const BrassEntry& e : valveEntries(b, valves, brassChartPitch(b, sounding, tc)))
+                  if (!e.extra && e.playable)
+                        return true;
+            return false;
+            };
+      return !plays(transposeChromatic) && plays(TRUMPET_BFLAT) ? TRUMPET_BFLAT : transposeChromatic;
+      }
+
 static int valveSteps(int mask)
       {
       int s = 0;
