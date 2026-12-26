@@ -128,6 +128,7 @@ class TestPlayability : public QObject, public MTest
       void linkedParts();
       void tuningAfterChange();
       void concertPitchClefs();
+      void capo();
       void dump();
       };
 
@@ -4517,6 +4518,39 @@ void TestPlayability::concertPitchClefs()
                   got << s;
             compare(got, { "1 | Alto Saxophone | clef | notation | bass clef", "1 | Flute | clef | notation | bass clef" });
             }
+      delete score;
+      }
+
+// item 7: under a capo (Staff Text Properties) the notes are fretted from the capo
+void TestPlayability::capo()
+      {
+      using namespace Playability;
+      MasterScore* score = readScore(DIR + "audit-capo.mscx");
+      QVERIFY(score);
+      Note* e5 = noteIn(score, 0, 1);
+      QVERIFY(e5);
+      QStringList kinds;
+      for (const char* k : GUITAR_KINDS)
+            kinds << k;
+      for (const char* k : PLUCKED_KINDS)
+            kinds << k;
+      QStringList want = {
+            "3 | Guitar | guitarLow | risky | Eb2",
+            "5 | Guitar | guitarHigh | risky | C6",
+            "1 | Guitar 5 | guitarStrings | risky | E2 + F2",
+            "2 | Mandolin | pluckedLow | risky | F#3",
+            "3 | Mandolin | pluckedHigh | risky | G#6" };
+      want.sort();
+      // before playback has read the capo texts (Staff::capo is filled by updateCapo) and after: the same rows
+      QCOMPARE(e5->ppitch(), 76);
+      compare(kindRows(Playability::analyse(score), kinds), want);
+      score->updateCapo();
+      QCOMPARE(e5->pitch(), 76);
+      QCOMPARE(e5->ppitch(), 77);                     // the capo raises the sound, not the stored note
+      compare(kindRows(Playability::analyse(score), kinds), want);
+      // the panel: the frets from the capo, open strings open
+      const QString text = Playability::inspect(noteIn(score, 0, 2)->chord()).text;
+      QVERIFY2(text.contains("E2 (VI, open)") && text.contains("E4 (I, open)") && text.contains("Ab3 (III, fret 1)"), qPrintable(text));
       delete score;
       }
 

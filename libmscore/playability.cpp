@@ -42,6 +42,7 @@
 #include "score.h"
 #include "segment.h"
 #include "staff.h"
+#include "stafftextbase.h"
 #include "stafftype.h"
 #include "stringdata.h"
 #include "sym.h"
@@ -338,6 +339,8 @@ class Pass {
             bool noRed { false };         // the String Data's octave could not be settled: no red from G2 / G3
             };
       GuitarTuning guitarTuning(Part* part, int tick);
+      std::map<Part*, StateList> _capos;
+      int capoAt(Part* part, int tick);
       std::map<Part*, Part*> _tabPartners;
       Part* guitarTabPartner(Part* part);
       int expectedStrings(Part* part, int tick);
@@ -1440,6 +1443,32 @@ std::vector<PartMoment> Pass::partMoments(Part* part) const
       return out;
       }
 
+// The capo (Staff Text Properties; the text's words are not read). MuseScore leaves the stored pitch as it is, the shape
+// fretted from the capo (what TAB shows, StringData), and Note::ppitch adds the capo to the sound, once playback has read
+// the capo texts (Score::updateCapo). The pitch without it is read against the strings as tuned: open strings are open and
+// frets count from the capo
+static int fretPitch(const Note* n)
+      {
+      return n->ppitch() - std::max(0, n->staff()->capo(n->chord()->tick()) - 1);
+      }
+
+// the capo in force on a part, in frets, from the texts themselves (0 none; the text's property is 1 for "no capo", n + 1
+// for fret n)
+int Pass::capoAt(Part* part, int tick)
+      {
+      auto found = _capos.find(part);
+      if (found == _capos.end()) {
+            StateList& list = _capos[part];
+            for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
+                  for (Element* e : s->annotations())
+                        if (e->isStaffTextBase() && e->track() >= part->startTrack() && e->track() < part->endTrack()
+                            && toStaffTextBase(e)->capo() > 0 && !toStaffTextBase(e)->xmlText().isEmpty())
+                              list.changes.push_back({ s->tick().ticks(), toStaffTextBase(e)->capo() - 1 });
+            found = _capos.find(part);
+            }
+      return found->second.valueAt(tick, 0);
+      }
+
 // a row about some notes of a moment, at the first of them; they are marked red or dark yellow
 void Pass::momentRow(const PartMoment& m, const std::vector<const PartNote*>& on, const QString& staff, const QString& kind,
                      bool red, const QString& reason)
@@ -1450,7 +1479,7 @@ void Pass::momentRow(const PartMoment& m, const std::vector<const PartNote*>& on
       std::stable_sort(sorted.begin(), sorted.end(), [](const PartNote* a, const PartNote* b) { return a->note->ppitch() < b->note->ppitch(); });
       QStringList names;
       for (const PartNote* n : sorted) {
-            QString nm = tpcName(n->note->tpc1(), n->note->ppitch());
+            QString nm = tpcName(n->note->tpc1(), fretPitch(n->note));
             if (!names.contains(nm))
                   names << nm;
             if (red)
@@ -5448,7 +5477,7 @@ static std::vector<HarmonicNote> harmonicNotes(const Chord* chord, bool* any, st
                   if (e->isSymbol() && isHarmonicCircle(toSymbol(e)->sym()))
                         c = true;
             *any |= d || c;
-            hl.push_back({ n->ppitch(), d, c });
+            hl.push_back({ fretPitch(n), d, c });
             if (notes)
                   notes->push_back(n);
             }
@@ -5495,16 +5524,19 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
             if (!in.valid())
                   continue;
             const int lowest = *std::min_element(in.strings.begin(), in.strings.end());
-            const int top = *std::max_element(in.strings.begin(), in.strings.end()) + GUITAR_FRETS;
+            // a capo takes its frets from the top; frets, strings and names count from it (fretPitch)
+            const int capo = capoAt(part, m.tick);
+            const int lastFret = std::max(0, GUITAR_MAX_FRET - capo);
+            const int top = *std::max_element(in.strings.begin(), in.strings.end()) + GUITAR_FRETS - capo;
             // MuseScore's range colours: G3's lowest string and G4's top as tuned are the checker's limits (a
             // harmonic, judged by G7 instead, gets both below, once the harmonics are known)
             for (const PartNote& pn : m.notes)
-                  inRange(pn.note, pn.note->ppitch() >= lowest, pn.note->ppitch() <= top);
+                  inRange(pn.note, fretPitch(pn.note) >= lowest, fretPitch(pn.note) <= top);
             if (struck.empty())
                   continue;
             // a section staff (Guitars, I/II): players may divide a chord one player cannot play (as the bowed sections)
             const bool divisible = section && !nonDiv.on(m.tick);
-            const QString spell = guitarTuningName(in);
+            const QString spell = guitarTuningName(in) + (capo ? QString(", capo %1").arg(capo) : QString());
 
             // harmonics, per chord (G7)
             std::set<const Note*> harmonic;
@@ -5519,7 +5551,7 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
                         continue;
                   std::vector<SpelledNote> spelled;
                   for (const Note* n : c->notes())
-                        spelled.push_back({ n->ppitch(), n->tpc1(), 0.0 });
+                        spelled.push_back({ fretPitch(n), n->tpc1(), 0.0 });
                   Spelling sp(spelled, int(c->staff()->key(c->tick())));
                   std::vector<HarmonicNote> sub;
                   std::vector<const Note*> subNotes;
@@ -5556,7 +5588,7 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
             std::set<int> struckPitches;
             bool rolled = false;
             for (const PartNote* pn : struck) {
-                  struckPitches.insert(pn->note->ppitch());
+                  struckPitches.insert(fretPitch(pn->note));
                   rolled |= pn->chord->arpeggio() != nullptr;
                   }
             if (int(struckPitches.size()) > GUITAR_STRINGS) {
@@ -5573,7 +5605,7 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
             for (const PartNote* pn : struck) {
                   if (harmonic.count(pn->note))
                         continue;
-                  const int p = pn->note->ppitch();
+                  const int p = fretPitch(pn->note);
                   const int track = pn->chord->track();
                   if (p < lowest)
                         below.push_back(pn);
@@ -5604,21 +5636,22 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
             momentRow(m, above, staffName, "guitarHigh", false,
                       QString("above %1 (written %2), the 20th fret of the highest string (Sevsay p. 224: the concert guitar to "
                               "written c'''', sounding C6; Blatter pp. 278, 282: 19 frets, the top varies)")
-                      .arg(plainName(top), plainName(top + 12)));
+                      .arg(plainName(top), plainName(top + 12))
+                      + (capo ? QString("; the pitches as fretted from the capo at fret %1").arg(capo) : QString()));
 
             if (int(struckPitches.size()) <= GUITAR_STRINGS && !ordinary.empty()) {
                   // G2 on the notes struck (red), then whether the notes held from before can keep sounding
                   std::set<int> struckSet;
                   for (const PartNote* pn : ordinary)
-                        struckSet.insert(pn->note->ppitch());
+                        struckSet.insert(fretPitch(pn->note));
                   std::vector<int> pitches(struckSet.begin(), struckSet.end());
-                  GuitarFit fit = fitGuitar(in, pitches);
+                  GuitarFit fit = fitGuitar(in, pitches, lastFret, -1, capo);
                   if (pitches.size() >= 2 && !fit.assignable) {
                         // red only in a tuning the score states (as G3) and when not rolled (as G1)
                         const bool red = !divisible && !gt.noRed && gt.stated && !rolled;
                         momentRow(m, ordinary, staffName, "guitarStrings", red,
                                   QString("these notes cannot each have a string of their own in the tuning in force (%1, frets 0-%2): %3")
-                                  .arg(spell).arg(GUITAR_MAX_FRET).arg(SIX)
+                                  .arg(spell).arg(lastFret).arg(SIX)
                                   + (divisible ? QString("; a section may divide them (dark yellow; red under \"non div.\")")
                                                : gt.noRed ? QString("; the String Data's octave is unclear (dark yellow)")
                                                : rolled ? QString("; rolled, the notes can follow one another (dark yellow)")
@@ -5632,7 +5665,7 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
                         std::set<int> withOpen = struckSet;
                         QStringList openNames;
                         for (const Held& h : held) {
-                              const int p = h.pn.note->ppitch();
+                              const int p = fretPitch(h.pn.note);
                               if (h.harmonic || p < lowest || struckSet.count(p))
                                     continue;
                               if (all.insert(p).second)
@@ -5640,11 +5673,11 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
                               if (std::find(in.strings.begin(), in.strings.end(), p) != in.strings.end() && withOpen.insert(p).second)
                                     openNames << plainName(p);
                               }
-                        if (!heldOn.empty() && !fitGuitar(in, std::vector<int>(all.begin(), all.end())).assignable) {
+                        if (!heldOn.empty() && !fitGuitar(in, std::vector<int>(all.begin(), all.end()), lastFret, -1, capo).assignable) {
                               // let go the fewest held notes so that the rest fit, the lower first among equals; only
                               // those are marked
                               std::stable_sort(heldOn.begin(), heldOn.end(),
-                                               [](const PartNote* x, const PartNote* y) { return x->note->ppitch() < y->note->ppitch(); });
+                                               [](const PartNote* x, const PartNote* y) { return fretPitch(x->note) < fretPitch(y->note); });
                               const int nh = std::min(int(heldOn.size()), 12);
                               unsigned release = (1u << nh) - 1;
                               bool found = false;
@@ -5658,8 +5691,8 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
                                           std::set<int> rest = struckSet;
                                           for (int i = 0; i < nh; ++i)
                                                 if (!(mask & (1u << i)))
-                                                      rest.insert(heldOn[i]->note->ppitch());
-                                          if (fitGuitar(in, std::vector<int>(rest.begin(), rest.end())).assignable) {
+                                                      rest.insert(fretPitch(heldOn[i]->note));
+                                          if (fitGuitar(in, std::vector<int>(rest.begin(), rest.end()), lastFret, -1, capo).assignable) {
                                                 release = mask;
                                                 found = true;
                                                 }
@@ -5679,7 +5712,7 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
                         // G5, G6: the notes struck plus held open strings (a held stopped note can be let go)
                         GuitarFit hand = fit;
                         if (withOpen.size() > struckSet.size()) {
-                              GuitarFit f2 = fitGuitar(in, std::vector<int>(withOpen.begin(), withOpen.end()));
+                              GuitarFit f2 = fitGuitar(in, std::vector<int>(withOpen.begin(), withOpen.end()), lastFret, -1, capo);
                               // a held open string that widens the hand or needs more fingers is let go instead
                               if (f2.assignable && f2.excess <= fit.excess + 1e-9 && f2.fingers <= fit.fingers)
                                     hand = f2;
@@ -5726,11 +5759,11 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
                         if (secs < GUITAR_ARTIFICIAL_SECONDS - 1e-6) {
                               reported.insert(c->tick().ticks());
                               std::vector<Note*> ns(c->notes().begin(), c->notes().end());
-                              std::stable_sort(ns.begin(), ns.end(), [](const Note* a, const Note* b) { return a->ppitch() < b->ppitch(); });
+                              std::stable_sort(ns.begin(), ns.end(), [](const Note* a, const Note* b) { return fretPitch(a) < fretPitch(b); });
                               QStringList names;
                               for (Note* n : ns) {
                                     warnNote(n, "guitarHarmonicSpeed");
-                                    names << tpcName(n->tpc1(), n->ppitch());
+                                    names << tpcName(n->tpc1(), fretPitch(n));
                                     }
                               addRow(c->tick().ticks(), c->tick().ticks(), track, staffName, "guitarHarmonicSpeed", "risky",
                                      QString("artificial harmonics %1 apart: faster than moving eighths at quarter = about 90, "
@@ -6509,13 +6542,13 @@ void Pass::checkPlucked(Part* part, const QString& staffName)
                         const QString& reason) {
             if (on.empty())
                   return;
-            std::stable_sort(on.begin(), on.end(), [](const PartNote* a, const PartNote* b) { return a->note->ppitch() < b->note->ppitch(); });
+            std::stable_sort(on.begin(), on.end(), [](const PartNote* a, const PartNote* b) { return fretPitch(a->note) < fretPitch(b->note); });
             std::set<int> pitches;
             QStringList names;
             int end = m.tick;
             for (const PartNote* pn : on) {
-                  pitches.insert(pn->note->ppitch());
-                  const QString nm = tpcName(pn->note->tpc1(), pn->note->ppitch());
+                  pitches.insert(fretPitch(pn->note));
+                  const QString nm = tpcName(pn->note->tpc1(), fretPitch(pn->note));
                   if (!names.contains(nm))
                         names << nm;
                   if (red)
@@ -6597,20 +6630,21 @@ void Pass::checkPlucked(Part* part, const QString& staffName)
             bool rolled = false;
             std::set<int> pitchSet;
             for (const PartNote* pn : struck) {
-                  pitchSet.insert(pn->note->ppitch());
+                  pitchSet.insert(fretPitch(pn->note));
                   rolled |= pn->chord->arpeggio() != nullptr;
                   }
             const int count = int(pitchSet.size());
             const int nStrings = int(in.strings.size());
             const int lowest = *std::min_element(in.strings.begin(), in.strings.end());
             std::vector<int> physical(in.strings.rbegin(), in.strings.rend());
-            const QString spell = guitarTuningName(in);
+            const int capo = capoAt(part, m.tick);            // frets, strings and names count from it (fretPitch)
+            const QString spell = guitarTuningName(in) + (capo ? QString(", capo %1").arg(capo) : QString());
             // MuseScore's range colours: pluckedRangeBand, the ends P3 / P4 check
             {
                   const RangeBand band = pluckedRangeBand(kind, physical, pt.settled);
                   for (const PartNote* pn : struck) {
-                        const int p = pn->note->ppitch();
-                        inRange(pn->note, band.lo >= 0 && p >= band.lo, band.hi >= 0 && p <= band.hi);
+                        const int p = fretPitch(pn->note);
+                        inRange(pn->note, band.lo >= 0 && p >= band.lo, band.hi >= 0 && p + capo <= band.hi);
                         }
                   }
             // P4's run ends at a rest longer than a measure
@@ -6658,11 +6692,11 @@ void Pass::checkPlucked(Part* part, const QString& staffName)
                   }
             // P3 below the lowest string, P4 above the top
             const bool topOn = frettedTopShipped(kind) && pt.settled;
-            const int top = frettedTop(kind, physical);
+            const int top = frettedTop(kind, physical) - capo;
             std::vector<const PartNote*> below, above, ordinary;
             std::map<int, int> highNow;
             for (const PartNote* pn : struck) {
-                  const int p = pn->note->ppitch();
+                  const int p = fretPitch(pn->note);
                   const int track = pn->chord->track();
                   if (p < lowest)
                         below.push_back(pn);
@@ -6702,16 +6736,17 @@ void Pass::checkPlucked(Part* part, const QString& staffName)
                         case Fretted::UKULELE: src = "the highest string + an octave (Blatter Ex. 6.29: one octave per string)"; break;
                         default: src = "the highest string + 18 frets (Blatter p. 289: 12 to 18 frets)"; break;
                         }
-                  momentRow(m, above, staffName, "pluckedHigh", false, QString("above %1, %2; some instruments go higher").arg(plainName(top), src));
+                  momentRow(m, above, staffName, "pluckedHigh", false, QString("above %1, %2; some instruments go higher").arg(plainName(top), src)
+                            + (capo ? QString("; the pitches as fretted from the capo at fret %1").arg(capo) : QString()));
                   }
 
             bool p2 = false;
             if (!tooMany && !ordinary.empty()) {
                   std::set<int> struckSet;
                   for (const PartNote* pn : ordinary)
-                        struckSet.insert(pn->note->ppitch());
+                        struckSet.insert(fretPitch(pn->note));
                   std::vector<int> pitches(struckSet.begin(), struckSet.end());
-                  GuitarFit fit = fitGuitar(in, pitches, -1);
+                  GuitarFit fit = fitGuitar(in, pitches, -1, -1, capo);
                   if (pitches.size() >= 2 && !fit.assignable) {
                         // P2: the mandolin red when settled (two pitches on one course, G3 + A3, stay red: the owner's
                         // decision, 2026-12-23); banjo / ukulele red only in a stated tuning (Blatter p. 291:
@@ -6734,15 +6769,15 @@ void Pass::checkPlucked(Part* part, const QString& staffName)
                         std::vector<const PartNote*> heldOn;
                         std::set<int> all = struckSet;
                         for (const Held& h : held) {
-                              const int p = h.pn.note->ppitch();
+                              const int p = fretPitch(h.pn.note);
                               if (p < lowest || struckSet.count(p))
                                     continue;
                               if (all.insert(p).second)
                                     heldOn.push_back(&h.pn);
                               }
-                        if (!heldOn.empty() && !fitGuitar(in, std::vector<int>(all.begin(), all.end()), -1).assignable) {
+                        if (!heldOn.empty() && !fitGuitar(in, std::vector<int>(all.begin(), all.end()), -1, -1, capo).assignable) {
                               std::stable_sort(heldOn.begin(), heldOn.end(),
-                                               [](const PartNote* x, const PartNote* y) { return x->note->ppitch() < y->note->ppitch(); });
+                                               [](const PartNote* x, const PartNote* y) { return fretPitch(x->note) < fretPitch(y->note); });
                               const int nh = std::min(int(heldOn.size()), 12);
                               unsigned release = (1u << nh) - 1;
                               bool found = false;
@@ -6756,8 +6791,8 @@ void Pass::checkPlucked(Part* part, const QString& staffName)
                                           std::set<int> rest = struckSet;
                                           for (int i = 0; i < nh; ++i)
                                                 if (!(mask & (1u << i)))
-                                                      rest.insert(heldOn[i]->note->ppitch());
-                                          if (fitGuitar(in, std::vector<int>(rest.begin(), rest.end()), -1).assignable) {
+                                                      rest.insert(fretPitch(heldOn[i]->note));
+                                          if (fitGuitar(in, std::vector<int>(rest.begin(), rest.end()), -1, -1, capo).assignable) {
                                                 release = mask;
                                                 found = true;
                                                 }
@@ -6776,14 +6811,14 @@ void Pass::checkPlucked(Part* part, const QString& staffName)
                               }
                         // P6: the banjo's string V under a pick (Sevsay p. 227)
                         if (kind == Fretted::BANJO5 && nStrings == FIVE_STRING_BANJO && pick.on(m.tick) && pitches.size() >= 1
-                            && !fitGuitar(in, pitches, -1, nStrings - 1).assignable)
+                            && !fitGuitar(in, pitches, -1, nStrings - 1, capo).assignable)
                               momentRow(m, ordinary, staffName, "banjoPick", false,
                                         QString("these notes need string V, the short high string, under a pick: \"when it is "
                                                 "played with a plectrum, the high g-string cannot be used\" (Sevsay p. 227); a "
                                                 "pick can still reach it (dark yellow)"));
                         // P5: the mandolin's stop reach between neighbouring courses (Blatter p. 289: the violin's cautions)
                         if (kind == Fretted::MANDOLIN && mandolinReachShipped() && !pt.pairsApart && pitches.size() >= 2) {
-                              MandolinReach r = mandolinReach(in, pitches);
+                              MandolinReach r = mandolinReach(in, pitches, capo);
                               if (r.over)
                                     momentRow(m, ordinary, staffName, "mandolinStretch", false,
                                               QString("stopped notes on neighbouring courses %1 frets apart at best, from fret %2 the "
@@ -6826,7 +6861,7 @@ ChordInfo Pass::inspectFamily(Chord* chord, Family f)
       {
       std::vector<std::pair<int, QString>> ps;
       for (const Note* n : chord->notes())
-            ps.push_back({ n->ppitch(), tpcName(n->tpc1(), n->ppitch()) });
+            ps.push_back({ n->ppitch(), tpcName(n->tpc1(), fretPitch(n)) });
       std::sort(ps.begin(), ps.end());
       for (const auto& p : ps)
             names << p.second;
@@ -6839,9 +6874,10 @@ ChordInfo Pass::inspectFamily(Chord* chord, Family f)
             const StringInstrument in = f == Family::GUITAR ? guitarTuning(part, tick).in : pluckedTuning(part, tick).in;
             std::set<int> ps;
             for (const Note* n : chord->notes())
-                  ps.insert(n->ppitch());
+                  ps.insert(fretPitch(n));
+            const int capo = capoAt(part, tick);
             std::vector<int> pitches(ps.begin(), ps.end());
-            GuitarFit fit = in.valid() ? fitGuitar(in, pitches, f == Family::GUITAR ? GUITAR_MAX_FRET : -1) : GuitarFit();
+            GuitarFit fit = in.valid() ? fitGuitar(in, pitches, f == Family::GUITAR ? std::max(0, GUITAR_MAX_FRET - capo) : -1, -1, capo) : GuitarFit();
             if (fit.assignable) {
                   QStringList where;
                   for (size_t i = 0; i < pitches.size(); ++i) {
@@ -6854,6 +6890,8 @@ ChordInfo Pass::inspectFamily(Chord* chord, Family f)
                   }
             if (!in.tuning.isEmpty())
                   info.text += "\nTuning: " + in.tuning;
+            if (capo)
+                  info.text += QString("\nCapo at fret %1: strings and frets counted from it").arg(capo);
             return info;
             }
 

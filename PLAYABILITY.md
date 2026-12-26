@@ -927,9 +927,17 @@ is marked *derived*). Code: `Pass::checkGuitar`, `Pass::guitarTuning`; limits an
   class nearest the String Data's string (an exact tritone goes **down**: "6=Bb" is Bb1, and a later "6=E" is E2 again).
   A scordatura text naming six strings ("scord. D A D G B E", `scordaturaText`) retunes all six; "normal / standard
   tuning", "accord.", "scord. off" go back to the String Data. A text with a meter ("1=D 4/4", a jianpu header: a key, not
-  a tuning) is not read; neither is a capo text. Not read: "Open G" and other named open tunings (write them out). The
+  a tuning) is not read, nor are the words of a capo text. Not read: "Open G" and other named open tunings (write them out). The
   tuning is **stated** when the String Data differs from the standard tuning or a tuning text (a reset text too) is in
   force. Sevsay p. 225: the strings can be tuned higher or lower.
+- **Capo** (`fretPitch`, `Pass::capoAt`; guitar, mandolin, banjo, ukulele; since 2026-12-24): the capo set in *Staff Text
+  Properties* is read, its words are not. MuseScore leaves the **stored pitch** as the shape fretted from the capo (what
+  its TAB shows: `StringData` reads the stored pitch against the strings) and adds the capo to the **sound**
+  (`Note::ppitch`, once playback has read the capo texts, `Score::updateCapo`). The checks read the pitch without the
+  capo against the strings as tuned, so open strings are open and frets, strings, names in rows and natural harmonics
+  count from the capo. The capo takes its frets from the top: G4's and P4's top and G2's last fret are the instrument's
+  less the capo's fret, so the sounding top stays the same. G5 and P5 take the hand's reach at the real fret (the same
+  formula). As in playback, a capo stays in force until the next capo text, over an instrument change too.
 - **What sounds together** (per moment of `partMoments`: every staff and voice, grace notes as their own moments): red
   comes only from the notes **struck**. The notes **held** from before (tied, or still sounding by their written value)
   are added to the struck ones and the best string assignment is searched anew; when they no longer fit, the fewest held
@@ -1005,8 +1013,8 @@ is marked *derived*). Code: `Pass::checkGuitar`, `Pass::guitarTuning`; limits an
   A TAB staff's own string and fret numbers are not used (every assignment is searched: lenient).
 
 **Not checked (no source):** a speed or stretch for fretted passages, slurs and ligados, rasgueado and tremolo speed,
-pick changes (Blatter p. 282: at least four bars of moderate 4/4; not read), capo (Blatter pp. 284-285; a capo text
-is not read: write the sounding pitches), harmonics' strings against the other notes, artificial harmonics written as
+pick changes (Blatter p. 282: at least four bars of moderate 4/4; not read), a capo written as words only (Blatter pp.
+284-285: set it in the text's Staff Text Properties), harmonics' strings against the other notes, artificial harmonics written as
 one note with a text, the 4/5 node (beyond fret 24, not in the books), angled barres, named open tunings, the electric
 guitar's range (Sevsay p. 224), Blatter p. 287's remark that the guitar usually plays three notes or fewer (stylistic),
 harmonics written as words ("harm. 12", GAPS's habit: read as ordinary notes).
