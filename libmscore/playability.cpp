@@ -1227,6 +1227,9 @@ static Family familyOf(Part* part)
       // an organ (O1-O6, K1 with the pedal by role): before the keyboards; electronic organs and harmoniums stay keyboards
       if (organKind(id, names) == OrganKind::ORGAN)
             return Family::ORGAN;
+      // a part named for an organ on another keyboard's instrument (an import that found a piano): the feet take the bass
+      if (part->nstaves() >= 2 && isKeyboard(id, name) && organKind(QString(), names) == OrganKind::ORGAN)
+            return Family::ORGAN;
       // a one-staff pedal part right after an organ part ("Organ" + "Pedal")
       if (part->nstaves() == 1 && organPedalName(names)) {
             const QList<Part*>& parts = part->score()->parts();

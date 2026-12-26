@@ -158,9 +158,18 @@ def dynamics():
         dyn('other-dynamics', 38, 'quasi niente') + chord('D4')]], dyn='')])
 
 
+# 7. sweep-organ, two staves on the piano's instrument, after Reger: 1 D4 G4 B4 G5 over G2 B3: no two hands reach it, but the feet
+# take G2. "Organ": clean, "Piano": red   2 A4, above the pedals,
+# D6 and G7, a 10th and more apart: red for both
+def organ():
+    top, low = [chord('G4 B4 G5'), chord('D6 G7')], [chord('G2 B3 D4'), chord('A4')]
+    write('sweep-organ.mscx', [part(n, 'keyboard.piano', 0, [top, low], ('G', 'F')) for n in ('Organ', 'Piano')])
+
+
 hands()
 cue()
 trumpets()
 englishhorn()
 rolls()
 dynamics()
+organ()

@@ -122,6 +122,7 @@ class TestPlayability : public QObject, public MTest
       void sweepEnglishHorn();
       void sweepRolls();
       void sweepDynamics();
+      void sweepOrgan();
       void guitar();
       void museScoreRangeColours();
       void organ();
@@ -4525,6 +4526,20 @@ void TestPlayability::sweepDynamics()
       compare(kindRows(Playability::analyse(score), { "dynamic" }), QStringList {
             "1 | Oboe | dynamic | risky | D4", "2 | Oboe | dynamic | impossible | D4", "3 | Oboe | dynamic | risky | D4",
             "4 | Oboe | dynamic | impossible | D4" });
+      delete score;
+      }
+
+// 7: an organ on the piano's instrument: the feet take the bass
+void TestPlayability::sweepOrgan()
+      {
+      using namespace Playability;
+      MasterScore* score = readScore(DIR + "sweep-organ.mscx");
+      QVERIFY(score);
+      QStringList red;
+      for (const QString& r : kindRows(Playability::analyse(score), { "span" }))
+            if (r.contains("impossible"))
+                  red << r.section(" | ", 0, 1);
+      compare(red, QStringList { "1 | Piano", "2 | Organ", "2 | Piano" });
       delete score;
       }
 
