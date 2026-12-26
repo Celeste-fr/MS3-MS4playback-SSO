@@ -1,8 +1,11 @@
 #!/bin/sh
 # check_windows_names.sh [base]: names that windows.h defines as macros, in C++ lines added since <base>
-# (default private/main). MSVC fails on them where GCC and Clang compile (CI runs 37149575132: VelMode::ABSOLUTE,
-# 37155794211: a function near()). Run before pushing anything meant for a Windows build. Exit 1 when one is found.
-BASE=${1:-private/main}
+# (default origin/main). MSVC fails on them where GCC and Clang compile (CI runs 37149575132: VelMode::ABSOLUTE,
+# 37155794211: a function near()). Run before pushing anything meant for a Windows build. Exit 1 when one is found,
+# 2 when <base> cannot be compared with (nothing was checked then).
+BASE=${1:-origin/main}
+git rev-parse --verify --quiet "$BASE^{commit}" > /dev/null \
+      || { echo "check_windows_names: base '$BASE' is not a commit here: nothing checked (give one: $0 <base>)" >&2; exit 2; }
 NAMES='near|far|NEAR|FAR|ABSOLUTE|RELATIVE|ERROR|IN|OUT|OPTIONAL|DELETE|CONST|VOID|interface|small|pascal|cdecl|CALLBACK|TRANSPARENT|OPAQUE|DIFFERENCE|ALTERNATE|WINDING|PASSTHROUGH|NO_ERROR|MOUSE_MOVED|DOUBLE_CLICK|LoadImage|GetObject|CreateFont|DrawText|SendMessage|PostMessage|GetMessage|CreateWindow|RGB|IGNORE|INFINITE|MAX_PATH|STRICT|BLACKNESS|WHITENESS'
 # (tools/soundlibraries/amphost, kheap and ktload are Windows programs that include windows.h on purpose, and so is
 # audio/vst3/processallocator.cpp's _WIN32 part; thirdparty/mimalloc, minhook and lua are vendored as they are: left out)
