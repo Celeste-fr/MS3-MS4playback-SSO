@@ -58,7 +58,8 @@ headless test scores and their checked results are the parity tests.
 - **Phase 1 done (2026-09-28):** `libmscore/playabilityrules.{h,cpp}` (stops, open strings, reach by
   hand position, harmonics, div./unis., spelling and microtone names), `libmscore/playability.{h,cpp}`
   (the pass: `Playability::analyse`, run by `Score::updatePlayability` at the end of every
-  `doLayoutRange`; results in `Score::playability()`), marks in `Note::draw` after the range colours
+  `doLayoutRange`, in Continuous View too (since the audit of 2026-12-24: before, an edit there left the old rows and
+  marks); an emptied score drops its result; results in `Score::playability()`), marks in `Note::draw` after the range colours
   (impossible red, out of reach / risky dark yellow, darker when selected; open strings slate grey
   #7d8791, the owner's choice, left to the selection colour when selected; never when printing).
   Preferences `score/playability/check`, `…/openStrings`, `…/openStringColor` (Advanced list), and

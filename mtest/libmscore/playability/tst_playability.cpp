@@ -120,6 +120,8 @@ class TestPlayability : public QObject, public MTest
       void museScoreRangeColours();
       void organ();
       void plucked();
+      void continuousView();
+      void emptiedScore();
       void dump();
       };
 
@@ -4331,6 +4333,55 @@ void TestPlayability::plucked()
       QVERIFY(score);
       r = Playability::analyse(score);
       compare(kindRows(r, kinds), { "1 | Mandolin | pluckedLow | impossible | E3" });
+      }
+
+//---------------------------------------------------------
+//   The audit of the whole checker, 2026-12-24 (tools/playability/gen_audit_tests.py)
+//---------------------------------------------------------
+
+// item 1: the pass runs after a layout in Continuous View too
+void TestPlayability::continuousView()
+      {
+      const bool was = Playability::enabled;
+      Playability::enabled = true;
+      MasterScore* score = readScore(DIR + "audit-parts.mscx");
+      QVERIFY(score);
+      score->setLayoutMode(LayoutMode::LINE);
+      score->doLayout();
+      QVERIFY(score->playability());
+      Note* a3 = noteIn(score, 1, 1);
+      QVERIFY(a3);
+      const QString chord = QString("G3 (IV) + A3 (") + QChar(0x2014) + ")";
+      auto stops = [&]() { return kindRows(*score->playability(), { "stop" }); };
+      QCOMPARE(stops(), QStringList({ "1 | Violin I | stop | outOfReach | " + chord }));
+      // an edit laid out in Continuous View: the row goes when the chord is fixed
+      for (Note* n : a3->chord()->notes())
+            if (n->pitch() == 57) {
+                  score->startCmd();
+                  n->undoChangeProperty(Pid::PITCH, 62);
+                  score->endCmd();
+                  }
+      QCOMPARE(stops(), QStringList());
+      delete score;
+      Playability::enabled = was;
+      }
+
+// item 1: an emptied score keeps no rows and no marks
+void TestPlayability::emptiedScore()
+      {
+      const bool was = Playability::enabled;
+      Playability::enabled = true;
+      for (LayoutMode mode : { LayoutMode::LINE, LayoutMode::PAGE }) {
+            MasterScore* s2 = readScore(DIR + "audit-parts.mscx");
+            QVERIFY(s2);
+            s2->setLayoutMode(mode);
+            s2->doLayout();
+            QVERIFY(s2->playability() && !s2->playability()->rows.empty());
+            s2->measures()->clear();
+            s2->doLayout();
+            QVERIFY(!s2->playability() || (s2->playability()->rows.empty() && s2->playability()->marks.isEmpty()));
+            }
+      Playability::enabled = was;
       }
 
 //---------------------------------------------------------

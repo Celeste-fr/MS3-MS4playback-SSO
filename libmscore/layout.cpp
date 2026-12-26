@@ -5303,6 +5303,7 @@ void Score::doLayoutRange(const Fraction& st, const Fraction& et)
             qDeleteAll(pages());
             pages().clear();
             lc.getNextPage();
+            _playability.reset();         // the checker's rows and marks of the notes that are gone
             return;
             }
 //      if (!_systems.isEmpty())
@@ -5359,6 +5360,7 @@ void Score::doLayoutRange(const Fraction& st, const Fraction& et)
             lc.nextMeasure = m;     //_showVBox ? first() : firstMeasure();
             lc.startTick   = m->tick();
             layoutLinear(layoutAll, lc);
+            updatePlayability();
             return;
             }
       if (!layoutAll && m->system()) {
