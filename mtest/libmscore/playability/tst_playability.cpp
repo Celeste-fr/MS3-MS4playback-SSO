@@ -127,6 +127,7 @@ class TestPlayability : public QObject, public MTest
       void instrumentChanges();
       void linkedParts();
       void tuningAfterChange();
+      void concertPitchClefs();
       void dump();
       };
 
@@ -4499,6 +4500,22 @@ void TestPlayability::tuningAfterChange()
             QVERIFY(n);
             for (const Note* x : n->chord()->notes())
                   QVERIFY(r.marks.value(x, PlayMark::NONE) == PlayMark::OPEN);
+            }
+      delete score;
+      }
+
+// item 6: the clef a player reads is the written one, whether or not Concert Pitch is on
+void TestPlayability::concertPitchClefs()
+      {
+      MasterScore* score = readScore(DIR + "audit-clefs.mscx");
+      QVERIFY(score);
+      for (bool concert : { false, true }) {
+            score->setStyleValue(Sid::concertPitch, concert);
+            QCOMPARE(score->staff(0)->clef(Fraction(0, 1)), concert ? ClefType::F : ClefType::G);
+            QStringList got;
+            for (const QString& s : kindRows(Playability::analyse(score), { "clef" }))
+                  got << s;
+            compare(got, { "1 | Alto Saxophone | clef | notation | bass clef", "1 | Flute | clef | notation | bass clef" });
             }
       delete score;
       }

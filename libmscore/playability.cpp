@@ -3291,8 +3291,8 @@ static Segment* crSegmentFrom(Score* score, int tick)
 //---------------------------------------------------------
 //   checkClefs (C1)
 //    each staff of the part. C1-CLEF-SET: the clef at the start and at every change in the staff's
-//    clef list (as displayed: concert or transposing), when its family differs from the clef before
-//    it: treble-only instruments (C1_TREBLE_ONLY_IDS) in any clef but treble, the tuba
+//    clef list (the written one, which the player reads, with Concert Pitch on too), when its family
+//    differs from the clef before it: treble-only instruments (C1_TREBLE_ONLY_IDS) in any clef but treble, the tuba
 //    (C1_BASS_ONLY_IDS) in any but bass, the cello in alto, glockenspiel / vibraphone in bass, an
 //    unpitched (drumset) instrument in treble or bass (Gould pp. 253, 260, 262, 276, 279; Kennan &
 //    Grantham p. 22); marked on the first chord under that clef (none: no row).
@@ -3326,11 +3326,13 @@ void Pass::checkClefs(Part* part, const QString& staffName)
             for (const auto& c : staff->clefList())
                   if (c.first > 0)
                         clefTicks.push_back(c.first);
+            // the clef in the player's part, whatever Concert Pitch shows
+            auto writtenClef = [&](const Fraction& tick) { return staff->clefType(tick)._transposingClef; };
             // C1-CLEF-SET
             char before = 0;
             for (size_t i = 0; i < clefTicks.size(); ++i) {
                   const Fraction tick = Fraction::fromTicks(clefTicks[i]);
-                  const ClefType ct = staff->clef(tick);
+                  const ClefType ct = writtenClef(tick);
                   const char fam = clefFamily(ct);
                   if (fam == before)
                         continue;
@@ -3376,7 +3378,7 @@ void Pass::checkClefs(Part* part, const QString& staffName)
             // C1-TIE-CLEF
             auto clefChangeIn = [&](int from, int to) {     // a change after `from`, at or before `to`
                   for (int t : clefTicks)
-                        if (t > from && t <= to && staff->clef(Fraction::fromTicks(t)) != staff->clef(Fraction::fromTicks(t - 1)))
+                        if (t > from && t <= to && writtenClef(Fraction::fromTicks(t)) != writtenClef(Fraction::fromTicks(t - 1)))
                               return true;
                   return false;
                   };
@@ -3472,9 +3474,7 @@ void Pass::checkClefs(Part* part, const QString& staffName)
                               countLast();
                               };
                         if (!organAt(tick) && isHornAt(part, o.tick) && c->staffMove() == 0) {
-                              const ClefTypeList cl = staff->clefType(tick);
-                              const ClefType written = cl._transposingClef;
-                              if (clefFamily(written) == 'F') {
+                              if (clefFamily(writtenClef(tick)) == 'F') {
                                     const int tr = part->instrument(tick)->transpose().chromatic;
                                     Interval up = part->instrument(tick)->transpose();
                                     up.flip();                    // concert -> written
