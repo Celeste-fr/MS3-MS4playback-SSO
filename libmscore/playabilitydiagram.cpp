@@ -639,11 +639,30 @@ QString windResolve(const QString& instrumentId, const QString& name)
       return QString();
       }
 
+QString trustedId(const Part* part, const Fraction& tick)
+      {
+      const Instrument* in = part->instrument(tick);
+      const QString id = in->instrumentId();
+      if (id.isEmpty())
+            return id;
+      bool drums = in->useDrumset();
+      const Fraction at = std::max(tick, Fraction(0, 1));
+      for (int i = 0; i < part->nstaves(); ++i)
+            drums |= part->staff(i)->isDrumStaff(at);
+      if (drums)
+            return NOT_ITS_INSTRUMENT;
+      // the part's name is its first instrument's: a trombone the timpanist changes to is no contradiction
+      if (in != part->instrument(Fraction(-1, 1)))
+            return id;
+      const QString name = in->longNames().isEmpty() ? QString() : plainText(in->longNames().front().name());
+      return nameContradicts(id, name.isEmpty() ? plainText(part->partName()) : name) ? QString(NOT_ITS_INSTRUMENT) : id;
+      }
+
 // the instrument in force at a tick: its id and long name, else the part's (as the pass)
 static void instrumentAt(const Part* part, const Fraction& tick, QString* id, QString* name)
       {
       const Instrument* in = part->instrument(tick);
-      *id = in->instrumentId();
+      *id = trustedId(part, tick);
       *name = in->longNames().isEmpty() ? QString() : in->longNames().front().name();
       if (id->isEmpty() && name->isEmpty()) {
             *id = part->instrumentId();

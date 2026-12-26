@@ -123,6 +123,7 @@ class TestPlayability : public QObject, public MTest
       void sweepRolls();
       void sweepDynamics();
       void sweepOrgan();
+      void sweepNames();
       void guitar();
       void museScoreRangeColours();
       void organ();
@@ -4543,12 +4544,63 @@ void TestPlayability::sweepOrgan()
       delete score;
       }
 
+// 8: an instrument the part's name contradicts, or a percussion staff: its rules are not applied
+void TestPlayability::sweepNames()
+      {
+      using namespace Playability;
+      auto s = [](const char* x) { return QString::fromUtf8(x); };
+      const std::vector<std::pair<const char*, const char*>> CLASH = {
+            { "brass.cornet.soprano", "Snare Drum" }, { "brass.cornet.soprano", "Ophicleide" }, { "brass.cornet.soprano", "Cantus" },
+            { "brass.trumpet", "Tenor II" }, { "brass.trumpet", "Soprano / Alto" }, { "brass.french-horn", "Baritono, Bass" },
+            { "brass.trombone", "Tuba" }, { "brass.tuba", "Baritone" }, { "drum.timpani", "Capelle" }, { "drum.timpani", "テューバフォン" },
+            { "drum.timpani", "Bass Drum" }, { "wind.reed.oboe", "Tenore" }, { "wind.reed.oboe", "Vln 1" }, { "wind.reed.bassoon", "Tenor" },
+            { "wind.reed.bassoon", "Celli" }, { "wind.flutes.flute", "Violin" }, { "pluck.harp", "Guitarra" }, { "pluck.harp", "Harpsichord" },
+            { "keyboard.harpsichord", "Guitar" }, { "keyboard.piano", "Choir" }, { "strings.violin", "Percussion" }, { "voice.vocals", "Flute" } };
+      for (const auto& c : CLASH)
+            QVERIFY2(nameContradicts(c.first, s(c.second)), c.second);
+      const std::vector<std::pair<const char*, const char*>> KEEP = {
+            { "brass.cornet.soprano", "" }, { "brass.cornet.soprano", "Soprano" }, { "brass.cornet.soprano", "B Kornett" }, { "brass.trumpet", "MusicXML Part" },
+            { "brass.trumpet", "Solo" }, { "brass.trumpet", "Voice 1" }, { "brass.trumpet", "Flicorno tenore" }, { "brass.french-horn", "Trompa em F" },
+            { "brass.french-horn", "Hr.1 in D." }, { "brass.trombone", "Trombone II o Voce" }, { "brass.trombone", "Tenor" },
+            { "brass.trombone.bass", "Bassposaune" }, { "brass.tuba", "Basses" }, { "brass.euphonium", "Baritone Horn" }, { "drum.timpani", "Timbales en fa - si♭" },
+            { "drum.timpani", "Kettledrums" }, { "drum.timpani", "Percussion" }, { "drum.timpani", "팀파니, [h]Timp/Strgs" }, { "wind.reed.oboe", "Cors anglais" },
+            { "wind.reed.oboe", "Tolomeo" }, { "wind.reed.bassoon", "Basso Continuo" }, { "wind.reed.bassoon", "Contrebasson" }, { "wind.reed.saxophone.alto", "Alto" },
+            { "wind.reed.clarinet", "Bass Clarinet" }, { "wind.flutes.flute", "Alto" }, { "pluck.harp", "Arpa" }, { "keyboard.accordion", "Bass" },
+            { "keyboard.piano", "Organ" }, { "keyboard.harpsichord", "Harp" }, { "keyboard.piano", "Flügel" }, { "strings.viola", "Altos" }, { "strings.contrabass", "String Bass" },
+            { "strings.cello", "Basso Continuo" }, { "pluck.guitar", "Mandolina" }, { "voice.soprano", "Cantus" }, { "voice.bass", "Bass I" }, { "wind.group", "Violin" } };
+      for (const auto& c : KEEP)
+            QVERIFY2(!nameContradicts(c.first, s(c.second)), c.second);
+
+      MasterScore* score = readScore(DIR + "sweep-names.mscx");
+      QVERIFY(score);
+      QStringList red, others;
+      for (const PlayabilityRow& row : Playability::analyse(score).rows) {
+            if (row.verdict == "impossible")
+                  red << row.staff;
+            else if (!row.notation())
+                  others << row.staff + ": " + row.reason;
+            }
+      red.sort();
+      QStringList want { "MusicXML Part", "Midi_57", "Solo", "Pauke, Percussion", "Percussion", "Cornetta", "Trombe e Timpani", "Trombone II o Voce",
+                         "Bass", "Basso", "Solo Arpa" };
+      want.sort();
+      compare(red, want);
+      QVERIFY2(others.isEmpty(), qPrintable(others.join(" / ")));
+      delete score;
+      }
+
 //---------------------------------------------------------
 //   dump: not a test. PLAYABILITY_DUMP=<absolute path of a score> prints every row of that score
 //   (bar | staff | verdict | reason | notes) and the totals; skipped when the variable is not set
 //---------------------------------------------------------
 
 void TestPlayability::dump()
+
+      // the name is the first instrument's: the oboe it changes to keeps its checks
+      score = readScore(DIR + "sweep-change.mscx");
+      QVERIFY(score);
+      compare(kindRows(Playability::analyse(score), { "dynamic" }), QStringList { "2 | Timpani | dynamic | impossible | D4" });
+      delete score;
       {
       const QString path = qEnvironmentVariable("PLAYABILITY_DUMP");
       if (path.isEmpty())

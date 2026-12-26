@@ -445,6 +445,13 @@ constexpr int KEYBOARD_OCTAVE = 12;
 // a keyboard with a grand staff: piano, harpsichord, celesta, clavichord, organ, harmonium,
 // virginal (not accordions); harp, timpani by their MusicXML id, else the name
 bool isKeyboard(const QString& instrumentId, const QString& name);
+// A part's name that clearly names another instrument than its id, or a singer ("Snare Drum" or "Tenor" on a trumpet, "Vln 1" on an
+// oboe): an import without the instrument's sound takes the first instrument with the part's MIDI program. A name that says nothing
+// ("MusicXML Part", "Solo"), that names the instrument too ("Trombone II o Voce"), or a size the instrument has ("Bass" on a tuba) is
+// no contradiction
+bool nameContradicts(const QString& instrumentId, const QString& name);
+// the id of an instrument whose rules are not applied: no table has it, and it is not empty (then the name alone would decide)
+const char* const NOT_ITS_INSTRUMENT = "playability.not-its-instrument";
 // a name that names an English horn and no oboe ("Oboe II (anche Corno Inglese)" names both)
 bool englishHornName(const QString& name);
 // a text that gives notes to a hand: 0 right, 1 left, -1 none (PLAYABILITY.md, K1, lists the forms)

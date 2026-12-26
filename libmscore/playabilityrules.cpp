@@ -17,6 +17,7 @@
 #include <functional>
 #include <set>
 #include <tuple>
+#include <QHash>
 #include <QRegularExpression>
 #include <QStringList>
 
@@ -1412,7 +1413,7 @@ QString foldName(const QString& name)
 // the English horn's names, on a folded name (foldName: small letters, no accents)
 static const QRegularExpression& englishHornWord()
       {
-      static const QRegularExpression NAME("\\b(?:english|engl\\.?|englisch(?:es)?|engelse?)[\\s-]*(?:horns?|hoorn|hr\\.?)(?![a-z])|\\bcors?\\s+anglais\\b|"
+      static const QRegularExpression NAME("\\b(?:english|engl\\.?|englisch(?:es)?|engelse?|engelskt?)[\\s-]*(?:horns?|hoorn|hr\\.?)(?![a-z])|\\bcors?\\s+anglais\\b|"
                                            "\\bcor(?:n[eio])?\\s+ingles[ei]?\\b");
       return NAME;
       }
@@ -2058,6 +2059,192 @@ bool isTimpani(const QString& id, const QString& name)
 //---------------------------------------------------------
 //   B4-B6 brass (diagrams-spec-brass.md)
 //---------------------------------------------------------
+
+//---------------------------------------------------------
+//   the instrument a part's name names, against the one it has
+//---------------------------------------------------------
+
+// Families of names, as bits. A name can name several ("Oboe / English Horn")
+enum : unsigned {
+      N_FLUTE = 1u << 0, N_OBOE = 1u << 1, N_ENGLISH_HORN = 1u << 2, N_CLARINET = 1u << 3, N_BASSOON = 1u << 4, N_SAX = 1u << 5,
+      N_RECORDER = 1u << 6, N_HORN = 1u << 7, N_TRUMPET = 1u << 8, N_TROMBONE = 1u << 9, N_TUBA = 1u << 10, N_EUPHONIUM = 1u << 11,
+      N_OTHER_WIND = 1u << 12, N_TIMPANI = 1u << 13, N_DRUMS = 1u << 14, N_PERCUSSION = 1u << 15, N_MALLETS = 1u << 16,
+      N_HARP = 1u << 17, N_KEYBOARD = 1u << 18, N_ORGAN = 1u << 19, N_ACCORDION = 1u << 20, N_PLUCKED = 1u << 21,
+      N_STRINGS = 1u << 22, N_VOICE = 1u << 23,
+      // a voice's size, which instruments have too ("Tenor", "Bass"): these alone name a singer or a size
+      N_SOPRANO = 1u << 24, N_ALTO = 1u << 25, N_TENOR = 1u << 26, N_BARITONE = 1u << 27, N_BASS = 1u << 28 };
+constexpr unsigned N_SIZES = N_SOPRANO | N_ALTO | N_TENOR | N_BARITONE | N_BASS;
+
+// The families a name names, 0 when it says nothing sure. Names in English, French, German, Italian and Spanish mainly, as MuseScore's
+// instrument lists have them; on the folded name (small letters, no accents)
+static unsigned namedFamilies(const QString& name)
+      {
+      struct Word { unsigned bits; const char* words; };
+      // taken out of the name once found: compound names that hold another instrument's name
+      static const Word FIRST[] = {
+            { N_RECORDER,    "recorders?\\b|block-?floten?|blokkfl\\w*|block-?flojt\\w*|blokfluit\\w*|flutes?\\s+a\\s+bec|flaut[oi]\\s+dolc[ei]|flauta\\s+dulce" },
+            { N_CLARINET,    "\\bbasset\\w*[\\s-]*horns?\\b|\\bcor(?:s|n[oi])?\\s+d[ei]\\s+basset\\w*" },
+            { N_TIMPANI,     "\\bkettle\\s*-?drums?" },
+            { N_MALLETS,     "\\bsteel\\s*-?(?:drums?|pans?)\\b|\\bglass\\s+harmonica" },
+            { N_TROMBONE,    "\\btenor\\w*\\s*-?(?:posaune|trombone)" },
+            { N_TUBA | N_EUPHONIUM, "\\btenor\\s*-?tuba" },
+            { N_EUPHONIUM | N_HORN | N_TUBA, "\\b(?:bar[iy]ton\\w*|tenor|alto?|bass)\\s*-?horns?\\b|\\bsaxhorns?\\b" },
+            { N_TRUMPET | N_EUPHONIUM | N_HORN | N_TUBA, "\\bfl(?:icorn|iscorn)\\w*" },
+            { N_ACCORDION,   "trekklavier|accordi?on|accordeon|acordeon|akk?ordeon|akkordion|fisarmonic|bandone|concertina|\\bbajan\\b|\\bbayan\\b" },
+            { N_OTHER_WIND,  "\\bmouth\\s*-?organ" } };
+      static const Word WORDS[] = {
+            { N_FLUTE,       "flut|flaut|\\bflot|floten|floyte|huilu|^piccolos?[\\s\\d.ivx]*$|\\bfife\\b|\\btraverso" },
+            { N_OBOE,        "obo[ei]|hautbois|hobo|obue" },
+            { N_CLARINET,    "clarinet|klarinet|klarnet|\\bbasset" },
+            { N_BASSOON,     "bassoon|\\bbassons?\\b|contrebassons?\\b|\\bbsns?\\b|fagot|\\bdulcian" },
+            { N_SAX,         "sax(?!horn)|saks[oa]f|szaxof|sassofon" },
+            { N_HORN,        "\\bhorns?\\b|\\bhorner\\b|\\bhrn?s?\\b|\\bcor\\b|\\bcors\\b|\\bcorn[oi]s?\\b|waldhorn|\\btrompas?\\b" },
+            { N_TRUMPET,     "trumpet|trompet|\\btromb[ae]\\b|\\btromb(?:etta|ette)\\b|\\bclarin[io]?\\b|\\btr?pts?\\b|\\bcornet|\\bkornett?\\b|"
+                             "flugel\\s*-?horn|\\bbugles?\\b" },
+            { N_TROMBONE,    "trombo[no]|posaune|\\btbn\\b|sackbut" },
+            { N_TUBA,        "tuba(?!ph|f)|tuuba|sousaphon|helicon|bombardon|cimbasso" },
+            { N_EUPHONIUM,   "euphoni|eufoni|bombardino" },
+            { N_OTHER_WIND,  "ophicle|oficle|\\bserpent\\b|bagpipe|harmonica|didgeridoo|ocarina|\\bkazoos?\\b" },
+            { N_TIMPANI,     "timpan|timbal|\\bpauken?\\b|\\btimp\\b" },
+            { N_PERCUSSION,  "\\bsnares?\\b|\\b(?:side|bass|tenor|field)\\s*-?drums?\\b|\\btom[\\s-]?toms?\\b|cymbal|\\bpiatt[io]\\b|\\bbecken\\b|"
+                             "platillos|\\btriang|\\btam[\\s-]?tams?\\b|\\bgongs?\\b|\\btambour|\\btamb(?:or|ores|orim)\\b|\\btamburin|\\btamburo|castan|"
+                             "\\bclaves\\b|\\bmaracas?\\b|\\bguiro\\b|\\bcow-?bells?\\b|\\b(?:wood|temple)\\s*-?blocks?\\b|\\bbongos?\\b|\\bcongas?\\b|\\bcajon\\b|"
+                             "\\bgran\\s+cassa|\\bgrancassa|\\bgrosses?[\\s-]caisses?|\\bcaisses?[\\s-]claires?|\\bcaja\\b|\\bbombo\\b|\\bcaixa|\\bbumbo\\b|"
+                             "trommel|\\bsleigh\\s*-?bells|\\bwhip\\b|\\bratchet\\b|\\bhi[\\s-]?hats?\\b" },
+            { N_MALLETS,     "xylo|xilo|marimb|vibraph|vibraf|glockensp|metalloph|crotales|\\btubular\\s*-?bells|\\bchimes?\\b|\\bcampan|carillon|"
+                             "tubaph|tubaf" },
+            { N_HARP,        "\\bharps?\\b|\\bharpes?\\b|\\barp[ae]\\b|\\bharfen?\\b|\\bharpa\\b" },
+            { N_KEYBOARD,    "\\bpiano|fortepiano|klavier|\\bflugel\\b|harpsi|cembal|clavecin|clavichord|klavichord|celest|\\bkeyboards?\\b|virginal|spinet" },
+            { N_ORGAN,       "\\borgans?\\b|\\borgues?\\b|orgeln?\\b|\\borgan[oi]s?\\b|harmonium" },
+            { N_PLUCKED,     "guitar|gitar|gitaar|\\bkitara|chitarr|\\bviolao|\\blutes?\\b|\\bluths?\\b|\\blaute|\\bliuto|theorb|tiorba|mandol|banjo|"
+                             "ukulel|bouzouk|balala|\\bsitar|\\bkoto\\b|zither|vihuela|dulcimer|\\belectric\\s+bass|\\bbasso\\s+elettrico" },
+            { N_STRINGS,     "viol(?!ao|in(?:kulcs|sk))|\\bvlns?\\b|\\bvln|\\bvl\\b|\\bvlas?\\b|\\bvlc\\b|\\bvcl?\\b|\\bgeigen?\\b|bratsch|\\bcell[io]s?\\b|contra-?bass(?:es|i|o)?\\b|"
+                             "kontra-?bass(?:e|en)?\\b|contrebasses?\\b|contre\\s+basses?\\b|\\bcontrabaj|\\b(?:double|string)\\s*-?bass|\\bcontrabbass|\\bstrings?\\b|streich|\\barchi\\b" },
+            // the names of parts in vocal music, and choirs ("Capelle": Schuetz's and Praetorius's second choir)
+            { N_VOICE,       "\\bvoices?\\b(?!\\s*\\d)|\\bvocals?\\b|\\bsingers?\\b|\\bchoirs?\\b|\\bchorus\\b|\\bcoro\\b|\\bchor\\b|\\bch(?:oe|\\x{0153})ur\\b|"
+                             "\\bsingstimmen?\\b|\\bgesang\\b|\\bvoce\\b|\\bvoix\\b|\\bcapell[ae]\\b|\\bmezzo-?\\s*sopran|\\bcantus\\b(?!\\s+firmus)|\\bdiscantus\\b|"
+                             "\\bsuperius\\b|\\baltus\\b|\\bbassus\\b|\\b(?:quinta|sexta)\\s+vox\\b" } };
+      static const std::vector<std::pair<unsigned, QRegularExpression>> FIRST_RE = [] {
+            std::vector<std::pair<unsigned, QRegularExpression>> v { { N_ENGLISH_HORN, englishHornWord() } };
+            for (const Word& w : FIRST)
+                  v.push_back({ w.bits, QRegularExpression(w.words) });
+            return v;
+            }();
+      static const std::vector<std::pair<unsigned, QRegularExpression>> WORDS_RE = [] {
+            std::vector<std::pair<unsigned, QRegularExpression>> v;
+            for (const Word& w : WORDS)
+                  v.push_back({ w.bits, QRegularExpression(w.words) });
+            return v;
+            }();
+      // Japanese, Korean, Chinese: MuseScore's own names for the two instruments the sweep met (foldName would strip kana marks)
+      unsigned out = 0;
+      static const QRegularExpression TIMPANI_CJK(QString::fromUtf8("ティンパニ|팀파니|定音鼓")), TUBAPHONE_CJK(QString::fromUtf8("テューバフォン|튜바폰|管琴"));
+      if (TIMPANI_CJK.match(name).hasMatch())
+            out |= N_TIMPANI;
+      if (TUBAPHONE_CJK.match(name).hasMatch())
+            out |= N_MALLETS;
+
+      // a word in another script this function cannot read: what follows it in Latin letters is not surely the name ("바순, [al]Bsn/Timp")
+      static const QRegularExpression OTHER_SCRIPT("(?=\\p{L})[^\\p{Latin}]");
+      if (out || OTHER_SCRIPT.match(name).hasMatch())
+            return out;
+
+      QString n = foldName(name).simplified();
+      for (const auto& w : FIRST_RE)
+            if (w.second.match(n).hasMatch()) {
+                  out |= w.first;
+                  n.replace(w.second, " ");
+                  }
+      for (const auto& w : WORDS_RE)
+            if (w.second.match(n).hasMatch())
+                  out |= w.first;
+      // percussion in general ("Percussion", "Drums"), when no single drum is named
+      static const QRegularExpression DRUMS("percussion|percusion|\\bperc\\b|schlag(?:zeug|werk)|\\bbatter(?:ia|ie)\\b|\\bbateria\\b|\\bdrums?\\b|\\bdrum\\s*-?(?:set|kit)\\b");
+      if (!(out & (N_PERCUSSION | N_TIMPANI | N_MALLETS)) && DRUMS.match(n).hasMatch())
+            out |= N_DRUMS;
+      if (out)
+            return out;
+      // voice words alone, with numbers and "solo" ("Tenor II", "Soprano solo", "Alto, Tenor"); any other word ("Basso continuo") says nothing sure
+      static const std::vector<std::pair<unsigned, QRegularExpression>> SIZE_RE = {
+            { N_SOPRANO,  QRegularExpression("\\b(?:sopran(?:o|os|i|e|s)?|sop)\\b") }, { N_ALTO, QRegularExpression("\\b(?:alt(?:o|os|i|s)?|contralt(?:o|os|i))\\b") },
+            { N_TENOR,    QRegularExpression("\\btenor(?:e|i|s|es)?\\b") }, { N_BARITONE, QRegularExpression("\\bbar[iy]ton(?:e|o|i|s|es|os)?\\b") },
+            { N_BASS,     QRegularExpression("\\b(?:bass(?:o|i|e|es)?|ba\\x{00df})\\b") } };
+      for (const auto& w : SIZE_RE)
+            if (w.second.match(n).hasMatch()) {
+                  out |= w.first;
+                  n.replace(w.second, " ");
+                  }
+      static const QRegularExpression REST("^(?:[\\s\\d.,;:/&+()-]|\\b(?:solo|soli|[ivx]+|and|und|et|e|y)\\b)*$");
+      return out && REST.match(n).hasMatch() ? out : 0;
+      }
+
+static bool contradicts(const QString& id, const QString& name)
+      {
+      // the families an instrument id's name may name, and the sizes ("Tenor") its members have. Ids not here have no rules of
+      // their own to leave out, or stand for several instruments (strings.group, wind.group)
+      struct Known { const char* id; unsigned families; unsigned sizes; };
+      static const Known KNOWN[] = {            // the first whose id starts the instrument's
+            { "wind.flutes.recorder",       N_RECORDER | N_FLUTE, N_SIZES },
+            { "wind.flutes.flute",          N_FLUTE, N_ALTO | N_TENOR | N_BASS },
+            { "wind.reed.oboe",             N_OBOE | N_ENGLISH_HORN, 0 },
+            { "wind.reed.english-horn",     N_OBOE | N_ENGLISH_HORN, 0 },
+            { "wind.reed.clarinet",         N_CLARINET, N_SIZES },
+            { "wind.reed.basset-horn",      N_CLARINET, N_SIZES },
+            { "wind.reed.bassoon",          N_BASSOON, N_BASS },
+            { "wind.reed.contrabassoon",    N_BASSOON, N_BASS },
+            { "wind.reed.saxophone",        N_SAX, N_SIZES },
+            { "brass.french-horn",          N_HORN, 0 },
+            { "brass.trumpet",              N_TRUMPET, N_SOPRANO | N_BASS },
+            { "brass.cornet",               N_TRUMPET, N_SOPRANO },
+            { "brass.flugelhorn",           N_TRUMPET, N_SOPRANO },
+            { "brass.trombone",             N_TROMBONE, N_SIZES },
+            { "brass.tuba",                 N_TUBA, N_BASS },
+            { "brass.sousaphone",           N_TUBA, N_BASS },
+            { "brass.helicon",              N_TUBA, N_BASS },
+            { "brass.euphonium",            N_EUPHONIUM | N_TUBA | N_HORN, N_TENOR | N_BARITONE | N_BASS },
+            { "brass.baritone-horn",        N_EUPHONIUM | N_TUBA | N_HORN, N_TENOR | N_BARITONE | N_BASS },
+            { "drum.timpani",               N_TIMPANI | N_DRUMS, 0 },
+            { "pitched-percussion.tubular-bells", N_MALLETS | N_DRUMS, 0 },
+            { "pitched-percussion.marimba",      N_MALLETS | N_DRUMS, N_SIZES },
+            { "pitched-percussion.vibraphone",   N_MALLETS | N_DRUMS, N_SIZES },
+            { "pitched-percussion.xylophone",    N_MALLETS | N_DRUMS, N_SIZES },
+            { "pitched-percussion.glockenspiel", N_MALLETS | N_DRUMS, N_SIZES },
+            { "pluck.harp",                 N_HARP, 0 },
+            { "pluck.",                     N_PLUCKED, N_SIZES },
+            { "keyboard.accordion",         N_ACCORDION, N_SIZES },
+            { "keyboard.organ",             N_ORGAN | N_KEYBOARD, N_BASS },
+            { "keyboard.harmonium",         N_ORGAN | N_KEYBOARD, 0 },
+            { "keyboard.piano",             N_KEYBOARD | N_ORGAN, 0 },
+            { "keyboard.harpsichord",       N_KEYBOARD | N_ORGAN | N_HARP, 0 },        // "Harp" is written for it too
+            { "keyboard.celesta",           N_KEYBOARD | N_ORGAN, 0 },
+            { "keyboard.clavichord",        N_KEYBOARD | N_ORGAN, 0 },
+            { "keyboard.virginal",          N_KEYBOARD | N_ORGAN, 0 },
+            { "strings.violin",             N_STRINGS, N_ALTO | N_TENOR | N_BASS },
+            { "strings.viola",              N_STRINGS, N_ALTO | N_TENOR | N_BASS },
+            { "strings.cello",              N_STRINGS, N_ALTO | N_TENOR | N_BASS },
+            { "strings.contrabass",         N_STRINGS, N_BASS },
+            { "voice.",                     N_VOICE | N_OTHER_WIND, N_SIZES } };
+      const unsigned named = namedFamilies(name);
+      if (!named)
+            return false;
+      for (const Known& k : KNOWN)
+            if (id.startsWith(QLatin1String(k.id)))
+                  return (named & N_SIZES) ? (named & N_SIZES & ~k.sizes) != 0 : !(named & k.families);
+      return false;
+      }
+
+bool nameContradicts(const QString& id, const QString& name)
+      {
+      // asked for every chord: the answers so far, by id and name
+      static thread_local QHash<QString, bool> known;
+      const QString key = id + QChar('\n') + name;
+      auto i = known.constFind(key);
+      if (i != known.constEnd())
+            return i.value();
+      if (known.size() > 1000)
+            known.clear();
+      return known[key] = contradicts(id, name);
+      }
 
 static const QString SHARP = QString(QChar(0x266F));
 

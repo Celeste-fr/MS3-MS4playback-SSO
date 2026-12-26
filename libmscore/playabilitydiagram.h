@@ -131,6 +131,9 @@ WindModel windModel(Score* score, bool museScoreRange = true);
 DisplayList layoutWindGraph(const WindModel& model, int graph, double w, double h);
 // the plugin's id for a MusicXML instrument id and the part's name ("Clarinet in A"), or empty
 QString windResolve(const QString& instrumentId, const QString& name);
+// the id of the part's instrument at a tick (the first by default), or NOT_ITS_INSTRUMENT: the staff is a percussion staff there, or the
+// name contradicts it (nameContradicts; the long name decides, the part's name when that says nothing)
+QString trustedId(const Part* part, const Fraction& tick = Fraction(-1, 1));
 // the wind id of the instrument in force at a tick: its own id and long name, else the part's
 QString windAt(const Part* part, int tick);
 

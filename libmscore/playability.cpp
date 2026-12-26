@@ -390,7 +390,7 @@ const StringInstrument& Pass::instrumentAt(Part* part, const Fraction& tick)
       auto i = _instruments.find(in);
       if (i != _instruments.end())
             return i->second;
-      QString id = in->instrumentId();
+      QString id = trustedId(part, tick);
       QString name = in->longNames().isEmpty() ? QString() : in->longNames().front().name();
       if (id.isEmpty() && name.isEmpty()) {
             id = part->instrumentId();
@@ -413,7 +413,7 @@ const StringInstrument& Pass::instrumentAt(Part* part, const Fraction& tick)
 StringInstrument Pass::standardAt(Part* part, const Fraction& tick)
       {
       const Instrument* in = part->instrument(tick);
-      QString id = in->instrumentId();
+      QString id = trustedId(part, tick);
       QString name = in->longNames().isEmpty() ? QString() : in->longNames().front().name();
       if (id.isEmpty() && name.isEmpty()) {
             id = part->instrumentId();
@@ -1202,7 +1202,7 @@ void Pass::checkTremolos(int st, Part* part, const QString& staffName, const Sta
 static void partIdName(Part* part, QString* id, QString* name)
       {
       const Instrument* in = part->instrument();
-      *id = in->instrumentId();
+      *id = trustedId(part);
       *name = in->longNames().isEmpty() ? QString() : plainText(in->longNames().front().name());
       if (id->isEmpty() && name->isEmpty()) {
             *id = part->instrumentId();
@@ -2223,7 +2223,7 @@ void Pass::chordRow(Segment* s, int st, const QString& staffName, const QString&
 static void idNameAt(Part* part, const Fraction& tick, QString* id, QString* name)
       {
       const Instrument* in = part->instrument(tick);
-      *id = in->instrumentId();
+      *id = trustedId(part, tick);
       *name = in->longNames().isEmpty() ? QString() : plainText(in->longNames().front().name());
       if (id->isEmpty() && name->isEmpty()) {
             *id = part->instrumentId();

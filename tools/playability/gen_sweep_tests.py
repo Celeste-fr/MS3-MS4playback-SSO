@@ -166,10 +166,38 @@ def organ():
     write('sweep-organ.mscx', [part(n, 'keyboard.piano', 0, [top, low], ('G', 'F')) for n in ('Organ', 'Piano')])
 
 
+# 8. sweep-names, instruments guessed from their MIDI program against the part's name. CLASH: the note is impossible or marked on the
+# guessed instrument, and the part has no row of its rules. KEEP: names that say nothing, name the instrument, or a size it has:
+# the same note stays red. "Part 3": a percussion staff whose name says nothing
+CLASH = [('Snare Drum', 'brass.cornet.soprano', 'E3', True), ('Ophicleide', 'brass.cornet.soprano', 'E3', False),
+         ('Part 3', 'brass.trumpet', 'E3', True), ('Capelle', 'drum.timpani', 'G4', False),
+         ('テューバフォン', 'drum.timpani', 'B1', False), ('Tenor II', 'brass.trumpet', 'E3', False), ('Soprano', 'drum.timpani', 'G4', False),
+         ('Vln 1', 'wind.reed.oboe', 'D4', False), ('Euphonium', 'brass.french-horn', 'Bb0', False), ('Guitar', 'pluck.harp', 'A0', False)]
+KEEP = [('MusicXML Part', 'brass.cornet.soprano', 'E3'), ('Midi_57', 'brass.trumpet', 'E3'), ('Solo', 'drum.timpani', 'B1'),
+        ('Pauke, Percussion', 'drum.timpani', 'B1'), ('Percussion', 'drum.timpani', 'B1'), ('Cornetta', 'brass.cornet.soprano', 'E3'),
+        ('Trombe e Timpani', 'drum.timpani', 'B1'), ('Trombone II o Voce', 'brass.trombone', 'D1'), ('Bass', 'brass.trombone', 'A0'),
+        ('Basso', 'brass.tuba', 'D-1'), ('Solo Arpa', 'pluck.harp', 'A0')]
+# sweep-change: a part named Timpani that changes to an oboe in bar 2: D4 at pp there is red, whatever the part's name
+def change():
+    to = ('<InstrumentChange><Instrument id="oboe"><longName>Timpani</longName><trackName>Oboe</trackName><instrumentId>wind.reed.oboe'
+          '</instrumentId><Channel><program value="68"/></Channel></Instrument><text>To Oboe</text></InstrumentChange>')
+    write('sweep-change.mscx', [part('Timpani', 'drum.timpani', 47, [[chord('C3'), to + chord('D4')]], ('F',), dyn='<Dynamic><subtype>pp</subtype></Dynamic>')])
+
+
+
+
+def names():
+    pp = '<Dynamic><subtype>pp</subtype></Dynamic>'
+    write('sweep-names.mscx', [part(n, i, 0, [[chord(p)]], drums=d, dyn=pp) for n, i, p, d in CLASH]
+          + [part(n, i, 0, [[chord(p)]], dyn=pp) for n, i, p in KEEP])
+
+
 hands()
 cue()
 trumpets()
 englishhorn()
 rolls()
 dynamics()
+change()
 organ()
+names()
