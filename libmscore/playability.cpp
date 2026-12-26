@@ -4035,8 +4035,8 @@ void Pass::brassTrillNotes(Chord* chord, ChordInfo& info)
 //    before it (checkEntrance's first note is one); with grace notes before it, the first grace chord
 //    enters. Tied continuations never enter. A leap is two consecutive notes of a voice (grace notes
 //    included) with no rest or gap between them; between chords, the top notes and the bottom notes are
-//    compared. Pitches compare by MIDI number; written = sounding - the instrument's WindData
-//    transposition (the horn read as in F). One row per entering chord and rule, or per leap and rule.
+//    compared. Pitches compare by MIDI number; written = sounding - writtenTranspose (the horn read as in F;
+//    unknown where the part's transposition is not the instrument's: no rule on a written pitch there). One row per entering chord and rule, or per leap and rule.
 //---------------------------------------------------------
 
 struct BrassEntryEvent {
@@ -4048,7 +4048,7 @@ struct BrassEntryEvent {
       bool slurred { false };       // leap: both notes under one slur
       int tick { 0 }, tickEnd { 0 };
       int track { 0 };
-      QString id;                   // the instrument (playabilitywinds.h id) and its transposition
+      QString id;                   // the instrument (playabilitywinds.h id) and its writtenTranspose
       int tr { 0 };
       };
 
@@ -4152,6 +4152,7 @@ std::vector<BrassEntryEvent> Pass::brassEntryEvents(int st)
                         prev[v] = nullptr;
                         continue;
                         }
+                  const int tr = writtenTranspose(part, tick, id, wd->second.tr);
                   std::vector<Chord*> seq;
                   for (Chord* g : c->graceNotesBefore())
                         seq.push_back(g);
@@ -4167,13 +4168,13 @@ std::vector<BrassEntryEvent> Pass::brassEntryEvents(int st)
                         e.tick = e.tickEnd = tick;
                         e.track = track;
                         e.id = id;
-                        e.tr = wd->second.tr;
+                        e.tr = tr;
                         if (!e.notes.empty())
                               out.push_back(e);
                         }
                   for (Chord* x : seq) {
                         if (prev[v])
-                              leap(prev[v], x, track, id, wd->second.tr);
+                              leap(prev[v], x, track, id, tr);
                         prev[v] = x;
                         }
                   }
@@ -4190,6 +4191,8 @@ static bool brassEntryHits(const BrassEntryRule& r, const BrassEntryEvent& e, st
             return false;
       on->clear();
       if (!e.leap) {
+            if (r.written && e.tr == NO_WRITTEN)
+                  return false;
             QStringList names;
             for (Note* n : e.notes) {
                   int p = r.written ? n->ppitch() - e.tr : n->ppitch();
@@ -4207,6 +4210,8 @@ static bool brassEntryHits(const BrassEntryRule& r, const BrassEntryEvent& e, st
             if (!((d > 0 && r.up >= 0 && d >= r.up) || (d < 0 && r.down >= 0 && -d >= r.down)))
                   return false;
             if (r.slurred && !e.slurred)
+                  return false;
+            if (r.written && r.toLo >= 0 && e.tr == NO_WRITTEN)
                   return false;
             int p = r.written ? e.to->ppitch() - e.tr : e.to->ppitch();
             if (r.toLo >= 0 && !(p >= r.toLo && p <= r.toHi))
