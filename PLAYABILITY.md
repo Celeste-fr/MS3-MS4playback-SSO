@@ -380,7 +380,9 @@ headless test scores and their checked results are the parity tests.
   `tools/playability/gen_r1r4_tests.py`, cases in its docstring) and `r1r4OnOldFixtures` (none of these kinds on the older
   fixtures, n1n2t-tests.mscx included). 52 pass, 1 skipped.
 - Clefs (C1, SPEC-c1c3, owner-approved 2026-10-13; `Pass::checkClefs`, kind `clef`). C1-CLEF-SET: the clef at the
-  start and at every change in the staff's clef list (as displayed), when its family changes: flute, piccolo, oboe,
+  start and at every change in the staff's clef list (the **written** clef, which the player reads, with Concert
+  Pitch on too: MuseScore shows a baritone saxophone in the bass clef there; the ledger-line rules count the lines as
+  displayed), when its family changes: flute, piccolo, oboe,
   E♭/B♭/A clarinets, saxophones, trumpets in anything but treble (`C1_TREBLE_ONLY_IDS`; Gould pp. 253, 260); tuba in
   anything but bass (Gould p. 262); cello in alto (Kennan & Grantham p. 22); glockenspiel / vibraphone in bass (Gould
   p. 276); unpitched (drumset) instruments in treble or bass (Gould p. 279). Treble / bass include their octave clefs.
