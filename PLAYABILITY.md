@@ -940,6 +940,9 @@ timpani's checks from the change. Before (the audit of 2026-12-24) they read the
 - An organ part changed to another instrument (or the other way) gets the checks organ parts skip only outside the organ
   (`organRegions`); an organ part changed to a piano keeps its pedal staff for the feet (N1).
 
+`InstrumentFacts` holds the answers (names, family, wind id, horn, brass, organ) once per pass and stretch: inside `Pass`,
+`partIdName`, `familyOf`, `windAt` and the like answer from there, not by running their regular expressions per note.
+
 ## Linked parts (2026-12-24)
 
 A part's own score is checked by its own layout and gives the full score's rows for its staves. What a check asks of the

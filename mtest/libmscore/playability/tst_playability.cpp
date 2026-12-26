@@ -17,6 +17,7 @@
 
 #include <QtTest/QtTest>
 #include <functional>
+#include <QElapsedTimer>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -4300,7 +4301,8 @@ void TestPlayability::emptyFirstMeasure()
 
 //---------------------------------------------------------
 //   dump: not a test. PLAYABILITY_DUMP=<absolute path of a score> prints every row of that score
-//   (bar | staff | verdict | reason | notes) and the totals; skipped when the variable is not set
+//   (bar | staff | verdict | reason | notes) and the totals; skipped when the variable is not set.
+//   PLAYABILITY_DUMP_ALL=1 adds every mark and range flag; PLAYABILITY_TIME=<n> the times of n passes
 //---------------------------------------------------------
 
 void TestPlayability::dump()
@@ -4314,6 +4316,37 @@ void TestPlayability::dump()
       for (const PlayabilityRow& row : r.rows)
             printf("ROW %s\n", qPrintable(rowText(row.bar, row.staff, row.verdict, row.reason, row.notes)));
       printf("TOTAL impossible %d, outOfReach %d, notation %d\n", r.impossible, r.outOfReach, r.notation);
+      if (qEnvironmentVariableIsSet("PLAYABILITY_DUMP_ALL")) {
+            for (Segment* s = score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
+                  for (int track = 0; track < score->ntracks(); ++track) {
+                        Element* e = s->element(track);
+                        if (!e || !e->isChord())
+                              continue;
+                        std::vector<Ms::Chord*> chords(toChord(e)->graceNotes().begin(), toChord(e)->graceNotes().end());
+                        chords.push_back(toChord(e));
+                        for (Ms::Chord* c : chords)
+                              for (Note* n : c->notes()) {
+                                    const int mark = int(r.marks.value(n, PlayMark::NONE)), inside = r.rangeInside.value(n, 0);
+                                    if (mark || inside)
+                                          printf("MARK %d %d %d %d %d\n", s->tick().ticks(), track, n->pitch(), mark, inside);
+                                    }
+                        }
+            }
+      const int passes = qEnvironmentVariableIntValue("PLAYABILITY_TIME");
+      if (passes > 0) {
+            int notes = 0;
+            for (Segment* s = score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
+                  for (int track = 0; track < score->ntracks(); ++track)
+                        if (s->element(track) && s->element(track)->isChord())
+                              notes += int(toChord(s->element(track))->notes().size());
+            printf("SIZE staves %d measures %d notes %d\n", score->nstaves(), score->nmeasures(), notes);
+            for (int k = 0; k < passes; ++k) {
+                  QElapsedTimer t;
+                  t.start();
+                  Playability::analyse(score);
+                  printf("TIME %.1f ms\n", t.nsecsElapsed() / 1e6);
+                  }
+            }
       delete score;
       }
 

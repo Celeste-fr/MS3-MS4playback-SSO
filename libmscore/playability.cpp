@@ -63,6 +63,7 @@
 #include <limits>
 #include <functional>
 #include <map>
+#include <tuple>
 #include <QRegularExpression>
 #include <QSet>
 #include <QStringList>
@@ -255,6 +256,25 @@ static Stretch stretchAt(const Part* part, int tick)
       return stretches(part).front();
       }
 
+//---------------------------------------------------------
+//   InstrumentFacts: what the checks ask about an instrument of a part (its names, family, wind id, ...), all read from
+//   names and ids by regular expressions. Pass works them out once per stretch: its members partIdName, familyOf, windAt
+//   and so on answer from here and stand, inside Pass, before the free functions of the same names that work them out
+//---------------------------------------------------------
+
+struct InstrumentFacts {
+      Stretch span;
+      QString id, name;             // partIdName
+      QStringList names;            // nameList
+      QString joined;               // partNames
+      Family family { Family::NONE };
+      bool organSkip { false };
+      QString wind;                 // windAt
+      QString windFamily;
+      bool brass { false };         // isBrassAt
+      bool horn { false };          // isHornAt
+      };
+
 class Pass {
       Score* _score;
       ScoreTuning _tuning;
@@ -267,7 +287,26 @@ class Pass {
       mutable std::map<Part*, std::map<const Chord*, int>> _handTexts;     // handTexts, per part
       int _orchestra { -1 };                                      // orchestraLayout, -1 = not yet known
       Stretch _span;                                              // what the check running now walks: a stretch, or all
+      mutable std::map<const Part*, std::vector<InstrumentFacts>> _facts;
+      std::map<const Instrument*, bool> _multiClef;               // multiClefAt
+      mutable std::map<int, StaffTexts> _staffTexts;              // staffTexts, per staff
 
+      const InstrumentFacts& facts(const Part* part, int tick) const;
+      const Stretch& stretchAt(const Part* part, int tick) const        { return facts(part, tick).span; }
+      void partIdName(Part* part, int tick, QString* id, QString* name) const
+            {
+            const InstrumentFacts& f = facts(part, tick);
+            *id = f.id;
+            *name = f.name;
+            }
+      const QStringList& nameList(Part* part, int tick) const           { return facts(part, tick).names; }
+      const QString& partNames(Part* part, int tick) const              { return facts(part, tick).joined; }
+      Family familyOf(Part* part, int tick) const                       { return facts(part, tick).family; }
+      bool organSkip(Part* part, int tick) const                        { return facts(part, tick).organSkip; }
+      const QString& windAt(const Part* part, int tick) const           { return facts(part, tick).wind; }
+      const QString& windFamily(const Part* part, int tick) const       { return facts(part, tick).windFamily; }
+      bool isBrassAt(Part* part, int tick) const                        { return facts(part, tick).brass; }
+      bool isHornAt(Part* part, int tick) const                         { return facts(part, tick).horn; }
       Segment* firstCR() const;
       Segment* nextCR(const Segment* s) const;
 
@@ -279,7 +318,7 @@ class Pass {
       const StringInstrument& instrumentAt(Part* part, const Fraction& tick);
       StringInstrument tunedAt(Part* part, const Fraction& tick, const StaffTexts& tx);
       StringInstrument standardAt(Part* part, const Fraction& tick);
-      StaffTexts staffTexts(int staffIdx) const;
+      const StaffTexts& staffTexts(int staffIdx) const;
       double microCents(const Note* note);
       void handle(Chord* chord, int grace, const QString& staffName, const StringInstrument& in, bool div, int fifths, int noRed = 0);
       void mark(const Note* n, PlayMark m) { _res.marks[n] = m; }
@@ -335,6 +374,9 @@ class Pass {
             bool stated { false };        // the score gives the tuning (String Data not standard, or a tuning text)
             bool noRed { false };         // the String Data's octave could not be settled: no red from G2 / G3
             };
+      // a tuning depends on the instrument in force (and the TAB partner's) and on how many of the part's texts have come
+      typedef std::tuple<const Part*, const Instrument*, const Instrument*, size_t> TuningKey;
+      std::map<TuningKey, GuitarTuning> _guitarTunings;
       GuitarTuning guitarTuning(Part* part, int tick);
       std::map<Part*, StateList> _capos;
       int capoAt(Part* part, int tick);
@@ -374,6 +416,8 @@ class Pass {
             bool name;                    // one of the part's names
             };
       std::map<Part*, std::vector<PluckedText>> _pluckedTexts;
+      const std::vector<PluckedText>& pluckedTexts(Part* part);
+      std::map<TuningKey, PluckedTuning> _pluckedTunings;
       bool sharedTuningText(Part* self, Fretted kind, int strings, const QString& text, int tick);
       int _mandolinOrchestra { -1 };
       bool mandolinOrchestra();
@@ -560,9 +604,12 @@ StringInstrument Pass::tunedAt(Part* part, const Fraction& tick, const StaffText
       }
 
 // the staff's texts that switch div., jeté, pizz. and the dynamic level, in one walk
-StaffTexts Pass::staffTexts(int staffIdx) const
+const StaffTexts& Pass::staffTexts(int staffIdx) const
       {
-      StaffTexts tx;
+      auto found = _staffTexts.find(staffIdx);
+      if (found != _staffTexts.end())
+            return found->second;
+      StaffTexts& tx = _staffTexts[staffIdx];
       for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
             for (Element* e : s->annotations()) {
                   if (e->staffIdx() != staffIdx || !e->isTextBase())
@@ -1575,20 +1622,19 @@ void Pass::checkChimes(Part* part, const QString& staffName)
       if (!isChimes(id, name))
             return;
       const std::vector<PartMoment> moments = partMoments(part);
+      std::vector<const PartNote*> on;          // sounding, in the order they were struck
       for (const PartMoment& m : moments) {
-            if (m.sub != 0 || !m.attack())
+            if (m.sub != 0)
                   continue;
-            std::vector<const PartNote*> on;
+            on.erase(std::remove_if(on.begin(), on.end(), [&](const PartNote* pn) { return pn->end <= m.tick; }), on.end());
+            for (const PartNote& pn : m.notes)
+                  if (pn.end > m.tick)
+                        on.push_back(&pn);
+            if (!m.attack())
+                  continue;
             std::set<int> pitches;
-            for (const PartMoment& o : moments) {
-                  if (o.sub != 0 || o.tick > m.tick)
-                        continue;
-                  for (const PartNote& pn : o.notes)
-                        if (pn.end > m.tick) {
-                              on.push_back(&pn);
-                              pitches.insert(pn.note->ppitch());
-                              }
-                  }
+            for (const PartNote* pn : on)
+                  pitches.insert(pn->note->ppitch());
             if (int(pitches.size()) > CHIMES_MAX_NOTES)
                   momentRow(m, on, staffName, "chimes", false,
                             "more than two chime notes at once (two players can take two each) (solo and section) (Adler p. 442; Sevsay p. 155)");
@@ -1755,6 +1801,34 @@ static bool isHornAt(Part* part, int tick)
       QString id, name;
       partIdName(part, tick, &id, &name);
       return windAt(part, tick).isEmpty() && brassType(id, name) == Brass::HORN;
+      }
+
+const InstrumentFacts& Pass::facts(const Part* cpart, int tick) const
+      {
+      std::vector<InstrumentFacts>& list = _facts[cpart];
+      if (list.empty()) {
+            Part* part = const_cast<Part*>(cpart);
+            for (const Stretch& st : stretches(part)) {
+                  InstrumentFacts f;
+                  const int t = st.start();
+                  f.span = st;
+                  Playability::partIdName(part, t, &f.id, &f.name);
+                  f.names = Playability::nameList(part, t);
+                  f.joined = Playability::partNames(part, t);
+                  f.family = Playability::familyOf(part, t);
+                  f.organSkip = Playability::organSkip(part, t);
+                  f.wind = Playability::windAt(part, t);
+                  f.windFamily = Playability::windFamily(part, t);
+                  f.brass = Playability::isBrassAt(part, t);
+                  f.horn = Playability::isHornAt(part, t);
+                  list.push_back(f);
+                  }
+            }
+      const Fraction at = Fraction::fromTicks(std::max(tick, 0));
+      for (const InstrumentFacts& f : list)
+            if (f.span.has(at))
+                  return f;
+      return list.front();
       }
 
 static bool hasArticulation(const Chord* c, SymId id)
@@ -1930,6 +2004,8 @@ void Pass::checkFlutterTies(Part* part, const QString& staffName)
                   else if (ON.match(t.text).hasMatch())
                         flutter.changes.push_back({ t.tick, 1 });
                   }
+            if (flutter.changes.empty())
+                  continue;
             auto strokes = [](const Chord* c) { return c->tremolo() && !c->tremolo()->twoNotes(); };
             for (Segment* s = firstCR(); s; s = nextCR(s)) {
                   int tick = s->tick().ticks();
@@ -2052,6 +2128,11 @@ void Pass::checkSharedAccidentals(Part* part, const QString& staffName)
 void Pass::checkStoppedHorn(Part* part, const QString& staffName)
       {
       static const std::function<int(const QString&)> muteState = wordState(T1_STOPPING_MUTE_ON, T1_STOPPING_MUTE_OFF);
+      bool any = false;
+      for (const Stretch& st : stretches(part))
+            any |= isHornAt(part, st.start());
+      if (!any)
+            return;
       const int tr = windData().at("horn").tr;
       for (int si = 0; si < part->nstaves(); ++si) {
             int st = part->staff(si)->idx();
@@ -2972,9 +3053,10 @@ void Pass::rangeBands(Part* part)
                   timpLo = std::min(timpLo, d.lo);
                   timpHi = std::max(timpHi, d.hi);
                   }
+      const bool organ = organSkip(part, _span.start());
       std::map<const Instrument*, const WindData*> winds;      // the T1 range of the instrument in force, or none
       auto windOf = [&](int tick) -> const WindData* {
-            if (organSkip(part, tick))
+            if (organ)
                   return nullptr;           // a split organ "Pedal" part with a wind id: the organ's bands (checkOrgan)
             const Instrument* in = part->instrument(Fraction::fromTicks(tick));
             auto i = winds.find(in);
@@ -3273,13 +3355,15 @@ static QString clefName(ClefType t)
 // the multi-clef instruments (C1_MULTI_CLEF_IDS; with no id, the bowed strings by name)
 bool Pass::multiClefAt(Part* part, const Fraction& tick)
       {
+      const Instrument* in = part->instrument(tick);
+      auto found = _multiClef.find(in);
+      if (found != _multiClef.end())
+            return found->second;
       static const QRegularExpression MULTI(C1_MULTI_CLEF_IDS);
       QString id, name;
       partIdName(part, tick.ticks(), &id, &name);
-      if (!id.isEmpty())
-            return MULTI.match(id).hasMatch();
-      const QString s = instrumentAt(part, tick).name;
-      return s == "Viola" || s == "Cello" || s == "Double bass";
+      const QString s = id.isEmpty() ? instrumentAt(part, tick).name : QString();
+      return _multiClef[in] = id.isEmpty() ? s == "Viola" || s == "Cello" || s == "Double bass" : MULTI.match(id).hasMatch();
       }
 
 // the first ChordRest segment at or after a tick
@@ -3409,6 +3493,7 @@ void Pass::checkClefs(Part* part, const QString& staffName)
                         }
                   onsets.push_back({ s->tick().ticks(), -1, mains });
                   }
+            std::map<QString, bool> outerClef;        // id -> C1_OUTER_CLEF_IDS
             std::vector<std::pair<const Onset*, std::vector<Note*>>> run;
             auto closeRun = [&]() {
                   if (int(run.size()) >= C1_CLEF_RUN_MIN) {
@@ -3448,7 +3533,10 @@ void Pass::checkClefs(Part* part, const QString& staffName)
                         partIdName(part, tick.ticks(), &oid, &oname);
                         if (organAt(tick))
                               oid = "keyboard.organ";
-                        const bool outer = OUTER_CLEF.match(oid).hasMatch();
+                        auto known = outerClef.find(oid);
+                        if (known == outerClef.end())
+                              known = outerClef.insert({ oid, OUTER_CLEF.match(oid).hasMatch() }).first;
+                        const bool outer = known->second;
                         const char fam = clefFamily(ds->clef(tick));
                         for (Note* n : c->notes()) {
                               if (ledgerLines(n, type->stepOffset()) < C1_CLEF_LEDGER_MIN)
@@ -3603,9 +3691,13 @@ void Pass::checkSlurRepeats(Part* part, const QString& staffName)
             any |= checkedAt(i->first);
       if (!any)
             return;
-      std::map<int, std::vector<TechText>> texts;       // staff -> texts
-      for (int si = 0; si < part->nstaves(); ++si)
-            texts[part->staff(si)->idx()] = techTexts(part->staff(si)->idx());
+      std::map<int, std::vector<int>> legatoTicks;      // staff -> the ticks of its "legato" texts
+      for (int si = 0; si < part->nstaves(); ++si) {
+            const int st = part->staff(si)->idx();
+            for (const TechText& t : techTexts(st))
+                  if (LEGATO.match(t.text).hasMatch())
+                        legatoTicks[st].push_back(t.tick);
+            }
       for (int track = part->startTrack(); track < part->endTrack(); ++track) {
             auto sl = _slurs.find(track);
             if (sl == _slurs.end())
@@ -3616,11 +3708,20 @@ void Pass::checkSlurRepeats(Part* part, const QString& staffName)
                   if (e && (e->isChord() || e->isRest()))
                         crs.push_back(toChordRest(e));
                   }
+            std::vector<int> ticks;
+            for (const ChordRest* cr : crs)
+                  ticks.push_back(cr->tick().ticks());
+            std::set<int> slurStarts, slurEnds;
+            for (const auto& slur : sl->second) {
+                  slurStarts.insert(slur.first);
+                  slurEnds.insert(slur.second);
+                  }
             std::set<const Chord*> done;
             for (const auto& slur : sl->second)
-                  for (size_t i = 1; i < crs.size(); ++i) {
-                        const int tick = crs[i]->tick().ticks();
-                        if (tick <= slur.first || tick > slur.second || !crs[i]->isChord() || !crs[i - 1]->isChord())
+                  for (size_t i = std::max<size_t>(1, std::upper_bound(ticks.begin(), ticks.end(), slur.first) - ticks.begin());
+                       i < crs.size() && ticks[i] <= slur.second; ++i) {
+                        const int tick = ticks[i];
+                        if (!crs[i]->isChord() || !crs[i - 1]->isChord())
                               continue;
                         Chord* c = toChord(crs[i]);
                         Chord* prev = toChord(crs[i - 1]);
@@ -3634,15 +3735,13 @@ void Pass::checkSlurRepeats(Part* part, const QString& staffName)
                         for (const Articulation* a : prev->articulations())
                               articulated |= ARTIC.match(Sym::id2name(a->symId())).hasMatch();
                         articulated |= !c->graceNotesBefore().empty() || !prev->graceNotesAfter().empty();
-                        for (const auto& other : sl->second)
-                              articulated |= other.first == tick || other.second == prev->tick().ticks();
+                        articulated |= slurStarts.count(tick) || slurEnds.count(ticks[i - 1]);
                         if (articulated)
                               continue;
-                        bool legato = false;
-                        for (const TechText& t : texts[c->staffIdx()])
-                              legato |= t.tick >= slur.first && t.tick <= tick && LEGATO.match(t.text).hasMatch();
-                        if (legato)
-                              continue;
+                        const std::vector<int>& lt = legatoTicks[c->staffIdx()];
+                        const auto from = std::lower_bound(lt.begin(), lt.end(), slur.first);
+                        if (from != lt.end() && *from <= tick)
+                              continue;                 // a "legato" text from the slur's start up to the note
                         std::vector<Note*> repeated;
                         QStringList names;
                         for (Note* n : c->notes()) {
@@ -3980,8 +4079,9 @@ void Pass::checkBrassTrills(Part* part, const QString& staffName)
       {
       QString id, name;
       partIdName(part, _span.start(), &id, &name);
-      int any;
-      if (!brassTrillGroups(part, _span.start(), brassType(id, name), &any))
+      int tr;                                   // one instrument: one group and one transposition
+      const int groups = brassTrillGroups(part, _span.start(), brassType(id, name), &tr);
+      if (!groups)
             return;
       const BrassPart bp = brassPart(part, _span.start());
       for (Segment* s = firstCR(); s; s = nextCR(s)) {
@@ -3990,11 +4090,6 @@ void Pass::checkBrassTrills(Part* part, const QString& staffName)
                   if (!el || !el->isChord())
                         continue;
                   Chord* c = toChord(el);
-                  int tick = c->tick().ticks();
-                  int tr;
-                  int groups = brassTrillGroups(part, tick, bp.type, &tr);
-                  if (!groups)
-                        continue;
                   int tc = part->instrument(c->tick())->transpose().chromatic;
                   for (const WindTrillEvent& e : windTrillEvents(c, false)) {
                         for (const auto& hit : brassTrillRulesFor(groups, tr, bp, tc, e)) {
@@ -5170,6 +5265,12 @@ Pass::GuitarTuning Pass::guitarTuning(Part* part, int tick)
       // a notation part whose tablature is a separate part (Soundslice and similar exporters): the TAB part's tuning
       Part* tabPart = guitarTabPartner(part);
       const Instrument* src = tabPart ? tabPart->instrument(Fraction::fromTicks(tick)) : ins;
+      const size_t come = std::upper_bound(found->second.begin(), found->second.end(), tick,
+                                           [](int t, const GuitarTuningText& x) { return t < x.tick; }) - found->second.begin();
+      const TuningKey key(part, ins, src, come);
+      auto known = _guitarTunings.find(key);
+      if (known != _guitarTunings.end())
+            return known->second;
       const QList<instrString>& data = src->stringData()->stringList();
       if (!data.isEmpty()) {
             if (data.size() != GUITAR_STRINGS)
@@ -5210,6 +5311,7 @@ Pass::GuitarTuning Pass::guitarTuning(Part* part, int tick)
                   continue;
             g.stated = true;
             }
+      _guitarTunings[key] = g;
       return g;
       }
 
@@ -6146,9 +6248,60 @@ bool Pass::mandolinOrchestra()
       return _mandolinOrchestra == 1;
       }
 
+// the tuning texts of a fretted part (staff texts of the part, system texts, frames, the part's names), in order: only
+// texts that read as a tuning of one of the part's fretted instruments
+const std::vector<Pass::PluckedText>& Pass::pluckedTexts(Part* part)
+      {
+      auto found = _pluckedTexts.find(part);
+      if (found != _pluckedTexts.end())
+            return found->second;
+      std::vector<PluckedText>& list = _pluckedTexts[part];
+      std::set<int> counts;                     // the string counts pluckedTuning reads a text for
+      for (const Stretch& st : stretches(part))
+            counts.insert(expectedStrings(part, st.start()));
+      auto take = [&](int tick, const QString& text, bool shared, bool name) {
+            std::vector<std::pair<int, int>> changes;
+            ScordaturaText scord;
+            bool tuning = !name && scordaturaText(text, &scord);
+            for (int n : counts)
+                  tuning = tuning || guitarStringText(text, &changes, n);
+            if (tuning)
+                  list.push_back({ tick, text, shared, name });
+            };
+      // the names, each instrument's from where it comes in: tuning strings only, no scordatura
+      for (const Stretch& st : stretches(part))
+            for (const QString& n : nameList(part, st.start()))
+                  take(st.from <= 0 ? -1 : st.from, n, false, true);
+      for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
+            for (Element* e : s->annotations()) {
+                  if (!e->isTextBase())
+                        continue;
+                  if (!e->isSystemText() && (e->track() < part->startTrack() || e->track() >= part->endTrack()))
+                        continue;
+                  take(s->tick().ticks(), plainText(toTextBase(e)->xmlText()), e->isSystemText(), false);
+                  }
+      for (MeasureBase* mb = _score->first(); mb; mb = mb->next())
+            if (mb->isBox())
+                  for (Element* e : mb->el())
+                        if (e->isTextBase())
+                              take(mb->tick().ticks(), plainText(toTextBase(e)->xmlText()), true, false);
+      std::stable_sort(list.begin(), list.end(), [](const PluckedText& a, const PluckedText& b) { return a.tick < b.tick; });
+      return list;
+      }
+
 Pass::PluckedTuning Pass::pluckedTuning(Part* part, int tick)
       {
       PluckedTuning g;
+      const std::vector<PluckedText>& texts = pluckedTexts(part);
+      const Instrument* ins = part->instrument(Fraction::fromTicks(tick));
+      Part* tabPart = guitarTabPartner(part);
+      const Instrument* src = tabPart ? tabPart->instrument(Fraction::fromTicks(tick)) : ins;
+      const size_t come = std::upper_bound(texts.begin(), texts.end(), tick,
+                                           [](int t, const PluckedText& x) { return t < x.tick; }) - texts.begin();
+      const TuningKey key(part, ins, src, come);
+      auto known = _pluckedTunings.find(key);
+      if (known != _pluckedTunings.end())
+            return known->second;
       QString id, name;
       partIdName(part, tick, &id, &name);
       const QString names = partNames(part, tick);
@@ -6156,15 +6309,12 @@ Pass::PluckedTuning Pass::pluckedTuning(Part* part, int tick)
       Fretted kind = frettedKind(id, names);
       if (kind == Fretted::NONE)
             return g;
-      const Instrument* ins = part->instrument(Fraction::fromTicks(tick));
       const QString tid = kind == Fretted::BARITONE_UKE ? QString("pluck.ukulele.tenor")
                           : frettedTemplates(id).empty() ? frettedDefaultId(kind) : id;
       const std::vector<FrettedTemplate>& ts = frettedTemplates(tid);
       if (ts.empty())
             return g;
       // the String Data (a TAB partner's when the exporter wrote the tuning there), at sounding pitch, physical order
-      Part* tabPart = guitarTabPartner(part);
-      const Instrument* src = tabPart ? tabPart->instrument(Fraction::fromTicks(tick)) : ins;
       std::vector<int> data;
       for (const instrString& s : src->stringData()->stringList())
             data.push_back(s.pitch + src->transpose().chromatic);
@@ -6247,32 +6397,9 @@ Pass::PluckedTuning Pass::pluckedTuning(Part* part, int tick)
             }
       g.in = base;
       // the tuning texts (staff texts of the part, system texts, frames, the part's names), in order
-      auto found = _pluckedTexts.find(part);
-      if (found == _pluckedTexts.end()) {
-            std::vector<PluckedText>& list = _pluckedTexts[part];
-            // the names, each instrument's from where it comes in: tuning strings only, no scordatura
-            for (const Stretch& st : stretches(part))
-                  for (const QString& n : nameList(part, st.start()))
-                        list.push_back({ st.from <= 0 ? -1 : st.from, n, false, true });
-            for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
-                  for (Element* e : s->annotations()) {
-                        if (!e->isTextBase())
-                              continue;
-                        if (!e->isSystemText() && (e->track() < part->startTrack() || e->track() >= part->endTrack()))
-                              continue;
-                        list.push_back({ s->tick().ticks(), plainText(toTextBase(e)->xmlText()), e->isSystemText(), false });
-                        }
-            for (MeasureBase* mb = _score->first(); mb; mb = mb->next())
-                  if (mb->isBox())
-                        for (Element* e : mb->el())
-                              if (e->isTextBase())
-                                    list.push_back({ mb->tick().ticks(), plainText(toTextBase(e)->xmlText()), true, false });
-            std::stable_sort(list.begin(), list.end(), [](const PluckedText& a, const PluckedText& b) { return a.tick < b.tick; });
-            found = _pluckedTexts.find(part);
-            }
       const int n = int(base.strings.size());
       const Stretch now = stretchAt(part, tick);
-      for (const PluckedText& tx : found->second) {
+      for (const PluckedText& tx : texts) {
             if (tx.tick > tick)
                   break;
             if (tx.tick < now.from)
@@ -6313,6 +6440,7 @@ Pass::PluckedTuning Pass::pluckedTuning(Part* part, int tick)
             g.stated = true;
             }
       g.settled = !g.noRed;
+      _pluckedTunings[key] = g;
       return g;
       }
 
