@@ -658,6 +658,9 @@ QString windAt(const Part* part, int tick)
       QString id, name;
       instrumentAt(part, Fraction::fromTicks(tick), &id, &name);
       QString w = windResolve(id, name);
+      // an English horn part on the oboe's instrument (a MusicXML import that knows its sound or its MIDI program only)
+      if (w == "oboe" && englishHornName(name))
+            w = "english-horn";
       if (w == "saxophone") {
             // the generic saxophone id: the size from the part's transposition (sopranino +3 ... contrabass -33),
             // for the rows and the range coverage alike; none (or another) keeps the generic id (critic 2026-12-23)

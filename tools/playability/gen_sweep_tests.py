@@ -118,6 +118,16 @@ def trumpets():
         one('Trumpet in C', 'brass.trumpet.c', 0, 0, 'F#3 G3 F3 C5')])
 
 
+# 4. sweep-englishhorn: D4 at pp, all on the oboe's id. The English
+# horns, by their names, have no low-oboe rows; "Oboe" and "Oboe II (anche Corno Inglese)" keep them
+def englishhorn():
+    write('sweep-englishhorn.mscx', [
+        part(n, 'wind.reed.oboe', 68, [[chord('D4')]], chromatic=c, diatonic=d, dyn='<Dynamic><subtype>pp</subtype></Dynamic>')
+        for n, c, d in (('Cors anglais', -7, -4), ('English Horn', 0, 0), ('Corno inglese', -7, -4), ('Englischhorn', -7, -4),
+                        ('Oboe', 0, 0), ('Oboe II (anche Corno Inglese)', 0, 0))])
+
+
 hands()
 cue()
 trumpets()
+englishhorn()

@@ -1405,6 +1405,20 @@ QString foldName(const QString& name)
       return out.toLower();
       }
 
+// the English horn's names, on a folded name (foldName: small letters, no accents)
+static const QRegularExpression& englishHornWord()
+      {
+      static const QRegularExpression NAME("\\b(?:english|engl\\.?|englisch(?:es)?|engelse?)[\\s-]*(?:horns?|hoorn|hr\\.?)(?![a-z])|\\bcors?\\s+anglais\\b|"
+                                           "\\bcor(?:n[eio])?\\s+ingles[ei]?\\b");
+      return NAME;
+      }
+
+bool englishHornName(const QString& name)
+      {
+      const QString n = foldName(name);
+      return englishHornWord().match(n).hasMatch() && !n.contains("oboe") && !n.contains("hautbois") && !n.contains("hoboe");
+      }
+
 bool isChoirName(const QString& name)
       {
       static const QRegularExpression CHOIR(QString::fromUtf8(

@@ -119,6 +119,7 @@ class TestPlayability : public QObject, public MTest
       void sweepHands();
       void sweepCue();
       void sweepTrumpets();
+      void sweepEnglishHorn();
       void guitar();
       void museScoreRangeColours();
       void organ();
@@ -4465,6 +4466,24 @@ void TestPlayability::sweepTrumpets()
             "3 | Trumpet in Eb | valves | impossible | D2" });
       const QString text = Playability::inspect(chordAt(score, 0)).text;
       QVERIFY2(text.contains("A3 (B3 on a B-flat trumpet)"), qPrintable(text));
+      delete score;
+      }
+
+// 4: an English horn on the oboe's instrument
+void TestPlayability::sweepEnglishHorn()
+      {
+      using namespace Playability;
+      for (const char* n : { "Cors anglais", "Cor Anglais 1", "English Horn", "Engl. Horn", "Corno inglese", "Cor Inglese", "Corno Inglés", "Englischhorn",
+                             "Englisch Horn", "Corne Inglês" })
+            QVERIFY2(englishHornName(QString::fromUtf8(n)), n);
+      for (const char* n : { "Oboe", "Horn in F", "Cor en Fa", "Corno", "Oboe II (anche Corno Inglese)", "Hautbois et Cor anglais", "" })
+            QVERIFY2(!englishHornName(n), n);
+      MasterScore* score = readScore(DIR + "sweep-englishhorn.mscx");
+      QVERIFY(score);
+      compare(kindRows(Playability::analyse(score), { "dynamic" }), QStringList {
+            "1 | Oboe II (anche Corno Inglese) | dynamic | impossible | D4", "1 | Oboe | dynamic | impossible | D4" });
+      QCOMPARE(windAt(score->parts()[0], 0), QString("english-horn"));
+      QCOMPARE(windAt(score->parts()[4], 0), QString("oboe"));
       delete score;
       }
 
