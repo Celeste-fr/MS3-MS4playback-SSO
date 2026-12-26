@@ -129,6 +129,7 @@ class TestPlayability : public QObject, public MTest
       void tuningAfterChange();
       void concertPitchClefs();
       void capo();
+      void entranceUnknownTransposition();
       void dump();
       };
 
@@ -4551,6 +4552,19 @@ void TestPlayability::capo()
       // the panel: the frets from the capo, open strings open
       const QString text = Playability::inspect(noteIn(score, 0, 2)->chord()).text;
       QVERIFY2(text.contains("E2 (VI, open)") && text.contains("E4 (I, open)") && text.contains("Ab3 (III, fret 1)"), qPrintable(text));
+      delete score;
+      }
+
+// item 8: an entrance is judged by the written pitch only when the part says what is written
+void TestPlayability::entranceUnknownTransposition()
+      {
+      MasterScore* score = readScore(DIR + "audit-entrance.mscx");
+      QVERIFY(score);
+      QStringList want = {
+            "1 | Trumpet in Bb | entrance | risky | G5",
+            QString("2 | Trumpet | leap | risky | C4 ") + QChar(0x2192) + " Db5" };
+      want.sort();
+      compare(kindRows(Playability::analyse(score), { "entrance", "leap" }), want);
       delete score;
       }
 

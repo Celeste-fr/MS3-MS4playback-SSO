@@ -222,7 +222,9 @@ headless test scores and their checked results are the parity tests.
   Blatter p. 151), trumpet in C / B♭ entrance above written G5, tenor trombone entrance above F4 (sounding;
   no rule for bass, alto, contrabass trombones), trumpet slurred leap (both notes under one slur) up 13+ or
   down 10+ semitones, tuba note B♭0–D♭1 reached by a leap of 3+ semitones (red). Panel note (no mark): horn
-  leap of 13+ semitones either way. Every text ends "(solo and section)" (B3-D8). Entrances mark the notes
+  leap of 13+ semitones either way. The written pitch is read as W2/B1, W5 and B8 read it (`writtenTranspose`, since
+  2026-12-24): a part whose transposition is not the instrument's (a B♭ trumpet imported without one) gets no rule on
+  a written pitch; leaps, which need none, stay. Every text ends "(solo and section)" (B3-D8). Entrances mark the notes
   above the limit, leaps the note reached. Rules (book and page) in `tools/playability/b3_rules.py`;
   `gen_brassentry.py` writes `libmscore/playabilitybrassentry.h`. `Pass::checkBrassEntries` (per staff,
   after `checkEntrance`): rows of kind `entrance` / `leap`, one per entering chord or leap and rule; the
