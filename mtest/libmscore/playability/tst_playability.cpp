@@ -292,7 +292,7 @@ void TestPlayability::harmonics()
       QStringList want = {
             // S5 (2026-12-24): a node of a partial the books give no player of this instrument is not red
             rowText(1, staff, "risky", "a node of partial 8, above the 6 Adler (pp. 42-44) gives for "
-                    "this instrument: delicate, for very slow music (Kennan & Grantham p. 69)",
+                    "this instrument: fragile, needs a really slow tempo (Kennan & Grantham p. 69)",
                     "Bb4 (III) partial 8 " + arrow + " sounds D7"),
             rowText(1, staff, "risky", "2/5 node " + dash + " solo and chamber only", "E4 (IV) partial 5 " + arrow + " sounds B5"),
             rowText(2, staff, "risky", "touch 5th " + dash + " seldom used, risky", "stop C5 + touch G5 " + arrow + " sounds G6"),
@@ -1028,8 +1028,8 @@ void TestPlayability::harp()
             QString::fromUtf8("13 | Harp | risky | right hand in the lowest octave | F#1"),
             QString::fromUtf8("2 | Harp | risky | 2 pedal changes at once on the left foot (D#, C#) | C#4 + D#4"),
             // 2026-12-24: playable respelled (bars 4-6) or shared between the hands (bar 8, clean), red before
-            QString::fromUtf8("4 | Harp | notation | Cb and C together: one pedal for every C; playable respelled, Cb4 as B3, if the "
-                              "pedals can be changed in time (Blatter p. 256) | Cb4 + C5"),
+            QString::fromUtf8("4 | Harp | notation | Cb and C together: one pedal for every C; playable respelled, Cb4 as B3, if there "
+                              "is time to move the pedals (Blatter p. 256) | Cb4 + C5"),
             QString::fromUtf8("4 | Harp | risky | 2 pedal changes at once on the left foot (C, B) | Cb4 + C5"),    // from C# and Bb
             QString::fromUtf8("5 | Harp | notation | double flat: no pedal setting for Ebb4, write D4 (three settings, Adler p. 90) | Ebb4"),
             QString::fromUtf8("6 | Harp | notation | B0 has no string of its own; the C1 string gives it, write Cb1 (Adler p. 90) | B0"),
@@ -1297,14 +1297,14 @@ void TestPlayability::brass()
       QStringList got = htkRows(r, { "slide", "valves", "glissando" });
       QStringList want = {
             QString::fromUtf8("1 | Alto Trombone | impossible | no slide position for F2 on the alto trombone | F2"),
-            QString::fromUtf8("2 | Bass Trombone | risky | B1: needs a second valve (G-flat or E) beside the F attachment; most new bass "
-                              "trombones have one (Adler p. 344; Kennan & Grantham p. 151) | B1"),
+            QString::fromUtf8("2 | Bass Trombone | risky | B1: needs a second valve (G-flat or E) beside the F attachment; newer "
+                              "instruments mostly have one (Adler p. 344; Kennan & Grantham p. 151) | B1"),
             QString::fromUtf8("2 | Tenor Trombone | risky | C2: needs an F attachment, which the part does not name (Sevsay p. 105) | C2"),
             QString::fromUtf8("2 | Trumpet in Bb | impossible | B2 (written C#3) needs a 4th valve (the trumpet has 3) | B2"),
             QString::fromUtf8("2 | Tuba | impossible | B0 needs a 4th valve (the BB♭ tuba has 3) | B0"),
             QString::fromUtf8("3 | Tenor Trombone | risky | B1: needs an F attachment and a second one, in E (Sevsay p. 105) | B1"),
-            QString::fromUtf8("4 | Trumpet in Bb | risky | C7 (written D7): above the 16th partial; Blatter p. 458 has horn and tuba players "
-                              "and high-note trumpeters reach it and go above, and names no top | C7"),
+            QString::fromUtf8("4 | Trumpet in Bb | risky | C7 (written D7): above the 16th partial; Blatter p. 458 allows this for horn and tuba "
+                              "players and high-note trumpeters, and names no top | C7"),
             QString::fromUtf8("5 | Tenor Trombone | risky | only an F attachment, which the part does not name, has a partial that holds both notes; "
                               "without it not one slide movement: needs a lip glissando or a break (Blatter p. 471) (Bb2–C3) | Bb2"),
             QString::fromUtf8("6 | Tenor Trombone | risky | a glissando of 7 semitones, wider than a tritone; not one slide movement: needs a lip "
@@ -1414,7 +1414,7 @@ void TestPlayability::windDynRules()
       // the owner, 2026-12-26: the trumpet's high pp is dark yellow; the other D16 reds stay
       r = windRule("B1-TPT-HIGH");
       QVERIFY(r && r->lo == 83 && r->hi == 86 && r->kind == WindDynKind::WARNING && QString(r->text).contains("very hard")
-              && QString(r->text).contains("Sevsay p. 120") && QString(r->text).contains("Blatter p. 161"));
+              && QString(r->text).contains("Sevsay pp. 102, 120") && QString(r->text).contains("Blatter p. 161"));
       QVERIFY(windRule("W2-OB-LOW-B")->kind == WindDynKind::RED);
       r = windRule("B1-TPT-LOW");
       QVERIFY(r && r->lo == 54 && r->hi == 59 && r->written && r->instruments.size() == 3);
@@ -1819,7 +1819,7 @@ void TestPlayability::windTrillRules()
       QCOMPARE(QStringList(bassoon.mid(0, 5)), QStringList({ "W5-BSN-DB2-EB2", "W5-BSN-LOW-ADLER", "W5-BSN-LOW-KG", "W5-BSN-LOW", "W5-BSN-FLATS" }));
       r = trillRule("W5-BSN-DB2-EB2");
       QVERIFY(r && r->exclusive && r->clauses.size() == 1 && r->clauses[0].trill && r->clauses[0].tremolo
-              && QString(r->text).contains("special trill key") && QString(r->text).contains("Adler p. 223"));
+              && QString(r->text).contains("key made for it") && QString(r->text).contains("Adler p. 223"));
       QCOMPARE(int(trillRule("W5-BSN-LOW-ADLER")->clauses.size()), 5);
       // each names only its own books
       for (const char* id : { "W5-BSN-LOW", "W5-BSN-FLATS" }) {
@@ -2972,11 +2972,11 @@ void TestPlayability::redRules()
       const std::vector<std::pair<QString, QString>> WHY = {
             { "3 | Solo Violin | harmonicNotation", "write how to play it: stop C5, touch F5 (Adler p. 46)" },
             { "5 | Solo Violin | harmonic", "partial 8, above the 6 Adler (pp. 42-44) gives" },
-            { "6 | Solo Violin | harmonic", "only in very high positions (Sevsay p. 55)" },
+            { "6 | Solo Violin | harmonic", "only far up the string (Sevsay p. 55)" },
             { "7 | Solo Violin | stop", "(rolled: playable one after another, not held together)" },
             { "11 | Solo Violin | harmonic", "only an octave touched above the stop would, 12 st, and the hand reaches 6" },
             { "12 | Solo Violin | harmonic", "no harmonic sounds this pitch" },
-            { "1 | Violins | harmonic", "above the 5th are exceptional in orchestral parts (Kennan & Grantham p. 71)" },
+            { "1 | Violins | harmonic", "above the 5th are rare in orchestral parts (Kennan & Grantham p. 71)" },
             { "4 | Contrabasses | stop", "an extension down to C (Kennan & Grantham pp. 24-25)" },
             { "5 | Contrabasses | stop", "a fifth string tuned to B, now the usual tuning (Del Mar p. 106)" },
             { "6 | Contrabasses | stop", "tuned down to B-flat, as Richard Strauss writes once (Del Mar p. 106)" },
@@ -2985,7 +2985,7 @@ void TestPlayability::redRules()
             { "1 | Solo Contrabass | stop", "needs a bass with a fifth string (Kennan & Grantham pp. 24-25)" },
             { "1 | Harp | harpSpelling", "write G4 (three settings, Adler p. 90)" },
             { "2 | Harp | harpSpelling", "write Cb1 (Adler p. 90)" },
-            { "3 | Harp | harpSpelling", "playable respelled, Cb4 as B3, if the pedals" },
+            { "3 | Harp | harpSpelling", "playable respelled, Cb4 as B3, if there is time to move the pedals" },
             { "8 | Harp | pedals", "no respelling gives every note a string" },
             { "9 | Harp | harpSpelling", "C#4, struck before, as Db4" },
             { "10 | Harp | harp hand", "5 notes struck together while the other hand rolls: 9 notes in all" },
@@ -2997,9 +2997,9 @@ void TestPlayability::redRules()
             { "1 | Accordion | accordionRange", "needs a 64-note bayan, E2-G7" },
             { "1 | Guitar | guitarStrings", "the score states no tuning" },
             { "1 | Bass Trombone | slide", "needs a second valve" },
-            { "2 | Bass Trombone | slide", "only very good players (Sevsay p. 106)" },
+            { "2 | Bass Trombone | slide", "for strong players only (Sevsay p. 106)" },
             { "4 | Bass Trombone | slide", "needs a G-flat attachment" },
-            { "1 | Contrabass Trombone | slide", "in F with two attachments (Sevsay p. 106)" },
+            { "1 | Contrabass Trombone | slide", "an F instrument with a pair of valves (Sevsay p. 106)" },
             { "1 | Tenor Trombone | glissando", "only an F attachment, which the part does not name" },
             { "2 | Tenor Trombone | glissando", "wider than a tritone; not one slide movement: needs a lip glissando or a break" },
             { "3 | Tenor Trombone | glissando", "no partial holds both notes; not one slide movement" },
@@ -3629,7 +3629,7 @@ void TestPlayability::guitar()
                   QVERIFY2(row.reason.startsWith("below E2, the lowest string of E A D G B E (the score states no tuning)"),
                            qPrintable(row.reason));
             if (row.kind == "guitarStrings" && row.bar == 4)
-                  QVERIFY2(row.reason.endsWith("(derived); the score states no tuning, and the strings can be tuned higher or lower "
+                  QVERIFY2(row.reason.endsWith("(derived); the score states no tuning, and a player can retune the strings "
                                                "(Sevsay p. 225): dark yellow"), qPrintable(row.reason));
             if (row.kind == "guitarSpan")
                   QVERIFY2(row.reason.startsWith("stopped notes 5 frets apart at best (frets 1-6): from fret 1 the hand covers 4,"),

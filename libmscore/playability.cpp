@@ -2525,7 +2525,7 @@ void Pass::checkVocalNotation(Part* part, const QString& staffName)
 //---------------------------------------------------------
 //   Shared choir staves (gaps-plan-v2, G-CH1 / G-CH2): on a PAIR NAME staff (pairVoices: "Sopranos/Altos")
 //   a note is given to a voice by its voice track, never by its pitch: stems up = the upper part, stems
-//   down = the lower part, regardless of the pitches (Sevsay p. 31; the stems also Kennan & Grantham p. 31; for string
+//   down = the lower part, whatever the pitches (Sevsay p. 31; the stems also Kennan & Grantham p. 31; for string
 //   divisi on one staff, Blatter p. 18; applying them to SA / TB choir staves is OUR READING). A one-note
 //   chord in voice 1 is the first-named voice when voice 2 holds a chord or a visible rest at that moment,
 //   a one-note chord in voice 2 the second-named when voice 1 does; everything else (a chord of 2+ notes in
@@ -4266,7 +4266,7 @@ std::vector<HarpPlan> Pass::checkHarp(Part* part, const QString& staffName)
                         spell << groupName(g, x);
                   QString r = spell.join(" and ") + " together: one " + (g >= 7 ? "string" : "pedal") + " for every " + groupName(g, 0);
                   if (respelled)
-                        r += "; playable respelled, " + respellings.join(", ") + ", if the pedals can be changed in time (Blatter p. 256)";
+                        r += "; playable respelled, " + respellings.join(", ") + ", if there is time to move the pedals (Blatter p. 256)";
                   else if (answer == HarpRespelling::NONE)
                         r += ", and no respelling gives every note a string";
                   else
@@ -5505,7 +5505,7 @@ void Pass::checkGuitar(Part* part, const QString& staffName)
                                                : gt.noRed ? QString("; the String Data's octave is unclear (dark yellow)")
                                                : rolled ? QString("; rolled, the notes can follow one another (dark yellow)")
                                                : gt.stated ? QString()
-                                               : QString("; the score states no tuning, and the strings can be tuned higher or lower "
+                                               : QString("; the score states no tuning, and a player can retune the strings "
                                                          "(Sevsay p. 225): dark yellow")));
                         }
                   else {

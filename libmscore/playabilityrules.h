@@ -838,7 +838,7 @@ std::vector<BrassEntry> brassEntries(Brass b, int attachments, int valves, int p
 int brassChartPitch(Brass b, int sounding, int transposeChromatic);
 QString slidePositionName(int side, int position, bool raised);
 QString fingeringName(int mask);
-// B6 dark yellow: why a note the lists have no standard entry for (or only a very low pedal) is still played, by a book:
+// B6 dark yellow: why a note the lists have no standard entry for (or only a deep pedal) is still played, by a book:
 // above the 16th partial, a second valve or a four-valve model the part does not name, the low pedals. Empty: judge by the
 // lists alone (no standard entry: red). pitch: as the lists read it (brassChartPitch); entries: the lists at it
 // noAttachment: the part says it has none (brassNoAttachment): the tenor trombone's B1-E♭2 stay red

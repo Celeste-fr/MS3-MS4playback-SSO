@@ -539,7 +539,7 @@ voice ranges; Adler p. 639 has one chart for soloist and chorus.
 - G-CH1, pair names: a choir part whose raw long name holds exactly two voice words of one class, the first ranked at
   or above the second ("Sopranos/Altos", "Tenors/Basses", "Altos/Contraltos", "Coro: Soprani / Alti"; `pairVoices`),
   with a voice.* id. A note goes to a voice by its voice track, never by pitch (stems up = the upper part, stems down
-  = the lower: Sevsay p. 31, who adds "regardless of the actual pitches used", and Kennan & Grantham p. 31, both for
+  = the lower: Sevsay p. 31, who adds that the pitches make no difference, and Kennan & Grantham p. 31, both for
   string divisi; Blatter p. 18, without that addition; applied to
   choir staves as our reading): a one-note chord in voice 1 is the first-named voice when voice 2 holds a chord or a
   visible rest then, a one-note chord in voice 2 the second-named when voice 1 does. Everything else is both voices
@@ -645,51 +645,51 @@ softened rule with a case beside it that stays red. Left as they were: everythin
   at 5/6: -12 log2(1/6) = 31.02, so B7 on the violin's E string (Sevsay p. 51 names the point). Partial 9 at 4/9: 10.18, so
   F3 on the bass's G string. Clean up to partial 6 on the violin, 8 on the viola and cello (Adler p. 42), 10 on the bass
   (Adler p. 44; Sevsay p. 55 gives the bass a 9th partial). Above that, up to 10, dark yellow: Kennan & Grantham p. 69 has
-  viola and cello to the 10th partial and violin to the 8th, delicate above the 6th, in a very slow tempo.
+  viola and cello to the 10th partial and violin to the 8th, fragile past the 6th, at a really slow pace.
 - **Circle as an artificial harmonic** (kind `harmonicNotation`): Adler p. 46 lists a circle over the sounding note as a
   way to write an artificial harmonic and advises against it, as the method is left to the player. The row gives the stop
   (two octaves lower) and the touch (a 4th above the stop). A stop above Adler's highest (p. 47) and any on the bass: dark yellow. The
   lowest harmonic of any string is partial 2, so a circle below the lowest string's octave stays red.
 - **Note + diamond**: the two strings must be neighbours (Adler p. 11); a stopped note and the node within `reachAt`, an open
-  string free. An octave touch above the stop: only in very high positions (Sevsay p. 55), dark yellow.
+  string free. An octave touch above the stop: only far up the string (Sevsay p. 55), dark yellow.
 - **Rolled chord**: our reading, no page: the notes follow one another, so two of them can use one string.
 - **Other basses** (`withBassExtension`): Kennan & Grantham pp. 24-25: a fifth string or an extension down to C. Del Mar
   p. 106: the fifth string is now mostly tuned to B; the four-string bass's lowest string is tuned down to B too (Kennan &
   Grantham pp. 29, 66: Respighi's Pines of Rome); Richard Strauss once writes B♭, below the five-string bass's B. Each of
   these basses is tried, for chords and harmonics, and the best verdict taken; the row names the bass. A section's unmarked
   chord above E1 is left to dividing. A single low note alone still has no mark.
-- **Sections and soloists** (`practicalPartial`): Kennan & Grantham p. 71 calls natural harmonics above the 5th partial
-  exceptional in orchestral parts for every string instrument but the bass, so a section's partial 6 and up is dark yellow;
-  a soloist's stays as above. On the bass's E string Sevsay p. 49 trusts only the first four overtones: a section's
+- **Sections and soloists** (`practicalPartial`): Kennan & Grantham p. 71 finds natural harmonics above the 5th partial
+  rare in orchestral parts, the bass's apart, so a section's partial 6 and up is dark yellow;
+  a soloist's stays as above. On the bass's E string Sevsay p. 49 trusts only partials 2-5: a section's
   partials 6-10 there are dark yellow. The same K&G page has Stravinsky ask for the viola's 9th and the cello's 12th
   partial: the table's top, 10, is only where our table ends.
-- **Octave touch**: Sevsay p. 55 has it only in very high positions; the reach is `reachAt`, the table the stops use (12
+- **Octave touch**: Sevsay p. 55 has it only far up the string; the reach is `reachAt`, the table the stops use (12
   semitones needed). No new number.
 - **Harp** (`harpResolve`, `harpRespell`; kind `harpSpelling`): Adler p. 90 Ex 4-1's lowest note is C♭1, the pitch B0.
-  Blatter p. 256: a skilled harpist rewrites an unplayable spelling when the pedals can be changed in time; Adler p. 90
+  Blatter p. 256: a good player respells such a chord if there is time to move the pedals; Adler p. 90
   respells C♭ as B. The respelling with the fewest changed notes is given, and the pedals are planned on it. Hands: upper
   staff right hand is only the usual reading (Blatter p. 256); struck strings are counted once, tied notes not. A note
   still sounding keeps its spelling; when that leaves no way, it may have been struck in another, if that also fits every
   moment it has sounded in (`harpRespellOver`), and the pedal panel shows it so from the start. Five notes against a rolled
   hand: dark yellow when the two make more than eight. Known limit: a hand's four notes over any width are dark yellow
-  only. Kennan & Grantham p. 282 calls a 10th a safe practical limit, and no book read names a width no hand can take.
-- **Timpani**: Adler p. 445 Ex 12-24 prints C2 (32″) and C4 (21″) in brackets; Kennan & Grantham p. 228 calls the 20″
-  increasingly common, and p. 229 has parts for two players, to be marked. Above C4: a smaller special drum; Adler p. 445
+  only. Kennan & Grantham p. 282 takes a 10th as the widest span to count on, and no book read names a width no hand can take.
+- **Timpani**: Adler p. 445 Ex 12-24 prints C2 (32″) and C4 (21″) in brackets; Kennan & Grantham p. 228 finds the 20″
+  in more and more orchestras, and p. 229 has parts for two players, to be marked. Above C4: a smaller special drum; Adler p. 445
   has a tuned tom-tom or roto tom replace a missing piccolo timpano. No book read names a top, so nothing is red there.
   When a pitch is left without a drum, every assignment of the pitches struck at that moment is tried (not of the whole
   part). A drum whose written note still lasts may be retuned: a retune with 0 s (dark yellow), not "no drum".
-- **Brass** (`brassCaution`): Kennan & Grantham p. 154: the fundamental can be played on every tuba, for brief sustained
+- **Brass** (`brassCaution`): Kennan & Grantham p. 154: the fundamental can be played on every tuba, for short held
   notes; Blatter p. 182 prints D♭1-B♭0 for professional tubas, not for every player, and gives the F and CC tubas the same
   pitches. Below B♭0 no book read lists the note, and only Kennan & Grantham is cited. The E♭ tuba's E♭1-A0 are unmarked, as
   the same pedals of the other tubas are (Blatter's chart), and hide MuseScore's own range colour (`checkBrass`, every low
   note the positions or fingerings have). Horn: Blatter's chart ends at written C2; the B♭ side alone has pedals (Sevsay
-  p. 97 prints four, down to written D2; Kennan & Grantham p. 128: such low ones are seldom used), so its lowest is written
+  p. 97 prints four, down to written D2; Kennan & Grantham p. 128: such low ones are rare in music), so its lowest is written
   B1 with three valves. Euphonium: the 4th valve below the chart's E1, derived (the 4th valve: Sevsay p. 110, on the F
   tuba); no book read lists the notes. Above partial 16: Blatter p. 458 names
   horn, tuba and high trumpet players, no trombone or euphonium; no book names a top. Bass trombone: six F-side pedals to
-  C1 (Sevsay p. 105), the pedals below the first four (B♭1-G1) for very good players, B♭0 with F and G♭ attachments (p. 106); B1: Adler p. 344,
-  Kennan & Grantham p. 151. A tenor's F side has no pedals (Sevsay p. 106). Contrabass trombone: today in F with two
-  attachments (Sevsay p. 106); Blatter's chart is the B♭ one. Glissandos: see below.
+  C1 (Sevsay p. 105), the pedals below the first four (B♭1-G1) for strong players, B♭0 with F and G♭ attachments (p. 106); B1: Adler p. 344,
+  Kennan & Grantham p. 151. A tenor's F side has no pedals (Sevsay p. 106). Contrabass trombone: today usually an F instrument with a
+  pair of valves (Sevsay p. 106); Blatter's chart is the B♭ one. Glissandos: see below.
 - **The owner's decisions of 2026-12-24**:
   - X1, the tenor trombone's B1-E♭2 with no F attachment named: dark yellow (it replaces D4's red). The row says it needs an F
     attachment, B1 a second one in E too (Sevsay p. 105). Red only when the part's name or a text on its staves says there is
@@ -699,10 +699,10 @@ softened rule with a case beside it that stays red. Left as they were: everythin
     movement: needs a lip glissando or a break" (it replaces the red of 2026-10-08).
   - K1, a hand over a 10th, on the piano and on the organ: stays red (confirmed).
 - **The owner's decisions of 2026-12-26**:
-  - W7 / W8, bassoon trills: red only for D♭2-E♭2 (C♯2-D♯2), whose row names the special trill key some bassoons have (Adler
+  - W7 / W8, bassoon trills: red only for D♭2-E♭2 (C♯2-D♯2), whose row names the key for it that some bassoons have (Adler
     p. 223). Every other trill or tremolo with a note in B♭1-G♭2, and the trills on D♭, E♭, G♭ and A4, are dark yellow (they
     replace the red of W5-D10 / D11; Adler's exceptions stay). The books differ, so each row names only those that support it:
-    `W5-BSN-LOW-ADLER` the five other pairs Adler lists (awkward fingering) with Kennan & Grantham p. 97 (trills below F2,
+    `W5-BSN-LOW-ADLER` the five other pairs Adler lists (clumsy fingering) with Kennan & Grantham p. 97 (trills below F2,
     difficult) and Blatter p. 119 (impossible), `W5-BSN-LOW-KG` the other trills below F2, `W5-BSN-LOW` and `W5-BSN-FLATS`
     what only Blatter lists. A tremolo on the notes of a listed pair counts with the trill, D♭2-E♭2 included: the same two notes
     alternate, Adler prints his trills as tremolos, and Blatter names tremolos too.
@@ -943,7 +943,7 @@ is marked *derived*). Code: `Pass::checkGuitar`, `Pass::guitarTuning`; limits an
   tried for the struck notes, open strings included, a note on a string from fret 0 to fret 24 (Blatter p. 283, footnote:
   some guitars have 24 frets, not all; the usual 19 frets, pp. 278 and 445, would give red on music a 24-fret guitar
   plays). A note above every string's fret 24 is G4's business and may take any string under it. When none fits: red in a
-  stated tuning (as G3), dark yellow when the score states none (Sevsay p. 225: strings are tuned higher or lower) or the
+  stated tuning (as G3), dark yellow when the score states none (Sevsay p. 225: strings can be retuned) or the
   chord is rolled (as G1).
   Unlike the bowed strings' `analyseStop`, strings need not be adjacent (the fingers pluck any strings; no bow).
 - **G3**: below the lowest open string of the tuning in force. Red only when the tuning is stated (then no string has the
@@ -1098,7 +1098,7 @@ rule (D21 stands: no printed band).
 - F1: W2-SAX-LOW-B (written Bb3-F4 at pp or softer) dark yellow, not red: Blatter p. 127 says exceptional players
   manage it, and the baritone and bass have more delicate attacks in the lowest fifth; Adler p. 218 has most players
   finding the very bottom hard to play softly. The band rests on these two; Kennan & Grantham p. 344 ("difficult") covers
-  only the bottom two or three semitones of the soprano, alto and tenor.
+  only the lowest 2-3 semitones, and only for soprano, alto and tenor.
 - F2 (`writtenTranspose`): the written-pitch rules (W2/B1 saxophones and trumpets, W5, B8, SX) take the part's own
   transposition at the tick, so a generic saxophone id named "Alto Sax" with -9 is read at the alto's written pitch; a
   part with no transposition whose wind data transposes (an import without `<transpose>`) skips them (what the player
@@ -1271,7 +1271,7 @@ expected rows).
 
 **Not checked (no source in the four books):** pedal speed, heel / toe, alternate feet, the interval two feet can
 span, registration-change time, assistants, swell-shoe use, manual count, the default pedal octave (Blatter p. 269: pedal
-music is usually expected to sound an octave lower than notated; Adler p. 480 states no default, only that +16' or +32'
+notes normally come out an octave below the page; Adler p. 480 states no default, only that +16' or +32'
 is written to go one or two octaves lower; it changes the sound, not playability), any range for electronic organs and
 harmoniums.
 

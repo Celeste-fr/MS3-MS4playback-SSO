@@ -86,12 +86,12 @@ RULES = [
     # alternate, Adler p. 223 prints his trills as tremolos, and Blatter p. 119 names tremolos too
     dict(id='W5-BSN-DB2-EB2', instruments=['bassoon'], pitch='sounding', kind='red', exclusive=True,
          clauses=[dict(what='both', pair=('Db2', 'Eb2'))],
-         text='bassoon trill or tremolo Db2-Eb2 cannot be played (solo and section), unless the bassoon has the special trill key '
-              'some have (Adler p. 223)',
+         text='bassoon trill or tremolo Db2-Eb2 cannot be played (solo and section), unless the bassoon has a key made for it, '
+              'as some do (Adler p. 223)',
          source='Blatter p. 119; Kennan & Grantham p. 97'),
     dict(id='W5-BSN-LOW-ADLER', instruments=['bassoon'], pitch='sounding', kind='warning', exclusive=True,
          clauses=[dict(what='both', pair=p) for p in BSN_ADLER_LOW],
-         text='low bassoon trill, very hard: too awkward to finger (Adler p. 223), difficult (Kennan & Grantham p. 97), impossible '
+         text='low bassoon trill, very hard: clumsy fingering, better avoided (Adler p. 223), difficult (Kennan & Grantham p. 97), impossible '
               '(Blatter p. 119) (solo and section)',
          source='the books differ'),
     dict(id='W5-BSN-LOW-KG', instruments=['bassoon'], pitch='sounding', kind='warning', exclusive=True,

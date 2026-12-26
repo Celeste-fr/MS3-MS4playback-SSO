@@ -1,8 +1,8 @@
 # W2 (woodwinds) and B1 (brass): register x dynamic rules, the owner's approved spec SPEC-w2b1.md
 # (2026-10-09; decisions D9-D27, readings RD11 RD12 RD19 RD20 RD21 RD38 RD40). The data file of
 # gen_winds_dyn.py, which writes libmscore/playabilitywindsdyn.h. Every pitch is the spec's; every
-# band includes both ends. The texts are the code's own words: book and page, never a quote (this
-# repository is public), but for the few words B1-TPT-HIGH shows, as the owner asked (2026-12-26). One set of numbers for a section and a single player: no source gives
+# band includes both ends. The texts are the code's own words: book and page only, never a quote
+# (this repository is public). One set of numbers for a section and a single player: no source gives
 # separate ones (owner decisions D28-D32, 2026-10-10), so every mark says "solo and section" and nothing
 # detects a2 or doubling.
 #
@@ -45,8 +45,8 @@ RULES = [
          text='saxophone written Bb3-F4 is hard to play p or mp (solo and section)', source='Blatter p. 127'),
     # F1 (plan-sax-recorders-v2, 2026-12-22): dark yellow, not red. Blatter p. 127 names who can attack these notes
     # softly (exceptional players; baritone and bass more controlled in the lowest fifth); Adler p. 218 has most players
-    # finding the very bottom hard to play softly; Kennan & Grantham p. 344 ("difficult") covers only the bottom two or
-    # three semitones of the soprano, alto and tenor. None says no player can.
+    # finding the very bottom hard to play softly; Kennan & Grantham p. 344 ("difficult") covers only the lowest 2-3
+    # semitones, and only for soprano, alto and tenor. None says no player can.
     dict(id='W2-SAX-LOW-B', instruments=SAXOPHONES, pitch='written', lo='Bb3', hi='F4', level='soft', kind='warning',
          text='saxophone written Bb3-F4: a soft attack is very hard; only exceptional players manage it pp or softer (solo and section)',
          source='Blatter p. 127; Adler p. 218'),
@@ -56,8 +56,8 @@ RULES = [
          source='Sevsay p. 97; Kennan & Grantham p. 129; doubling: Blatter p. 151, Kennan & Grantham p. 132'),
     dict(id='B1-TPT-HIGH', instruments=TRUMPETS, pitch='written', lo='B5', hi='D6', level='soft', kind='warning',
          # dark yellow since 2026-12-26 (the owner; replaces D16 / D17 for this rule only: the other D16 reds stay)
-         text='trumpet written B5-D6 is very hard to play pp or softer (solo and section): "practically impossible" (Sevsay p. 120), '
-              '"difficult to play a true pianissimo" (Sevsay p. 102), but possible, "Although difficult", for entrances (Blatter p. 161)',
+         text='trumpet written B5-D6 is very hard to play pp or softer (solo and section) (Sevsay pp. 102, 120); '
+              'soft entrances up there are hard but possible (Blatter p. 161)',
          source='band Adler p. 332'),
     dict(id='B1-TPT-LOW', instruments=TRUMPETS, pitch='written', lo='F#3', hi='B3', level='soft', kind='warning',
          text='trumpet written F#3-B3 is hard to play pp or softer (solo and section)', source='Adler p. 332; Sevsay p. 102'),

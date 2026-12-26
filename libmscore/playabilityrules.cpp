@@ -618,10 +618,10 @@ static int practicalPartial(const StringInstrument& in)
       {
       return in.name == "Double bass" ? 10 : in.name == "Viola" || in.name == "Cello" ? 8 : 6;
       }
-// above those: playable, delicate above the 6th partial, in a very slow tempo (Kennan & Grantham p. 69: Britten's third
+// above those: playable, but fragile past the 6th partial and only at a really slow pace (Kennan & Grantham p. 69: Britten's third
 // quartet, viola and cello to the 10th partial, violin to the 8th)
-// A SECTION's own limit, by string: Kennan & Grantham p. 71 calls a natural harmonic above the 5th partial exceptional in
-// orchestral parts for every string instrument but the bass; the bass's E string (and any below it) is reliable for
+// A SECTION's own limit, by string: Kennan & Grantham p. 71 finds a natural harmonic above the 5th partial rare in
+// orchestral parts, the bass's apart; the bass's E string (and any below it) is reliable for
 // partials 2-5 (Sevsay p. 49)
 static const int SECTION_PARTIAL = 5;
 static const int BASS_E_STRING = 28;
@@ -639,12 +639,12 @@ static QString abovePractical(const StringInstrument& in, int partial)
       if (partial <= practicalPartial(in)) {
             if (in.name == "Double bass")
                   return QString("partial %1 on the E string: only partials 2-5 speak reliably there (Sevsay p. 49)").arg(partial);
-            return QString("partial %1: natural harmonics above the 5th are exceptional in orchestral parts (Kennan & Grantham p. 71)").arg(partial);
+            return QString("partial %1: natural harmonics above the 5th are rare in orchestral parts (Kennan & Grantham p. 71)").arg(partial);
             }
       const QString above = QString("partial %1, above the %2 Adler (pp. 42-44) gives for this instrument: ").arg(partial).arg(practicalPartial(in));
       if (in.name == "Violin" && partial > 8)
             return above + "the books read name none above the 8th on the violin (Kennan & Grantham p. 69)";
-      return above + "delicate, for very slow music (Kennan & Grantham p. 69)";
+      return above + "fragile, needs a really slow tempo (Kennan & Grantham p. 69)";
       }
 static const HarmonicTables& bowedTables(int top)
       {
@@ -790,10 +790,10 @@ static HarmOne circleOtherwise(const StringInstrument& in, int sounding, const S
             return { HarmonicVerdict::RISKY, HarmInfo(), "only as an artificial harmonic (" + how + "), stopped above " + sp.name(top)
                                                          + ": insecure, may not speak (Adler p. 46)" };
       if (sounding - SOUNDS.at(3) >= low)
-            return { HarmonicVerdict::RISKY, HarmInfo(), "only as an artificial harmonic touched a 5th above the stop, very seldom used (Sevsay p. 55)" };
+            return { HarmonicVerdict::RISKY, HarmInfo(), "only as an artificial harmonic touched a 5th above the stop, a real rarity (Sevsay p. 55)" };
       double allow = 0;
       if (octaveTouchReach(in, sounding - SOUNDS.at(2), &allow))
-            return { HarmonicVerdict::RISKY, HarmInfo(), "only as an artificial harmonic touched an octave above the stop, in a very high position (Sevsay p. 55)" };
+            return { HarmonicVerdict::RISKY, HarmInfo(), "only as an artificial harmonic touched an octave above the stop, far up the string (Sevsay p. 55)" };
       return { HarmonicVerdict::IMPOSSIBLE, HarmInfo(),
                QString("no harmonic sounds this pitch: only an octave touched above the stop would, 12 st, and the hand reaches %1 there").arg(fmtReach(allow)) };
       }
@@ -948,10 +948,10 @@ static HarmonicResult classifyOn(const StringInstrument& in, const std::vector<H
                         if (to - st == 12) {
                               HarmOne octave { HarmonicVerdict::RISKY, HarmInfo { true, -1, 2, st + SOUNDS.at(2) }, QString() };
                               if (octaveTouchReach(in, st, &allow))
-                                    res.reason = "an octave touch: only in very high positions (Sevsay p. 55)";
+                                    res.reason = "an octave touch: only far up the string (Sevsay p. 55)";
                               else {
                                     res.verdict = HarmonicVerdict::IMPOSSIBLE;
-                                    res.reason = QString("an octave touch, 12 st: the hand reaches %1 there; only in very high positions (Sevsay p. 55)")
+                                    res.reason = QString("an octave touch, 12 st: the hand reaches %1 there; only far up the string (Sevsay p. 55)")
                                                  .arg(fmtReach(allow));
                                     }
                               res.detail = describeArtificial(octave, st, to, sp);
@@ -2446,30 +2446,30 @@ QString brassCaution(Brass b, bool piccolo, bool valvesStated, int pitch, const 
                   std0 = &e;
       if (std0) {
             if (piccolo && (std0->mask & 8))
-                  return "needs the 4th valve most piccolo trumpets have; poor in quality and hard to tune (Kennan & Grantham p. 350)";
-            // the first four pedal tones, Bb1-G1, are everyone's, chart or no chart
+                  return "needs the 4th valve most piccolo trumpets have; the tone suffers and tuning is hard (Kennan & Grantham p. 350)";
+            // the pedals Bb1-G1 are everyone's, chart or no chart
             if (b == Brass::BASS_TROMBONE && std0->partial == 1 && pitch < slideFundamental(SlideChart::TENOR, 0) - 3)
-                  return "a low pedal tone: only very good players (Sevsay p. 106)";
+                  return "a low pedal tone: for strong players only (Sevsay p. 106)";
             if (!std0->derived || std0->partial != 1)
                   return QString();
             if (b == Brass::HORN)
-                  return "a pedal tone of the B-flat side below Blatter's chart (p. 461, down to written C2); such low ones are seldom used (Kennan & "
+                  return "a pedal tone of the B-flat side below Blatter's chart (p. 461, down to written C2); such low ones are rare in music (Kennan & "
                          "Grantham p. 128)";
             if (b == Brass::EUPHONIUM || b == Brass::BARITONE)
                   return "a pedal tone with the 4th valve, below Blatter's chart (down to E1); no book read lists it for this instrument (the 4th valve: "
                          "Sevsay p. 110)";
             if (pitch < BLATTER_TUBA_LOWEST && pitch - brassFundamental(b) < valveRows().front().rel)
-                  return "a pedal tone no book read lists for this tuba; the fundamental can be played on every tuba, but only for brief sustained "
+                  return "a pedal tone no book read lists for this tuba; the fundamental can be played on every tuba, but only for short held "
                          "notes (Kennan & Grantham p. 154)";
             if (pitch - brassFundamental(b) < valveRows().front().rel)
-                  return "a very low pedal tone: not every tuba player has it (Blatter p. 182), and only for brief sustained notes (Kennan & "
+                  return "a deep pedal tone: not every tuba player has it (Blatter p. 182), and only for short held notes (Kennan & "
                          "Grantham p. 154)";
             return QString();             // as the pedal tones of Blatter's chart: a label, no mark
             }
       if (pitch > brassFundamental(b) + int(jsRound(12 * std::log2(double(BRASS_PARTIAL_HI)))))
-            return "above the 16th partial; Blatter p. 458 has horn and tuba players and high-note trumpeters reach it and go above, and names no top";
+            return "above the 16th partial; Blatter p. 458 allows this for horn and tuba players and high-note trumpeters, and names no top";
       if (b == Brass::BASS_TROMBONE && pitch == slideFundamental(SlideChart::TENOR, 0) + 1)
-            return "needs a second valve (G-flat or E) beside the F attachment; most new bass trombones have one (Adler p. 344; Kennan & Grantham "
+            return "needs a second valve (G-flat or E) beside the F attachment; newer instruments mostly have one (Adler p. 344; Kennan & Grantham "
                    "p. 151)";
       // F and G♭ attachments together: down to B♭0, the fifth position's pedal (Sevsay p. 106)
       if (b == Brass::BASS_TROMBONE && pitch >= BASS_TROMBONE_LOWEST && pitch < slideFundamental(SlideChart::TENOR, 1) - 5)
@@ -2477,7 +2477,7 @@ QString brassCaution(Brass b, bool piccolo, bool valvesStated, int pitch, const 
       // the chart's B♭ contrabass has no valve, so a gap between its first pedal (its fundamental) and position VII's 2nd partial
       if (b == Brass::CONTRABASS_TROMBONE && pitch > slideFundamental(SlideChart::CONTRABASS, 0)
           && pitch < slideFundamental(SlideChart::CONTRABASS, 0) + 12 - 6)
-            return "not on a B-flat contrabass trombone without valves; today's standard one is in F with two attachments (Sevsay p. 106)";
+            return "not on a B-flat contrabass trombone without valves; the usual modern one is an F instrument with a pair of valves (Sevsay p. 106)";
       // the owner, 2026-12-24: dark yellow unless the part says it has no attachment
       if (!noAttachment && b == Brass::TENOR_TROMBONE && pitch > slideFundamental(SlideChart::TENOR, 0)
           && pitch < slideFundamental(SlideChart::TENOR, 0) + 12 - 6)
