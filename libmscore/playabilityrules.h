@@ -569,8 +569,9 @@ struct GuitarFit {
 // most 6! = 720); open strings are free for G5 and G6
 // maxFret: the last fret (GUITAR_MAX_FRET), or -1 for no cap (the plucked instruments: no source gives their frets);
 // skipString: a string index no note may take (-1 none; P6, the banjo's string V under a pick)
+// capo: its fret; pitches and frets count from it, the hand's reach (G5) is the one at the real fret
 GuitarFit fitGuitar(const StringInstrument& in, const std::vector<int>& pitches, int maxFret = GUITAR_MAX_FRET,
-                    int skipString = -1);
+                    int skipString = -1, int capo = 0);
 // G6: fingers for one assignment (derived): a finger lies along one fret over a run of neighbouring strings, broken by a
 // string played open or stopped lower in between; the index barres any run at the lowest fret (Blatter p. 285: the
 // grande barre over the upper five, lower five or all six strings), any other finger three strings or fewer (Blatter
@@ -705,7 +706,7 @@ struct MandolinReach {
       double allowed { 0 };         // reachAt(violin, its position)
       int position { 0 };           // its lowest stopped fret
       };
-MandolinReach mandolinReach(const StringInstrument& in, const std::vector<int>& pitches);
+MandolinReach mandolinReach(const StringInstrument& in, const std::vector<int>& pitches, int capo = 0);
 
 //---------------------------------------------------------
 //   Range bands for MuseScore's range colours (the owner, 2026-12-22: "just remove MS's own range colors where it

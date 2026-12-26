@@ -2198,7 +2198,7 @@ int guitarFingers(const StringInstrument& in, const std::vector<int>& pitches, c
       return total + best;
       }
 
-GuitarFit fitGuitar(const StringInstrument& in, const std::vector<int>& pitches, int maxFret, int skipString)
+GuitarFit fitGuitar(const StringInstrument& in, const std::vector<int>& pitches, int maxFret, int skipString, int capo)
       {
       GuitarFit fit;
       const int n = int(in.strings.size());
@@ -2222,7 +2222,7 @@ GuitarFit fitGuitar(const StringInstrument& in, const std::vector<int>& pitches,
                               high = std::max(high, f);
                               }
                         }
-                  double allowed = stopped >= 2 ? guitarSpanAt(low) : 0;
+                  double allowed = stopped >= 2 ? guitarSpanAt(low + capo) : 0;      // the hand is at the real fret
                   double excess = stopped >= 2 ? (high - low) - allowed : -1;
                   int fingers = guitarFingers(in, pitches, assign);
                   if (first || excess < fit.excess) {
@@ -2498,7 +2498,7 @@ int pickText(const QString& text)
       return 0;
       }
 
-MandolinReach mandolinReach(const StringInstrument& in, const std::vector<int>& pitches)
+MandolinReach mandolinReach(const StringInstrument& in, const std::vector<int>& pitches, int capo)
       {
       MandolinReach out;
       const StringInstrument violin = lookup("strings.violin", QString(), -1);
@@ -2526,7 +2526,7 @@ MandolinReach mandolinReach(const StringInstrument& in, const std::vector<int>& 
                   for (int s = 0; s + 1 < n; ++s)
                         if (fret[s] > 0 && fret[s + 1] > 0)
                               worst = std::max(worst, double(std::abs(fret[s] - fret[s + 1])));
-                  const double allowed = reachAt(violin, pos);
+                  const double allowed = reachAt(violin, pos + capo);
                   const double excess = worst - allowed;
                   if (excess <= 1e-9 || stopped < 2)
                         anyFits = true;
