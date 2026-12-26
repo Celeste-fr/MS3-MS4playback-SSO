@@ -86,4 +86,22 @@ def hands():
     write('sweep-hands.mscx', [part('Piano', 'keyboard.piano', 0, [top, low], ('G', 'F'))])
 
 
+# 2. sweep-cue: 1 a cue (small, playback off, a rest in the other voice): clean   2 the same notes small only: marked
+# 3 playback off only: marked   4 small and silent over a played voice (an ossia): marked   5 a cue with a grace note: clean.
+# sweep-cue-solo: bar 1 in a score of one part, which has nobody to quote: marked
+SMALL, SILENT = '<small>1</small>', '<play>0</play>'
+
+
+def cue():
+    def bars(names, played):
+        return [(REST, chord(names, pre=SMALL, inner=SILENT)), (REST, chord(names, pre=SMALL)), (REST, chord(names, inner=SILENT)),
+                (chord(played), chord(names, pre=SMALL, inner=SILENT)),
+                (REST, chord(names, '16th', pre=SMALL + '<grace16/>', inner=SILENT) + chord(names, pre=SMALL, inner=SILENT))]
+    timpani = part('Timpani', 'drum.timpani', 47, [bars('B1', 'D3')], ('F',))
+    write('sweep-cue.mscx', [timpani, part('Violin', 'strings.violin', 40, [bars('G3 D4 A4 E5 G5', 'A4')]),
+                             part('Trombone', 'brass.trombone', 57, [bars('D1 B0', 'D3')], ('F',))])
+    write('sweep-cue-solo.mscx', [timpani])
+
+
 hands()
+cue()

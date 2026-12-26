@@ -117,6 +117,7 @@ class TestPlayability : public QObject, public MTest
       void accordion();
       void redRules();
       void sweepHands();
+      void sweepCue();
       void guitar();
       void museScoreRangeColours();
       void organ();
@@ -4410,6 +4411,35 @@ void TestPlayability::sweepHands()
       QVERIFY(score);
       compare(kindRows(Playability::analyse(score), { "span" }), QStringList {
             "18 | Piano | span | impossible | C2 + C3 + G4 + E5", "19 | Piano | span | impossible | C2 + C3 + G4 + E5" });
+      delete score;
+      }
+
+// 2: cue notes are not played; small notes, silent notes and an ossia are
+void TestPlayability::sweepCue()
+      {
+      using namespace Playability;
+      MasterScore* score = readScore(DIR + "sweep-cue.mscx");
+      QVERIFY(score);
+      PlayabilityResult r = Playability::analyse(score);
+      QStringList want;
+      for (int bar : { 2, 3, 4 }) {
+            want << QString("%1 | Timpani | timpani | impossible | B1").arg(bar);
+            want << QString("%1 | Trombone | slide | impossible | B0").arg(bar);
+            want << QString("%1 | Trombone | slide | impossible | D1").arg(bar);
+            }
+      want.sort();
+      compare(kindRows(r, { "timpani", "slide" }), want);
+      std::set<int> violin;
+      for (const PlayabilityRow& row : r.rows)
+            if (row.staff == "Violin" && row.kind == "stop")
+                  violin.insert(row.bar);
+      QCOMPARE(violin, (std::set<int> { 2, 3, 4 }));
+      QVERIFY(Playability::inspect(chordAt(score, 0, 1)).text.contains("cue notes: not checked"));
+      QVERIFY(!Playability::inspect(chordAt(score, 1920, 1)).text.contains("cue"));
+      delete score;
+      score = readScore(DIR + "sweep-cue-solo.mscx");
+      QVERIFY(score);
+      QVERIFY(kindRows(Playability::analyse(score), { "timpani" }).contains("1 | Timpani | timpani | impossible | B1"));
       delete score;
       }
 

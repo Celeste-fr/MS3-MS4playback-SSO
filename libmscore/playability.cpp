@@ -195,8 +195,11 @@ class Pass {
       bool _spanners { false };                                   // collected
       mutable std::map<Part*, std::map<const Chord*, int>> _handTexts;     // handTexts, per part
       int _orchestra { -1 };                                      // orchestraLayout, -1 = not yet known
+      std::set<const Chord*> _cues;                               // cueChord
+      bool _cuesRead { false };
 
       bool orchestraLayout();
+      bool cueChord(const Chord* c);
       StringInstrument asLaidOut(StringInstrument si, const QString& name);
 
       int barOf(const Fraction& tick) const;
@@ -240,7 +243,7 @@ class Pass {
       void addRow(int tick, int tickEnd, int track, const QString& staff, const QString& kind, const QString& verdict,
                   const QString& reason, const QString& notes);
       // harp, timpani, keyboards (diagrams-spec-htk.md)
-      std::vector<PartMoment> partMoments(Part* part) const;
+      std::vector<PartMoment> partMoments(Part* part);
       const std::map<const Chord*, int>& handTexts(Part* part) const;
       void momentRow(const PartMoment& m, const std::vector<const PartNote*>& on, const QString& staff, const QString& kind,
                      bool red, const QString& reason);
@@ -436,6 +439,46 @@ bool Pass::orchestraLayout()
                   }
             }
       return _orchestra;
+      }
+
+// Cue notes: another instrument's music, printed small to help the player come in, not played. Small notes alone are no
+// sign (cadenzas, ossias, trill endings and "if needed" doublings are small and played), nor is playback off alone. A chord
+// is a cue when all of these hold: every note is small and has playback off (as the MusicXML import reads <cue/>), no
+// played note of its staff sounds with it (an ossia stands over the notes it replaces), and the score has another part to
+// quote. Grace notes go with their chord
+bool Pass::cueChord(const Chord* c)
+      {
+      if (!_cuesRead) {
+            _cuesRead = true;
+            if (_score->masterScore()->parts().size() < 2)
+                  return false;
+            auto silent = [](const Chord* x) {
+                  for (const Note* n : x->notes())
+                        if (n->play() || !(n->isSmall() || x->isSmall()))
+                              return false;
+                  return !x->notes().empty();
+                  };
+            for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest))
+                  for (int track = 0; track < _score->ntracks(); ++track) {
+                        Element* e = s->element(track);
+                        if (!e || !e->isChord() || !silent(toChord(e)))
+                              continue;
+                        const Fraction from = s->tick(), to = from + toChord(e)->actualTicks();
+                        const int first = track - track % VOICES;
+                        bool played = false;
+                        for (Segment* o = s->measure()->first(SegmentType::ChordRest); o && o->tick() < to; o = o->next(SegmentType::ChordRest))
+                              for (int t = first; t < first + VOICES; ++t) {
+                                    Element* x = o->element(t);
+                                    if (!x || !x->isChord() || o->tick() + toChord(x)->actualTicks() <= from || silent(toChord(x)))
+                                          continue;
+                                    for (const Note* n : toChord(x)->notes())
+                                          played |= n->visible();
+                                    }
+                        if (!played)
+                              _cues.insert(toChord(e));
+                        }
+            }
+      return _cues.count(c->isGrace() ? toChord(c->parent()) : c) > 0;
       }
 
 // a string staff in an orchestra is a section unless its name says solo
@@ -1269,7 +1312,7 @@ const std::map<const Chord*, int>& Pass::handTexts(Part* part) const
       return out;
       }
 
-std::vector<PartMoment> Pass::partMoments(Part* part) const
+std::vector<PartMoment> Pass::partMoments(Part* part)
       {
       std::map<std::pair<int, int>, PartMoment> byKey;
       int first = part->staff(0)->idx();
@@ -1280,6 +1323,8 @@ std::vector<PartMoment> Pass::partMoments(Part* part) const
                   if (!e || !e->isChord())
                         continue;
                   Chord* c = toChord(e);
+                  if (cueChord(c))
+                        continue;
                   int tick = c->tick().ticks();
                   int hand = c->vStaffIdx() - first, own = c->staffIdx() - first;
                   auto text = texts.find(c);
@@ -2363,6 +2408,8 @@ void Pass::checkStringGliss(Part* part, const QString& staffName)
                         if (!in.valid())
                               continue;
                         Chord* main = toChord(e);
+                        if (cueChord(main))
+                              continue;
                         std::vector<Chord*> chords(main->graceNotes().begin(), main->graceNotes().end());
                         chords.push_back(main);
                         const int tick = s->tick().ticks();
@@ -2625,6 +2672,8 @@ void Pass::checkVocalTessitura(Part* part, const QString& staffName)
                   if (!e || !e->isChord())
                         continue;
                   Chord* c = toChord(e);
+                  if (cueChord(c))
+                        continue;
                   const SharedVoice sv = pair ? sharedVoice(c, presence) : SharedVoice::UPPER;
                   std::vector<Note*> farNotes;
                   double in = 0, outSecs = 0;
@@ -2776,6 +2825,8 @@ void Pass::checkChoirRange(Part* part, const QString& staffName)
                   if (!e || !e->isChord())
                         continue;
                   Chord* c = toChord(e);
+                  if (cueChord(c))
+                        continue;
                   const Band& b = bands[pair ? int(sharedVoice(c, presence)) : 0];
                   auto inside = [&](int p) { return p >= b.lo && p <= b.hi; };
                   const int tick = s->tick().ticks();
@@ -3705,6 +3756,8 @@ void Pass::checkWindTrills(Part* part, const QString& staffName)
                   if (!el || !el->isChord())
                         continue;
                   Chord* c = toChord(el);
+                  if (cueChord(c))
+                        continue;
                   QString id = windAt(part, c->tick().ticks());
                   auto wd = windData().find(id);
                   if (wd == windData().end())
@@ -3866,6 +3919,8 @@ void Pass::checkBrassTrills(Part* part, const QString& staffName)
                   if (!el || !el->isChord())
                         continue;
                   Chord* c = toChord(el);
+                  if (cueChord(c))
+                        continue;
                   int tick = c->tick().ticks();
                   int tr;
                   int groups = brassTrillGroups(part, tick, bp.type, &tr);
@@ -4012,7 +4067,7 @@ std::vector<BrassEntryEvent> Pass::brassEntryEvents(int st)
                   Element* el = s->element(track);
                   if (!el)
                         continue;
-                  if (el->isRest()) {
+                  if (el->isRest() || (el->isChord() && cueChord(toChord(el)))) {
                         prev[v] = nullptr;
                         continue;
                         }
@@ -7167,6 +7222,8 @@ void Pass::run()
                         if (!e || !e->isChord())
                               continue;
                         Chord* c = toChord(e);
+                        if (cueChord(c))
+                              continue;
                         Fraction tick = s->tick();
                         walked[v].ticks.push_back(tick.ticks());
                         walked[v].chords.push_back(c);
@@ -7292,7 +7349,7 @@ void Pass::checkEntrance(int st, const QString& staffName)
       for (Segment* s = _score->firstSegment(SegmentType::ChordRest); s && !first; s = s->next1(SegmentType::ChordRest))
             for (int v = 0; v < VOICES && !first; ++v) {
                   Element* e = s->element(st * VOICES + v);
-                  if (e && e->isChord() && !toChord(e)->notes().empty())
+                  if (e && e->isChord() && !toChord(e)->notes().empty() && !cueChord(toChord(e)))
                         first = toChord(e);
                   }
       if (!first)
@@ -7328,6 +7385,11 @@ void Pass::checkEntrance(int st, const QString& staffName)
 
 ChordInfo Pass::inspect(Chord* chord)
       {
+      if (chord && cueChord(chord)) {
+            ChordInfo cue;
+            cue.text = topName(chord) + " " + QChar(0x2014) + " cue notes: not checked";
+            return cue;
+            }
       ChordInfo info = inspectBody(chord);
       if (!chord || chord->notes().empty())
             return info;
