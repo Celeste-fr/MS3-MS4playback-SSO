@@ -176,7 +176,7 @@ headless test scores and their checked results are the parity tests.
   draw time (nothing saved). Marks: flute B6–D7 soft (W); oboe B♭3–D4 at p/mp (W) and soft (R), E♭4–F4
   soft (W), F6–A6 at fff (R); bassoon B♭1–F2 soft (W); every saxophone written B♭3–F4 at p/mp (W) and soft
   (W; red until 2026-12-22, fix F1: Blatter p. 127 names who can, exceptional players); horn D5–F5 sounding soft (W, any horn id, read as in F like the valve check); trumpets in C and
-  B♭ written B5–D6 soft (R) and F♯3–B3 soft (W); cornet and flugelhorn not covered. Panel notes (no
+  B♭ written B5–D6 soft (W; red until 2026-12-26, below) and F♯3–B3 soft (W); cornet and flugelhorn not covered. Panel notes (no
   mark): low flute, low piccolo, low alto flute,
   top E♭ clarinet, high bassoon. Soft = the pp tier of `dynamicTier` (pp or softer), p/mp = its p tier,
   fff = velocity 126 or more (MuseScore's fff); the level is
@@ -200,8 +200,8 @@ headless test scores and their checked results are the parity tests.
   clarinets, contrabassoon none. Marks: flute C4–D♭4, C♯4–D♯4 trills and C4–E♭4 tremolo (R), B3–C4,
   B3–C♯4 trills (R), trill on G6+ (W), tremolo with B3 (W), tremolo wider than a P5 from C4–B4 (W); oboe /
   English horn B♭3–B3 trill or tremolo (R), C4–C♯4 trill (W), tremolo wider than a P4 (W), trill above D6
-  (W), C♯5–D♯5 trill (W); bassoon any trill or tremolo with a note in B♭1–G♭2 (R; first, and nothing else
-  marks what it marks; the C♯2–D♯2 pair adds the trill-key hint), trill on D♭/E♭/G♭ or A4 (R) and on C5+
+  (W), C♯5–D♯5 trill (W); bassoon trill or tremolo D♭2–E♭2 (R, naming the trill key), any other with a note in
+  B♭1–G♭2 (W; these come first, one row each, and nothing else marks what they mark), trill on D♭/E♭/G♭ or A4 (W) and on C5+
   (W) except C♯5–D5, D5–E♭5, D♯5–E5, A♭2–B♭2 trill (W), tremolo wider than a P4 (W); D♯5–E5 a panel note
   (extra E key); saxophone trill above written A6 (W). Every mark says "solo and section". The trill marks
   its main note, the tremolo both. Rules (book and page) in `tools/playability/w5_rules.py`;
@@ -612,8 +612,7 @@ below is one the code already had, with its source). Test `falseAlarms2` (falsea
 An audit of every red against its source found reds on music that a book prints or that a remedy makes playable. The owner's
 rule: red only where nobody can play it; dark yellow where it is hard or needs a remedy; teal where it is playable but
 written so that it misleads. Test `redRules` (`redrules-tests.mscx`, `tools/playability/gen_redrules_tests.py`): each
-softened rule with a case beside it that stays red. Left as they were: everything the owner chose (the bassoon trills of
-W5-D10 / D11, mandolin, recorder, W1-W6, T1) and K1 (keyboard span).
+softened rule with a case beside it that stays red. Left as they were: everything the owner chose (mandolin, recorder, W1-W6, T1) and K1 (keyboard span).
 
 | Rule | Before: red | Now | Still red |
 |---|---|---|---|
@@ -699,8 +698,16 @@ W5-D10 / D11, mandolin, recorder, W1-W6, T1) and K1 (keyboard span).
   - Trombone glissandos, wide, with no shared partial, or with one only on an F attachment: dark yellow, "not one slide
     movement: needs a lip glissando or a break" (it replaces the red of 2026-10-08).
   - K1, a hand over a 10th, on the piano and on the organ: stays red (confirmed).
-- **Still open with the owner**: the bassoon trills W5-BSN-LOW and W5-BSN-FLATS, red and unchanged (`kind` and `text` in
-  `tools/playability/w5_rules.py`, then `gen_windtrills.py`).
+- **The owner's decisions of 2026-12-26**:
+  - W7 / W8, bassoon trills: red only for D♭2-E♭2 (C♯2-D♯2), whose row names the special trill key some bassoons have (Adler
+    p. 223). Every other trill or tremolo with a note in B♭1-G♭2, and the trills on D♭, E♭, G♭ and A4, are dark yellow (they
+    replace the red of W5-D10 / D11; Adler's exceptions stay). The books differ, so each row names only those that support it:
+    `W5-BSN-LOW-ADLER` the five other pairs Adler lists (awkward fingering) with Kennan & Grantham p. 97 (trills below F2,
+    difficult) and Blatter p. 119 (impossible), `W5-BSN-LOW-KG` the other trills below F2, `W5-BSN-LOW` and `W5-BSN-FLATS`
+    what only Blatter lists. A tremolo on the notes of a listed pair counts with the trill, D♭2-E♭2 included: the same two notes
+    alternate, Adler prints his trills as tremolos, and Blatter names tremolos too.
+  - W3, trumpet written B5-D6 at pp or softer: dark yellow, very hard (Sevsay pp. 102, 120; Blatter p. 161 has soft high
+    entrances played). It replaces D16 / D17 for this rule only; every other red of D16 stays.
 
 ## Accordion, A1-A7 (2026-11-13)
 

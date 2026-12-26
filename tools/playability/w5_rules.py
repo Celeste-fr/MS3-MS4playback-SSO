@@ -26,8 +26,8 @@
 #   except       trill pairs (main, upper) the rule never marks
 #   pair_note    ((X, Y), text): added to the message for that pair (trill, or tremolo in either order),
 #                after "; "; its source goes in source
-#   exclusive    a trill or tremolo this rule hits is not checked by any later rule (the rule must come
-#                before every other rule of its instruments)
+#   exclusive    a trill or tremolo this rule hits is not checked by any later rule (exclusive rules must
+#                come before every other rule of their instruments)
 #   text         what the row or the panel says
 #   source       book and page
 
@@ -35,6 +35,8 @@ SAXOPHONES = ['sopranino-saxophone', 'soprano-saxophone', 'alto-saxophone', 'ten
               'baritone-saxophone', 'bass-saxophone']
 OBOES = ['oboe', 'english-horn']        # English horn on its written pitch (W5-D8; Adler p. 201)
 BSN_ADLER_PAIRS = [('C#5', 'D5'), ('D5', 'Eb5'), ('D#5', 'E5')]      # Adler p. 223 (W5-D11)
+# the low trills Adler p. 223 Ex. 7-90 lists, read by eye 2026-12-26 (his sixth is Db2-Eb2)
+BSN_ADLER_LOW = [('A#1', 'B1'), ('Bb1', 'C2'), ('B1', 'C2'), ('C2', 'D2'), ('C#2', 'D2')]
 
 RULES = [
     # flute (sounding = written)
@@ -78,16 +80,32 @@ RULES = [
          clauses=[dict(what='trill', pair=('C#5', 'D#5'))],
          text='oboe / English horn (written) trill C#5-D#5 is hard to play (solo and section)', source='Jacob p. 21'),
 
-    # bassoon (sounding = written); W5-BSN-LOW first: what it marks no other bassoon rule marks
-    dict(id='W5-BSN-LOW', instruments=['bassoon'], pitch='sounding', kind='red', exclusive=True,
+    # bassoon (sounding = written). The four LOW rules come first and are exclusive: one row for each trill or tremolo, naming
+    # only the books that support it. Red only for Db2-Eb2 (the owner, 2026-12-26; the others and FLATS were red, W5-D10 /
+    # D11, before). A tremolo on the two notes of one of the listed trills counts with the trill: the same two notes
+    # alternate, Adler p. 223 prints his trills as tremolos, and Blatter p. 119 names tremolos too
+    dict(id='W5-BSN-DB2-EB2', instruments=['bassoon'], pitch='sounding', kind='red', exclusive=True,
+         clauses=[dict(what='both', pair=('Db2', 'Eb2'))],
+         text='bassoon trill or tremolo Db2-Eb2 cannot be played (solo and section), unless the bassoon has the special trill key '
+              'some have (Adler p. 223)',
+         source='Blatter p. 119; Kennan & Grantham p. 97'),
+    dict(id='W5-BSN-LOW-ADLER', instruments=['bassoon'], pitch='sounding', kind='warning', exclusive=True,
+         clauses=[dict(what='both', pair=p) for p in BSN_ADLER_LOW],
+         text='low bassoon trill, very hard: too awkward to finger (Adler p. 223), difficult (Kennan & Grantham p. 97), impossible '
+              '(Blatter p. 119) (solo and section)',
+         source='the books differ'),
+    dict(id='W5-BSN-LOW-KG', instruments=['bassoon'], pitch='sounding', kind='warning', exclusive=True,
+         clauses=[dict(what='trill', main=('Bb1', 'E2'))],
+         text='bassoon trill below F2, very hard: difficult (Kennan & Grantham p. 97), impossible (Blatter p. 119) (solo and section)',
+         source='the books differ'),
+    dict(id='W5-BSN-LOW', instruments=['bassoon'], pitch='sounding', kind='warning', exclusive=True,
          clauses=[dict(what='both', note=('Bb1', 'Gb2'))],
-         pair_note=(('C#2', 'D#2'), 'some bassoons have a trill key for C#2-D#2'),
-         text='bassoon trill or tremolo on Bb1-Gb2 cannot be played (solo and section)',
-         source='Blatter p. 119; Adler p. 223 (also the C#2-D#2 trill key); Kennan & Grantham p. 97'),
-    dict(id='W5-BSN-FLATS', instruments=['bassoon'], pitch='sounding', kind='red',
+         text='bassoon trill or tremolo with a note in Bb1-Gb2, very hard: impossible by Blatter (solo and section)',
+         source='Blatter p. 119'),
+    dict(id='W5-BSN-FLATS', instruments=['bassoon'], pitch='sounding', kind='warning',
          clauses=[dict(what='trill', main_pcs=['Db', 'Eb', 'Gb']), dict(what='trill', main=('A4', 'A4'))],
          except_=BSN_ADLER_PAIRS,
-         text='bassoon trill on Db, Eb, Gb or A4 cannot be played (solo and section)', source='Blatter p. 119'),
+         text='bassoon trill on Db, Eb, Gb or A4, very hard: impossible by Blatter (solo and section)', source='Blatter p. 119'),
     dict(id='W5-BSN-HIGH', instruments=['bassoon'], pitch='sounding', kind='warning',
          clauses=[dict(what='trill', main=('C5', None))],
          except_=BSN_ADLER_PAIRS,

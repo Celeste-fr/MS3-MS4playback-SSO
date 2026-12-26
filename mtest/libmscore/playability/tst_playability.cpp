@@ -1411,6 +1411,11 @@ void TestPlayability::windDynRules()
       QVERIFY(windRule("W2-SAX-LOW-B") && windRule("W2-SAX-LOW-B")->kind == WindDynKind::WARNING);
       const WindDynRule* r = windRule("W2-OB-HIGH");
       QVERIFY(r && r->lo == 89 && r->hi == 93 && r->level == WindLevel::FFF && r->kind == WindDynKind::RED && !r->written);
+      // the owner, 2026-12-26: the trumpet's high pp is dark yellow; the other D16 reds stay
+      r = windRule("B1-TPT-HIGH");
+      QVERIFY(r && r->lo == 83 && r->hi == 86 && r->kind == WindDynKind::WARNING && QString(r->text).contains("very hard")
+              && QString(r->text).contains("Sevsay p. 120") && QString(r->text).contains("Blatter p. 161"));
+      QVERIFY(windRule("W2-OB-LOW-B")->kind == WindDynKind::RED);
       r = windRule("B1-TPT-LOW");
       QVERIFY(r && r->lo == 54 && r->hi == 59 && r->written && r->instruments.size() == 3);
       QVERIFY(!windRule("W2-CL-HIGH"));                                  // removed by the owner, 2026-10-10
@@ -1461,7 +1466,7 @@ void TestPlayability::windDynamics()
             row(1, "Soprano Saxophone", "W2-SAX-LOW-B", "Ab3"),
             // horn D5-F5 sounding (written A5-C6)
             row(1, "Horn in F", "B1-HN-HIGH", "D5"), row(1, "Horn in F", "B1-HN-HIGH", "F5"),
-            // trumpets by written pitch: B5-D6 red, F#3-B3 dark yellow, both soft only
+            // trumpets by written pitch: B5-D6 (red until 2026-12-26) and F#3-B3 dark yellow, both soft only
             row(1, "Trumpet in Bb", "B1-TPT-HIGH", "A5"), row(1, "Trumpet in Bb", "B1-TPT-HIGH", "C6"),
             row(2, "Trumpet in Bb", "B1-TPT-LOW", "E3"), row(2, "Trumpet in Bb", "B1-TPT-LOW", "A3"),
             row(1, "Trumpet in C", "B1-TPT-HIGH", "B5"), row(1, "Trumpet in C", "B1-TPT-HIGH", "D6"),
@@ -1504,9 +1509,9 @@ void TestPlayability::windDynamics()
       // the brass staves: the W2/B1 marks are there; the cornet (not covered) has none
       QStringList all = marks(score, r);
       for (const char* x : { "Horn in F | 480 | 74 | outOfReach", "Horn in F | 960 | 77 | outOfReach",
-                             "Trumpet in Bb | 480 | 81 | impossible", "Trumpet in Bb | 960 | 84 | impossible",
+                             "Trumpet in Bb | 480 | 81 | outOfReach", "Trumpet in Bb | 960 | 84 | outOfReach",
                              "Trumpet in Bb | 2400 | 52 | outOfReach", "Trumpet in Bb | 2880 | 57 | outOfReach",
-                             "Trumpet in C | 480 | 83 | impossible", "Trumpet in C | 960 | 86 | impossible",
+                             "Trumpet in C | 480 | 83 | outOfReach", "Trumpet in C | 960 | 86 | outOfReach",
                              "Trumpet in C | 2400 | 54 | outOfReach", "Trumpet in C | 2880 | 59 | outOfReach" })
             QVERIFY2(all.contains(x), x);
       for (const QString& x : all)
@@ -1784,14 +1789,14 @@ static const WindTrillRule* trillRule(const char* id)
 
 void TestPlayability::windTrillRules()
       {
-      // the generated table: 16 marks and 1 panel note, each mark "(solo and section)"
+      // the generated table: 19 marks and 1 panel note, each mark "(solo and section)"
       int marks = 0, notes = 0;
       for (const WindTrillRule& r : Ms::windTrillRules()) {
             (r.kind == WindTrillKind::NOTE ? notes : marks)++;
             if (r.kind != WindTrillKind::NOTE)
                   QVERIFY2(QString(r.text).contains("(solo and section)"), r.id);
             }
-      QCOMPARE(marks, 16);
+      QCOMPARE(marks, 19);
       QCOMPARE(notes, 1);
       const WindTrillRule* r = trillRule("W5-FL-HIGH");
       QVERIFY(r && r->clauses.size() == 1 && r->clauses[0].trill && !r->clauses[0].tremolo
@@ -1802,14 +1807,26 @@ void TestPlayability::windTrillRules()
       QVERIFY(r && r->clauses[0].mainLo == 94 && r->written && r->instruments.size() == 7);
       r = trillRule("W5-BSN-LOW");                          // Bb1-Gb2, trills and tremolos, first and exclusive
       QVERIFY(r && r->exclusive && r->clauses[0].noteLo == 34 && r->clauses[0].noteHi == 42 && r->clauses[0].trill
-              && r->clauses[0].tremolo && r->notePairA == 37 && r->notePairB == 39);
+              && r->clauses[0].tremolo && r->kind == WindTrillKind::WARNING);
+      // the owner, 2026-12-26: Db2-Eb2 is the bassoon's only red, first; then Adler's list, Kennan & Grantham's trills, Blatter's
+      QStringList bassoon;
       for (const WindTrillRule& x : Ms::windTrillRules())
             for (const char* i : x.instruments)
                   if (QString(i) == "bassoon") {
-                        QCOMPARE(QString(x.id), QString("W5-BSN-LOW"));
-                        goto bassoonFirst;
+                        QCOMPARE(x.kind == WindTrillKind::RED, QString(x.id) == "W5-BSN-DB2-EB2");
+                        bassoon << x.id;
                         }
-bassoonFirst:
+      QCOMPARE(QStringList(bassoon.mid(0, 5)), QStringList({ "W5-BSN-DB2-EB2", "W5-BSN-LOW-ADLER", "W5-BSN-LOW-KG", "W5-BSN-LOW", "W5-BSN-FLATS" }));
+      r = trillRule("W5-BSN-DB2-EB2");
+      QVERIFY(r && r->exclusive && r->clauses.size() == 1 && r->clauses[0].trill && r->clauses[0].tremolo
+              && QString(r->text).contains("special trill key") && QString(r->text).contains("Adler p. 223"));
+      QCOMPARE(int(trillRule("W5-BSN-LOW-ADLER")->clauses.size()), 5);
+      // each names only its own books
+      for (const char* id : { "W5-BSN-LOW", "W5-BSN-FLATS" }) {
+            const QString x = QString(trillRule(id)->text) + trillRule(id)->source;
+            QVERIFY2(x.contains("Blatter") && !x.contains("Adler") && !x.contains("Kennan"), id);
+            }
+      QVERIFY(!QString(trillRule("W5-BSN-LOW-KG")->text).contains("Adler"));
       r = trillRule("W5-BSN-FLATS");                        // Db Eb Gb (bits 1 3 6) or A4; Adler's three pairs excepted
       QVERIFY(r && r->clauses[0].mainPcs == 0x4a && r->clauses[1].mainLo == 69 && r->clauses[1].mainHi == 69
               && r->except.size() == 3);
@@ -1835,7 +1852,6 @@ void TestPlayability::windTrills()
             };
       const QString T = " " + QString(QChar(0x2194)) + " ";
       auto trem = [&](const char* a, const char* b) { return QString(a) + T + b; };
-      const char* KEY = "some bassoons have a trill key for C#2-D#2";
       QStringList got = htkRows(r, { "trill", "tremolo" });
       QStringList want = {
             // flute: upper notes from an accidental earlier in the bar; MIDI pairs (Db4-Eb4 = C#4-D#4)
@@ -1856,11 +1872,11 @@ void TestPlayability::windTrills()
             // English horn and alto saxophone by written pitch, named sounding
             row(1, "English Horn", "W5-OB-LOW", "D#3 tr E3"), row(2, "English Horn", "W5-OB-HIGH", "Ab5 tr Bb5"),
             row(1, "Alto Saxophone", "W5-SAX-HIGH", "C#6 tr D6"), row(1, "Alto Saxophone", "W5-SAX-HIGH", "D6 tr Eb6"),
-            // bassoon: LOW first and alone; FLATS by pitch class; Adler's pairs above C5 clean
-            row(1, "Bassoon", "W5-BSN-LOW", "Bb1 tr C2"), row(1, "Bassoon", "W5-BSN-LOW", "F2 tr G2"),
+            // bassoon: the LOW rules first, one row each, red only Db2-Eb2; FLATS by pitch class; Adler's pairs above C5 clean
+            row(1, "Bassoon", "W5-BSN-LOW-ADLER", "Bb1 tr C2"), row(1, "Bassoon", "W5-BSN-LOW", "F2 tr G2"),
             row(1, "Bassoon", "W5-BSN-AB2", "Ab2 tr Bb2"),
-            row(2, "Bassoon", "W5-BSN-LOW", "Gb2 tr A2"), row(2, "Bassoon", "W5-BSN-LOW", "C#2 tr D2"),
-            row(3, "Bassoon", "W5-BSN-LOW", "C#2 tr D#2", KEY),
+            row(2, "Bassoon", "W5-BSN-LOW", "Gb2 tr A2"), row(2, "Bassoon", "W5-BSN-LOW-ADLER", "C#2 tr D2"),
+            row(3, "Bassoon", "W5-BSN-DB2-EB2", "C#2 tr D#2"),
             row(4, "Bassoon", "W5-BSN-FLATS", "Db3 tr E3"), row(4, "Bassoon", "W5-BSN-FLATS", "Eb3 tr F3"),
             row(4, "Bassoon", "W5-BSN-FLATS", "Gb3 tr A3"), row(4, "Bassoon", "W5-BSN-FLATS", "A4 tr B4"),
             row(5, "Bassoon", "W5-BSN-FLATS", "C#4 tr D4"),
@@ -1869,7 +1885,8 @@ void TestPlayability::windTrills()
             row(11, "Bassoon", "W5-BSN-FLATS", "Eb5 tr F5"), row(11, "Bassoon", "W5-BSN-HIGH", "Eb5 tr F5"),
             row(13, "Bassoon", "W5-BSN-TREM", trem("A2", "Eb3")),
             row(14, "Bassoon", "W5-BSN-LOW", trem("F2", "D3")),
-            row(15, "Bassoon", "W5-BSN-LOW", trem("D#2", "C#2"), KEY) };
+            row(15, "Bassoon", "W5-BSN-DB2-EB2", trem("D#2", "C#2")),
+            row(16, "Bassoon", "W5-BSN-LOW-KG", "Eb2 tr F2"), row(16, "Bassoon", "W5-BSN-LOW-KG", "E2 tr F2") };
       want.sort();
       compare(got, want);
       QCOMPARE(got, want);
@@ -1884,7 +1901,9 @@ void TestPlayability::windTrills()
                                 mk("Flute", 6 * BAR, 60, "impossible"), mk("Flute", 6 * BAR + 2 * Q, 63, "impossible"),
                                 mk("Flute", 15 * BAR, 91, "outOfReach"),
                                 mk("English Horn", 0, 51, "impossible"),          // sounding D#3
-                                mk("Bassoon", 9 * BAR + Q, 73, "impossible"),     // C#5: FLATS red, HIGH warning
+                                mk("Bassoon", 9 * BAR + Q, 73, "outOfReach"),     // C#5: FLATS and HIGH, both dark yellow
+                                mk("Bassoon", 2 * BAR + Q, 37, "impossible"),     // C#2-D#2, the one red
+                                mk("Bassoon", 0, 34, "outOfReach"), mk("Bassoon", 14 * BAR, 39, "impossible"),
                                 mk("Bassoon", 12 * BAR, 45, "outOfReach"), mk("Bassoon", 12 * BAR + 2 * Q, 51, "outOfReach") })
             QVERIFY2(m.contains(x), qPrintable(x));
       // the high bassoon notes are written in bass clef: C1-CLEF-CHANGE's notation mark (not W5's)
@@ -1915,8 +1934,8 @@ void TestPlayability::windTrills()
             };
       QCOMPARE(notesAt(5, 8 * BAR), QStringList({ line("D#5 tr E5", "W5-BSN-E-KEY") }));
       QCOMPARE(notesAt(5, 9 * BAR + Q), QStringList({ line("C#5 tr D#5", "W5-BSN-FLATS"), line("C#5 tr D#5", "W5-BSN-HIGH") }));
-      QCOMPARE(notesAt(5, 14 * BAR), QStringList({ line(trem("D#2", "C#2"), "W5-BSN-LOW", KEY) }));
-      QCOMPARE(notesAt(5, 14 * BAR + 2 * Q), QStringList({ line(trem("D#2", "C#2"), "W5-BSN-LOW", KEY) }));
+      QCOMPARE(notesAt(5, 14 * BAR), QStringList({ line(trem("D#2", "C#2"), "W5-BSN-DB2-EB2") }));
+      QCOMPARE(notesAt(5, 14 * BAR + 2 * Q), QStringList({ line(trem("D#2", "C#2"), "W5-BSN-DB2-EB2") }));
       QCOMPARE(notesAt(5, 6 * BAR), QStringList());                                  // C#5-D5
       QCOMPARE(notesAt(0, BAR + Q), QStringList());                                  // C#4-D4 in C major
       QCOMPARE(notesAt(1, 0), QStringList({ line("C#4 tr D#4", "W5-FL-LOW-A") }));  // the same note in E major

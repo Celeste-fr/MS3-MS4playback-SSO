@@ -81,14 +81,15 @@ def clause(c):
 
 
 rows = []
-seen = {}                     # instrument -> index of its first rule
+seen = {}                     # instrument -> index of its first rule that is not exclusive
 for k, r in enumerate(R.RULES):
     for i in r['instruments']:
         if i not in TR:
             sys.exit('%s: %s is not in playabilitywinds.h' % (r['id'], i))
         if r.get('exclusive') and i in seen:
             sys.exit('%s: an exclusive rule must come first for %s' % (r['id'], i))
-        seen.setdefault(i, k)
+        if not r.get('exclusive'):
+            seen.setdefault(i, k)
     assert r['pitch'] in ('sounding', 'written'), r['id']
     assert r['kind'] in KINDS, r['id']
     if r['kind'] != 'note' and '(solo and section)' not in r['text']:

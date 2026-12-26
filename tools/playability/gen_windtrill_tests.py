@@ -43,21 +43,22 @@ English Horn (written)
 Alto Saxophone (written)
   1  T A6 [C6], T A#6 [C#6], T B6 [D6]   W SAX-HIGH on A#6 and B6
 Bassoon
-  1  T Bb1, S F2, n Bb2, T Ab2   R LOW Bb1, F2; W AB2 Ab2 tr Bb2 (the Bb2 before)
-  2  T Gb2, T G2, T C#2     R LOW Gb2 tr A2 (not FLATS too), C#2 tr D2 (no trill-key note); G2 clean
-  3  n D#2, T C#2           R LOW with the C#2-D#2 trill-key note
-  4  T Db3, T Eb3, T Gb3, T A4   R FLATS each
-  5  T C#4, T D4, T Ab4, T G4   R FLATS C#4 (spelling); the others clean
+  1  T Bb1, S F2, n Bb2, T Ab2   W LOW-ADLER Bb1, LOW F2; W AB2 Ab2 tr Bb2 (the Bb2 before)
+  2  T Gb2, T G2, T C#2     W LOW Gb2 tr A2 (not FLATS too), LOW-ADLER C#2 tr D2; G2 clean
+  3  n D#2, T C#2           R DB2-EB2, the bassoon's one red (2026-12-26)
+  4  T Db3, T Eb3, T Gb3, T A4   W FLATS each
+  5  T C#4, T D4, T Ab4, T G4   W FLATS C#4 (spelling); the others clean
   6  T C5, T B4             W HIGH C5; B4 clean
   7  T C#5                  clean (C#5-D5, Adler's pair)
   8  n Eb5, T D5            clean (D5-Eb5)
   9  T D#5                  N E-KEY only (D#5-E5, no mark)
- 10  n D#5, T C#5           R FLATS and W HIGH (C#5-D#5 is not an exception)
- 11  T Eb5                  R FLATS and W HIGH
+ 10  n D#5, T C#5           W FLATS and W HIGH (C#5-D#5 is not an exception)
+ 11  T Eb5                  W FLATS and W HIGH
  12  trem A2-D3             clean (a P4)
  13  trem A2-Eb3            W TREM (6)
- 14  trem F2-D3             R LOW only (not TREM too)
- 15  trem D#2-C#2           R LOW with the trill-key note (either order)
+ 14  trem F2-D3             W LOW only (not TREM too)
+ 15  trem D#2-C#2           R DB2-EB2 (either order; the tremolo counts with the trill)
+ 16  T Eb2, T E2            W LOW-KG both
 Clarinet in Bb (written): 1 T A#6; 2 trem C4-A5: clean (no clarinet rules)
 Run: python3 tools/playability/gen_windtrill_tests.py
 """
@@ -186,7 +187,8 @@ add('Alto Saxophone', 'wind.reed.saxophone.alto', 'G', 65, 'alto-sax', [['T:A6',
 add('Bassoon', 'wind.reed.bassoon', 'F', 70, 'C', [
     ['T:Bb1', 'S:F2', 'n:Bb2', 'T:Ab2'], ['T:Gb2', 'T:G2', 'T:C#2'], ['n:D#2', 'T:C#2'], ['T:Db3', 'T:Eb3', 'T:Gb3', 'T:A4'],
     ['T:C#4', 'T:D4', 'T:Ab4', 'T:G4'], ['T:C5', 'T:B4'], ['T:C#5'], ['n:Eb5', 'T:D5'], ['T:D#5'], ['n:D#5', 'T:C#5'],
-    ['T:Eb5'], ['trem', 'A2', 'D3'], ['trem', 'A2', 'Eb3'], ['trem', 'F2', 'D3'], ['trem', 'D#2', 'C#2']])
+    ['T:Eb5'], ['trem', 'A2', 'D3'], ['trem', 'A2', 'Eb3'], ['trem', 'F2', 'D3'], ['trem', 'D#2', 'C#2'],
+    ['T:Eb2', 'T:E2']])
 add('Clarinet in Bb', 'wind.reed.clarinet', 'G', 71, 'Bb', [['T:A#6'], ['trem', 'C4', 'A5']])
 
 body = ''.join('<Staff id="%d">%s</Staff>\n' % (i + 1, ''.join('<Measure><voice>%s</voice></Measure>' % b for b in bars))

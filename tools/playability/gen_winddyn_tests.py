@@ -35,10 +35,10 @@ Horn in F (written)
   1 pp  G#5 A5 [D5] C6 [F5] C#6   W A5, C6
   2 p   A5 C6                 clean
 Trumpet in Bb (written)
-  1 pp  Bb5 B5 [A5] D6 [C6] D#6   R B5, D6
+  1 pp  Bb5 B5 [A5] D6 [C6] D#6   W B5, D6 (red until 2026-12-26)
   2 pp  F3 F#3 [E3] B3 [A3] C4    W F#3, B3 (F3 is below the trumpet: the valve check's red)
   3 p   B5 F#3                clean
-Trumpet in C: 1 pp Bb5 B5 D6 D#6: R B5, D6; 2 pp F3 F#3 B3 C4: W F#3, B3
+Trumpet in C: 1 pp Bb5 B5 D6 D#6: W B5, D6; 2 pp F3 F#3 B3 C4: W F#3, B3
 Cornet: 1 pp B5: clean (cornet not covered)
 Piccolo (written): 1 mf C#4 D4 [D5] E5 [E6] F5   N D4, E5
 Alto Flute (written): 1 mf B3 C4 [G3] Bb4 [F4] B4   N C4, Bb4

@@ -1,8 +1,8 @@
 # W2 (woodwinds) and B1 (brass): register x dynamic rules, the owner's approved spec SPEC-w2b1.md
 # (2026-10-09; decisions D9-D27, readings RD11 RD12 RD19 RD20 RD21 RD38 RD40). The data file of
 # gen_winds_dyn.py, which writes libmscore/playabilitywindsdyn.h. Every pitch is the spec's; every
-# band includes both ends. The texts are the code's own words: book and page only, never a quote
-# (this repository is public). One set of numbers for a section and a single player: no source gives
+# band includes both ends. The texts are the code's own words: book and page, never a quote (this
+# repository is public), but for the few words B1-TPT-HIGH shows, as the owner asked (2026-12-26). One set of numbers for a section and a single player: no source gives
 # separate ones (owner decisions D28-D32, 2026-10-10), so every mark says "solo and section" and nothing
 # detects a2 or doubling.
 #
@@ -54,8 +54,11 @@ RULES = [
          level='soft', kind='warning',
          text='horn D5-F5 (written A5-C6) is hard to play pp or softer (solo and section); doubling the line in unison within the section helps',
          source='Sevsay p. 97; Kennan & Grantham p. 129; doubling: Blatter p. 151, Kennan & Grantham p. 132'),
-    dict(id='B1-TPT-HIGH', instruments=TRUMPETS, pitch='written', lo='B5', hi='D6', level='soft', kind='red',
-         text='trumpet written B5-D6 cannot be played pp or softer (solo and section)', source='band Adler p. 332; Sevsay p. 120'),
+    dict(id='B1-TPT-HIGH', instruments=TRUMPETS, pitch='written', lo='B5', hi='D6', level='soft', kind='warning',
+         # dark yellow since 2026-12-26 (the owner; replaces D16 / D17 for this rule only: the other D16 reds stay)
+         text='trumpet written B5-D6 is very hard to play pp or softer (solo and section): "practically impossible" (Sevsay p. 120), '
+              '"difficult to play a true pianissimo" (Sevsay p. 102), but possible, "Although difficult", for entrances (Blatter p. 161)',
+         source='band Adler p. 332'),
     dict(id='B1-TPT-LOW', instruments=TRUMPETS, pitch='written', lo='F#3', hi='B3', level='soft', kind='warning',
          text='trumpet written F#3-B3 is hard to play pp or softer (solo and section)', source='Adler p. 332; Sevsay p. 102'),
     # SX saxophone altissimo (plan-sax-recorders-v2 section 2, owner-approved 2026-12-22): register rows at every level,
